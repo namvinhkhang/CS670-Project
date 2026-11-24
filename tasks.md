@@ -1,0 +1,118 @@
+# tasks.md
+
+Work in order. After each task, tick it and add 1 to 3 lines of results (numbers, file paths, surprises).
+Read `CLAUDE.md` first.
+
+## 0. Setup and checks
+
+- [ ] Create `scripts/ data/ features/ results/` and `results/NOTES.md`; add `.gitignore` (frames, features, raw data).
+- [ ] Check Python env: torch, torchvision, transformers or open_clip, Pillow, numpy, pandas, scikit-learn, matplotlib.
+      Note GPU or CPU in `results/NOTES.md`. Install what is missing.
+- [ ] Verify frames for `tt0047396`: expect 3 x 793 = 2379 images (the place features have 793 shots, scenes cover 792),
+      size is 240P, names match `shot_XXXX_img_N.jpg`.
+- [ ] Verify the `cast.shot_idx` offset (probably 0-based) against the frames and the shot count, and record it.
+- [ ] Check `movie1K.split.v1.json`: train/val/test/full lists, `full` equals the movie list, no overlap. Record how many
+      scene-labeled movies fall in each split (expected 190 / 64 / 64).
+- [ ] Salvage the truncated place-feature zip (`bsdtar -xf ... -C place_feature`) and list which movies are present.
+
+## 1. Data audit over all scene-labeled movies
+
+- [ ] Run `scripts/count_annotations.py` on the annotation folder if `movie_overview.csv` is not present.
+- [ ] Write `scripts/audit.py`: for the 318 scene-labeled movies, report movies with keyframes on disk, scenes per
+      movie, shots per scene (median, mean, max), single-shot scenes, scenes with 2+ shots, near-black middle
+      keyframes, movies with boxes. Save `data/audit_movies.csv` and `results/data_audit.md`.
+- [ ] Count how many movies have non-null `place_tag`. If almost none, note that the returning-place check via place
+      tags is dropped.
+- [ ] Report the final usable movie count and the number of usable positive pairs. This is the real dataset size.
+
+## 2. Example grid
+
+- [ ] Make `results/example_grid.png` from 3 to 4 scenes: an easy scene (shots look alike), a close-up and wide shot
+      of the same room, a place that returns in a later scene, and a scene with visually unrelated shots
+      (for example the opening scene of tt0047396, shots 1 to 3). Show the middle keyframes with shot ids.
+
+## 3. Build pairs
+
+- [ ] Run `scripts/build_pairs.py` with `--drop-dark --split-json movie1K.split.v1.json` on all usable movies, seed 0.
+      Save `data/pairs.csv`.
+- [ ] Sanity checks in code: positives share a scene, negatives do not, `neighbor` means scene gap 1, `far` means
+      gap above 1, no movie crosses splits, main set is balanced 1:1, other_movie pairs are `main=0`.
+- [ ] Print pair counts per split and tier. Eyeball 20 random pairs per tier as an image grid.
+- [ ] Compute color-histogram similarity for every pair (HSV histogram, fixed bins) and save to `data/pair_hist.csv`.
+      Flag different-scene pairs above a cutoff as `near_identical`. Pick the cutoff by viewing examples near the
+      cutoff, then record it in `results/NOTES.md`.
+
+## 4. Feature extraction (frozen)
+
+- [ ] Write `scripts/extract_features.py` for DINO ViT-B/16 and CLIP ViT-B/16, one `.npy` per movie plus an index of
+      shot ids. Resumable, batched, L2-normalize at use time, not at save time. Log timing.
+- [ ] Run on 5 movies first. Check shapes and that the same shot gives the same vector twice.
+- [ ] Run on all usable movies in the background. Only extract shots that appear in `data/pairs.csv`.
+
+- [ ] Place features (optional): load each movie's pickle with the restricted unpickler (numpy only), keep the vector for
+      the shots in `data/pairs.csv`, and save it next to the DINO and CLIP features. Report how many movies have them.
+
+## 5. Untrained baselines
+
+- [ ] Random: confirm about 50% on the main set.
+- [ ] Thresholded cosine similarity in DINO space, CLIP space and (if available) place-feature space. Tune the cutoff on val movies only. Report
+      accuracy and ROC-AUC on test, per tier.
+- [ ] Color histogram baseline with the same rule.
+- [ ] Save `results/baselines.csv`.
+
+## 6. Learned models
+
+- [ ] Write `scripts/train_pair_mlp.py` with order-free pair features. Same MLP size and hyperparameters for DINO,
+      CLIP and concat. Tune learning rate, weight decay and epochs on val only.
+- [ ] Train DINO, CLIP, concat (and place features if available) with 3 seeds each. Save predictions per pair (`results/preds_<model>_<seed>.csv`)
+      so every analysis uses identical pairs.
+- [ ] Check train/val/test curves for overfitting (movies are correlated, so watch the val gap).
+
+## 7. Evaluation and slices
+
+- [ ] Overall: balanced accuracy and ROC-AUC on test, bootstrap CIs by resampling movies, paired differences between
+      models on the same pairs.
+- [ ] Slices: negative tier; positive pairs by gap within the scene and by feature similarity; scene length;
+      near-identical different-scene pairs, with and without them.
+- [ ] Shot-scale proxy: largest person-box share of the frame (use the detector from task 8, or MovieNet boxes where
+      available). Bin into close-up, medium, wide. Report accuracy by shot-scale pair.
+- [ ] Number of people in view (from boxes).
+- [ ] Write `results/eval.md` with one table per slice and a 3-line reading under each.
+
+## 8. Person blackout ablation
+
+- [ ] Run an off-the-shelf person detector on `img_1` of every shot in the test pairs (and train if needed). Compare
+      its boxes with MovieNet boxes on the movies that have them.
+- [ ] Re-extract features with people blacked out, and with a random same-size region blacked out (control).
+      Evaluate the pretrained MLP and a retrained MLP. Report the accuracy drop for each.
+
+## 9. Retrieval version
+
+- [ ] For each anchor on the test movies, rank a pool of shots from its scene and from other scenes in the movie.
+      Report recall@k and mAP for DINO, CLIP, concat and the thresholded-similarity baseline.
+
+## 10. Human check and error analysis
+
+- [ ] Make a sheet of 100 test pairs with images for the user to label same or different, plus a "can't tell" option.
+      Compute human accuracy and the ambiguity rate once the user returns it.
+- [ ] Read 50 wrong predictions from the best model. Sort each one: close-up without background, returning place,
+      unrelated shots in one scene label, scene label in doubt, true miss. Save `results/error_analysis.md` with
+      the counts and 2 or 3 example images per category.
+
+## 11. Follow-ups if time allows
+
+- [ ] Rerun at lower resolution to see whether resolution limits accuracy.
+- [ ] Use all 3 keyframes per shot (mean of features) and compare with `img_1` only.
+- [ ] Use the `story` segments as an extra, looser negative tier or as a looser definition of setting.
+
+## 12. Write-up inputs
+
+- [ ] Produce final figures: example grid, accuracy by tier, accuracy by slice, blackout drop, error categories.
+- [ ] List the numbers that replace the placeholders in the proposal (movie counts, pair counts, accuracies) in
+      `results/NOTES.md` so the proposal doc can be updated.
+
+## Needs the user
+
+- [ ] Ask the instructor: does "setting" mean the same scene segment or the same physical place? (current assumption: scene segment)
+- [ ] The 100-pair human labeling (task 10).
+- [ ] Approve the near-identical cutoff after seeing examples (task 3).

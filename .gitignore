@@ -1,0 +1,16 @@
+# Raw data: never commit (hundreds of GB, read-only)
+/frames/
+/annotation.v1/
+/place_feature/
+/Backup Data/
+OpenDataLab___*
+
+# Archives and JSON data dumps
+*.zip
+*.json
+
+# Generated at run time (frozen feature cache) and tool caches
+/features/
+/.cache/
+__pycache__/
+*.pyc
