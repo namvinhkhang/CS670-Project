@@ -88,8 +88,9 @@ Shot 0 is often black.
   rule, learned MLP on DINO, CLIP, concat.
 - Report: balanced accuracy and ROC-AUC, bootstrap CIs by resampling movies, 3 seeds, paired differences on identical
   pairs. Always give the breakdown, not just the overall number.
-- Flag near-identical different-scene pairs with a feature that is not under test (color histograms). Report with
-  and without them.
+- Flag near-identical different-scene pairs with a feature that is not under test (color histograms). The cutoff is a
+  sweep (0.60 to 0.95, step 0.05, columns `ni_<cutoff>` in `data/pair_hist.csv`), not one tuned number. Report with and
+  without them at every cutoff, and never pick a cutoff by looking at test accuracy.
 - Shot scale: use the share of the frame covered by the largest person box (large share means close-up). The official
   labels barely overlap with scene labels.
 - Person blackout ablation: run an off-the-shelf person detector on `img_1` of every shot, use MovieNet boxes as a

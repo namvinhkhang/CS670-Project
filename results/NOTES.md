@@ -79,3 +79,33 @@ similarity (easy), person-box share spread (close-up vs wide) and repeated `plac
 - Box share above the frame: the largest person-box share of the 992x720 frame came out at 1.48 and 1.11 in some
   scenes, so some boxes extend past the frame. Clip boxes to the frame before using them as the shot-scale proxy (task 7).
 - Opening scene of tt0047396: scene 0 is shot 0 alone (black), scene 1 is shots 1-3 (earth, credits, building).
+
+## Build pairs (task 3)
+
+Files: `data/pairs.csv`, `data/pair_hist.csv`, `results/pairs_grid_<tier>.png`. Scripts: `build_pairs.py` (seed 0,
+`--drop-dark`, official split, defaults 4 per scene and 300 per movie), `check_pairs.py`, `pair_grid.py`, `pair_hist.py`.
+
+- 82,339 positives, each with one negative (neighbor 41,116, far 41,223) and 15,900 other_movie reference rows (`main=0`).
+  Per split (positives): train 48,979, val 16,726, test 16,634. 164 of 318 movies hit the 300 cap, min 63 per movie.
+- Flags from earlier tasks: the audit's count was reproduced exactly (per movie); long scenes are not a problem
+  (0.3% of positives come from scenes over 200 shots); 582 negative pairs are duplicates within a movie (0.7%, left in,
+  they sit inside one split and do not leak).
+- Eyeballed 20 random pairs per tier. Positives include hard ones (title card vs interior, hand close-up vs face), which is
+  the intended difficulty. A few neighbor negatives show the same setting from another angle.
+- Color-histogram similarity (HSV 8x4x4 bins, histogram intersection) by tier, median / p90 / p99: same 0.50 / 0.74 / 0.92,
+  neighbor 0.35 / 0.58 / 0.75, far 0.30 / 0.52 / 0.68, other_movie 0.21 / 0.42 / 0.57. Color alone separates tiers
+  weakly, so it is a fair "not under test" feature for flagging.
+- Near-identical cutoff, viewed in bands of different-scene pairs: 0.6 to 0.8 are different compositions; 0.8 to 0.9 is mixed
+  (same camera setup for some, only similar color and darkness for others); above 0.9 mostly the same setup twice,
+  but black-and-white and very dark frames score high without being alike.
+- **Decision (with the user): treat the cutoff as a sweep**, 0.60 to 0.95 in steps of 0.05, instead of one number.
+  `data/pair_hist.csv` has `hist_sim` and a flag column `ni_<cutoff>` per cutoff (different-scene pairs only), and
+  `results/near_identical_sweep.csv` has the flagged counts per cutoff, split and tier. Task 7 reports accuracy on the
+  different-scene pairs against the cutoff, with and without the flagged pairs. This avoids choosing the cutoff by test
+  accuracy and gives a curve instead of one tiny slice. Rerun with `scripts/pair_hist.py --reuse` to change the grid.
+- Flagged different-scene main pairs per cutoff (train / val / test; test negatives are 16,634):
+  0.60: 2,973 / 912 / 880 (5.3%), 0.65: 1,529 / 454 / 453, 0.70: 721 / 196 / 199 (1.2%), 0.75: 314 / 76 / 83,
+  0.80: 132 / 27 / 27, 0.85: 51 / 10 / 9, 0.90: 18 / 3 / 3, 0.95: 2 / 0 / 0. Low cutoffs give enough pairs for a
+  stable estimate but include pairs that only share colors (0.6 to 0.8 looked like different compositions), high
+  cutoffs are pure but too few (under 30 test pairs at 0.80 and above, so read those with a very wide CI).
+- Size: `data/pairs.csv` is 20 MB and `data/pair_hist.csv` about 8 MB, both regenerable with seed 0.

@@ -56,14 +56,20 @@ Read `CLAUDE.md` first.
 
 ## 3. Build pairs
 
-- [ ] Run `scripts/build_pairs.py` with `--drop-dark --split-json movie1K.split.v1.json` on all usable movies, seed 0.
+- [x] Run `scripts/build_pairs.py` with `--drop-dark --split-json movie1K.split.v1.json` on all usable movies, seed 0.
       Save `data/pairs.csv`.
-- [ ] Sanity checks in code: positives share a scene, negatives do not, `neighbor` means scene gap 1, `far` means
+      `data/pairs.csv`: 180,578 rows (main 164,678 = 82,339 positives + 82,339 negatives, plus 15,900 other_movie), 318 movies, 5 min 21 s. Positive count equals the task 1 audit exactly.
+- [x] Sanity checks in code: positives share a scene, negatives do not, `neighbor` means scene gap 1, `far` means
       gap above 1, no movie crosses splits, main set is balanced 1:1, other_movie pairs are `main=0`.
-- [ ] Print pair counts per split and tier. Eyeball 20 random pairs per tier as an image grid.
-- [ ] Compute color-histogram similarity for every pair (HSV histogram, fixed bins) and save to `data/pair_hist.csv`.
+      `scripts/check_pairs.py`: ALL CHECKS PASSED (also per-movie counts equal the audit, anchors shared, shots inside scene ranges, no near-black frames in a 3,000-frame sample).
+      Found: 0 duplicate positives, 582 duplicate negatives (0.7%, same movie so same split). Positives from scenes over 200 shots: 244 (0.3%), so the cap keeps long scenes in check.
+- [x] Print pair counts per split and tier. Eyeball 20 random pairs per tier as an image grid.
+      Test: same_scene 16,634, neighbor 8,308, far 8,326, other_movie 3,200 (train 48,979/24,501/24,478/9,500, val 16,726/8,307/8,419/3,200). Grids: `results/pairs_grid_<tier>.png`, 20 pairs each, all look as labeled (positives include hard ones, e.g. logo card vs interior).
+- [x] Compute color-histogram similarity for every pair (HSV histogram, fixed bins) and save to `data/pair_hist.csv`.
       Flag different-scene pairs above a cutoff as `near_identical`. Pick the cutoff by viewing examples near the
       cutoff, then record it in `results/NOTES.md`.
+      `data/pair_hist.csv` (8x4x4 HSV intersection, 42 s). Median sim: same 0.50, neighbor 0.35, far 0.30, other_movie 0.21. The cutoff is a sweep, not one number (decided with the user): `ni_0.60` to `ni_0.95` flag columns, step 0.05, counts in `results/near_identical_sweep.csv`.
+      Flagged test pairs go from 880 (5.3% of test negatives) at 0.60 to 199 at 0.70, 27 at 0.80, 9 at 0.85, 0 at 0.95. Rerun: `scripts/pair_hist.py --reuse` (seconds).
 
 ## 3b. Pilot first (find training problems early)
 
@@ -113,7 +119,8 @@ Read `CLAUDE.md` first.
 - [ ] Overall: balanced accuracy and ROC-AUC on test, bootstrap CIs by resampling movies, paired differences between
       models on the same pairs.
 - [ ] Slices: negative tier; positive pairs by gap within the scene and by feature similarity; scene length;
-      near-identical different-scene pairs, with and without them.
+      near-identical different-scene pairs, with and without them, at every cutoff of the sweep in `data/pair_hist.csv`
+      (columns `ni_<cutoff>`), shown as accuracy of the different-scene pairs against the cutoff, never one cutoff chosen on test accuracy.
 - [ ] Shot-scale proxy: largest person-box share of the frame (use the detector from task 8, or MovieNet boxes where
       available). Bin into close-up, medium, wide. Report accuracy by shot-scale pair.
 - [ ] Number of people in view (from boxes).
@@ -155,4 +162,4 @@ Read `CLAUDE.md` first.
 
 - [ ] Ask the instructor: does "setting" mean the same scene segment or the same physical place? (current assumption: scene segment)
 - [ ] The 100-pair human labeling (task 10).
-- [ ] Approve the near-identical cutoff after seeing examples (task 3).
+- [ ] Optional: name one headline near-identical cutoff for the write-up. Task 7 reports the whole sweep, so this is not blocking.
