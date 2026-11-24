@@ -96,11 +96,16 @@ Read `CLAUDE.md` first.
 
 ## 5. Untrained baselines
 
-- [ ] Random: confirm about 50% on the main set.
-- [ ] Thresholded cosine similarity in DINO space, CLIP space and (if available) place-feature space. Tune the cutoff on val movies only. Report
+- [x] Random: confirm about 50% on the main set.
+      Uniform random scores, seed 0: test balanced accuracy 0.499 (AUC 0.499) on 33,268 pairs, 0.500 and 0.497 on neighbor and far.
+- [x] Thresholded cosine similarity in DINO space, CLIP space and (if available) place-feature space. Tune the cutoff on val movies only. Report
       accuracy and ROC-AUC on test, per tier.
-- [ ] Color histogram baseline with the same rule.
-- [ ] Save `results/baselines.csv`.
+      Test balanced accuracy / AUC, all pairs: DINO 0.673 / 0.733 (val cutoff 0.411), CLIP 0.645 / 0.698 (0.746), Qwen embedding 0.670 / 0.728 (0.553, extra). Per tier DINO: neighbor 0.659 / 0.716, far 0.687 / 0.750; CLIP neighbor 0.628, far 0.662. Neighbor negatives are the hardest tier for every score.
+      Place features cover 18 test movies (4,269 positive groups): 0.643 / 0.700 against DINO 0.664 / 0.729, CLIP 0.638 / 0.692, Qwen 0.665 / 0.723 on the same pairs. Untrained, place features do not beat generic ones.
+- [x] Color histogram baseline with the same rule.
+      HSV histogram intersection, val cutoff 0.414: test 0.680 / 0.742, neighbor 0.657 / 0.715, far 0.703 / 0.770. It matches or beats frozen DINO cosine untrained, so a learned model has to clearly beat about 0.68 to show it adds anything beyond color.
+- [x] Save `results/baselines.csv`.
+      `scripts/baselines.py` (4 s): 80 rows, columns score, subset (all or place-covered movies), split, tier, n_pos, n_neg, val_cutoff, bal_acc, auc. Also has the `other_movie` reference tier (positives vs other-movie negatives, easier: DINO 0.739, hist 0.777, Qwen 0.789). Near-identical slices and bootstrap CIs come in task 7.
 
 ### 5b. VLM zero-shot baseline
 

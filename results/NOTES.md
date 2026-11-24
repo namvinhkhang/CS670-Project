@@ -141,3 +141,23 @@ Models are local in `/home/jerry/models` (DINO and CLIP were downloaded there, 0
   groups covered: train 14,407 of 48,979, val 4,856 of 16,726, test 4,269 of 16,634. other_movie rows need both movies:
   960 / 292 / 257 of 9,500 / 3,200 / 3,200. Any place-feature number must be reported with this coverage and compared with
   DINO and CLIP on the same covered subset.
+
+## Task 5: untrained baselines (`scripts/baselines.py`, `results/baselines.csv`)
+
+Rule: predict same scene when score >= cutoff. Cutoff maximizes balanced accuracy on val main-set pairs only, then is applied unchanged to test. Cosine uses L2-normalized features (normalized at use time). Tiers `neighbor` and `far` pair all positives of the split with that tier's negatives, so the positive half is identical in each row.
+
+| Score | Val cutoff | Test bal. acc | Test AUC | neighbor | far | other_movie (ref) |
+|---|---|---|---|---|---|---|
+| random (seed 0) | 0.5 | 0.499 | 0.499 | 0.500 | 0.497 | 0.500 |
+| HSV histogram | 0.414 | 0.680 | 0.742 | 0.657 | 0.703 | 0.777 |
+| DINO cosine | 0.411 | 0.673 | 0.733 | 0.659 | 0.687 | 0.739 |
+| CLIP cosine | 0.746 | 0.645 | 0.698 | 0.628 | 0.662 | 0.766 |
+| Qwen embedding cosine | 0.553 | 0.670 | 0.728 | 0.656 | 0.684 | 0.789 |
+
+Place features (18 test movies, 4,269 positive groups, cutoff tuned on the 20 place val movies): place 0.643 / 0.700, DINO 0.664 / 0.729, CLIP 0.638 / 0.692, Qwen 0.665 / 0.723, histogram 0.654 / 0.721 on the same pairs.
+
+- The color histogram is as good as frozen DINO cosine (0.680 vs 0.673). The bar for the learned models is about 0.68, not 0.50.
+- Neighbor negatives are harder than far for every score (DINO 0.659 vs 0.687), as expected for adjacent scenes.
+- CLIP is the weakest untrained, perhaps partly because its center crop drops about 40% of the width (task 11 has the full-frame rerun).
+- Place features do not beat DINO or Qwen when used as raw cosine, on a quarter of the test data. Report with coverage.
+- No near-identical filtering and no CIs yet (task 7). Random's 0.499 is within noise (SE about 0.003 on 33k pairs).
