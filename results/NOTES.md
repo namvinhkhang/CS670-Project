@@ -109,3 +109,35 @@ Files: `data/pairs.csv`, `data/pair_hist.csv`, `results/pairs_grid_<tier>.png`. 
   stable estimate but include pairs that only share colors (0.6 to 0.8 looked like different compositions), high
   cutoffs are pure but too few (under 30 test pairs at 0.80 and above, so read those with a very wide CI).
 - Size: `data/pairs.csv` is 20 MB and `data/pair_hist.csv` about 8 MB, both regenerable with seed 0.
+
+## Feature extraction (task 4)
+
+Scripts: `extract_features.py`, `check_features.py`, `extract_place_features.py`, `run_task4.sh` (runs all steps, resumable).
+Features in `features/<model>/<imdb_id>.npy` (raw float32) with `<imdb_id>.shots.npy`; L2-normalize at use time.
+Models are local in `/home/jerry/models` (DINO and CLIP were downloaded there, 0.94 GB, official `facebook/dino-vitb16` and
+`openai/clip-vit-base-patch16`). Only the 183,305 middle keyframes used by `data/pairs.csv` are extracted.
+
+| model | dim | feature | raw norm | mean cosine, random pairs | speed | full run |
+|---|---|---|---|---|---|---|
+| DINO ViT-B/16 | 768 | CLS token, last layer | 54 to 71 | 0.23 | 313 img/s | 581 s |
+| CLIP ViT-B/16 | 512 | projected image embedding | 7.7 to 13.2 | 0.62 | 318 img/s | 571 s |
+| Qwen3-VL-Embedding-2B | 2048 | last-token embedding, bf16 | 85 to 111 | 0.34 | 52.6 img/s | 3,446 s |
+| place (provided) | 2048 | provided pickle vector | 8.7 to 24 | 0.66 | n/a | under 1 min |
+
+- CLIP random-pair cosine is high (0.62) because CLIP image embeddings share a large common component, so a cosine
+  cutoff for CLIP sits higher than for DINO. This is a baseline offset, not a collapse (AUC is unaffected).
+- Preprocessing differs: DINO's processor squashes the whole frame to 224x224 (aspect ratio distorted, nothing lost), CLIP
+  resizes the short side to 224 and center-crops, which drops about 40% of a 397x240 frame's width (more for wider frames).
+  Qwen sees the full frame at its native size. A full-frame CLIP rerun is added to task 11.
+- Repeat check, same shot extracted twice with different batch sizes: DINO and CLIP min cosine 1.000000 (max abs diff 1e-4 and
+  2e-5). Qwen min cosine 0.996 (bf16 batch noise). Against an fp32 Qwen reference, bf16 gives mean cosine 0.999 and worst 0.994
+  on 32 frames, so Qwen features carry about 0.1% noise. Not worth fp32 (about 4x the memory).
+- Qwen throughput fix. The embedder's patch embedding is a Conv3d. On this ROCm build MIOpen crashed it at batch 32 ("Failed to
+  launch kernel: invalid argument") and re-tuned for every new image size (frame widths differ per movie, 397 to 611+ px),
+  which gave 9 img/s. Turning MIOpen off made it about 70x slower (CPU fallback). Running the same layer as a linear layer
+  (`patch_embed_as_linear`, kernel equals stride so it is exact math) gives 64 img/s with no crash. Its bf16 error against
+  fp32 matches the Conv3d path (mean cosine 0.9989 vs 0.9990).
+- Place features: 98 of 318 movies have them (train 60, val 20, test 18; 219 have no pickle, `tt0109686` is truncated). Positive
+  groups covered: train 14,407 of 48,979, val 4,856 of 16,726, test 4,269 of 16,634. other_movie rows need both movies:
+  960 / 292 / 257 of 9,500 / 3,200 / 3,200. Any place-feature number must be reported with this coverage and compared with
+  DINO and CLIP on the same covered subset.

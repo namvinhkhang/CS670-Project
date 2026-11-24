@@ -78,15 +78,21 @@ Read `CLAUDE.md` first.
 
 ## 4. Feature extraction (frozen)
 
-- [ ] Write `scripts/extract_features.py` for DINO ViT-B/16 and CLIP ViT-B/16, one `.npy` per movie plus an index of
+- [x] Write `scripts/extract_features.py` for DINO ViT-B/16 and CLIP ViT-B/16, one `.npy` per movie plus an index of
       shot ids. Resumable, batched, L2-normalize at use time, not at save time. Log timing.
-- [ ] Also extract Qwen3-VL-Embedding-2B image embeddings (2048-d; needs transformers 4.57 or newer and qwen-vl-utils,
+      `scripts/extract_features.py` (dino, clip, qwen), `scripts/check_features.py`. DINO 313 movies in 581 s (313 img/s), CLIP 571 s (318 img/s), saved raw, shot index per movie.
+- [x] Also extract Qwen3-VL-Embedding-2B image embeddings (2048-d; needs transformers 4.57 or newer and qwen-vl-utils,
       model id `Qwen/Qwen3-VL-Embedding-2B`). If it fails to run after a reasonable try, note why and skip it.
-- [ ] Run on 5 movies first. Check shapes and that the same shot gives the same vector twice.
-- [ ] Run on all usable movies in the background. Only extract shots that appear in `data/pairs.csv`.
+      Runs (offline from `/home/jerry/models`, 2048-d), about 40 to 64 img/s. Full run done: 313 movies in 3,446 s (52.6 img/s), 318 movies and 183,305 vectors verified.
+      Needed a fix: Qwen's Conv3d patch embed crashed MIOpen at batch 32 and re-tuned per image size, so it runs as an equivalent linear layer (see NOTES).
+- [x] Run on 5 movies first. Check shapes and that the same shot gives the same vector twice.
+      All three models plus place: shapes OK, no NaN, same shot twice gives cos 1.000000 (dino, clip) and min 0.996 for qwen across batch sizes (bf16 noise, see NOTES).
+- [x] Run on all usable movies in the background. Only extract shots that appear in `data/pairs.csv`.
+      DINO and CLIP DONE and verified (318 movies, 183,305 vectors, every shot of pairs.csv present, `check_features.py --all`). Qwen DONE too. `scripts/run_task4.sh check` passes for dino, clip, qwen (all 318 movies) and place (98).
 
-- [ ] Place features (optional): load each movie's pickle with the restricted unpickler (numpy only), keep the vector for
+- [x] Place features (optional): load each movie's pickle with the restricted unpickler (numpy only), keep the vector for
       the shots in `data/pairs.csv`, and save it next to the DINO and CLIP features. Report how many movies have them.
+      `scripts/extract_place_features.py` (restricted unpickler): 98 of 318 movies (train 60, val 20, test 18). Covers 4,269 of 16,634 test positive groups (26%), so place results rest on a quarter of the test data.
 
 ## 5. Untrained baselines
 
@@ -147,6 +153,7 @@ Read `CLAUDE.md` first.
       the counts and 2 or 3 example images per category.
 
 ## 11. Follow-ups if time allows
+- [ ] CLIP uses a center crop and drops about 40% of a wide frame's width (DINO squashes the full frame instead). Rerun CLIP on the full frame to see whether the cropped sides matter.
 
 - [ ] Rerun at lower resolution to see whether resolution limits accuracy.
 - [ ] Use all 3 keyframes per shot (mean of features) and compare with `img_1` only.
