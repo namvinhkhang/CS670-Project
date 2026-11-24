@@ -5,15 +5,30 @@ Read `CLAUDE.md` first.
 
 ## 0. Setup and checks
 
-- [ ] Create `scripts/ data/ features/ results/` and `results/NOTES.md`; add `.gitignore` (frames, features, raw data).
-- [ ] Check Python env: torch, torchvision, transformers or open_clip, Pillow, numpy, pandas, scikit-learn, matplotlib.
-      Note GPU or CPU in `results/NOTES.md`. Install what is missing.
-- [ ] Verify frames for `tt0047396`: expect 3 x 793 = 2379 images (the place features have 793 shots, scenes cover 792),
+- [x] Create `scripts/ data/ features/ results/` and `results/NOTES.md`; add `.gitignore` (frames, features, raw data).
+      Done. `.gitignore` already existed (covers frames, annotation, place_feature, zips, json, features). `results/NOTES.md` written.
+- [x] Python env (done by the user): conda `movienet`, Python 3.12, torch 2.11.0+rocm7.13.0 from the AMD pip index,
+      `torch.cuda.is_available()` is True on the RX 9070 XT. Do not reinstall torch or use conda for it.
+- [x] Check the remaining packages: torchvision, transformers>=4.57, qwen-vl-utils>=0.0.14, accelerate, Pillow, numpy,
+      pandas, scikit-learn, matplotlib, tqdm. `pip install` what is missing (never touch torch).
+      Run a GPU smoke test (fp16 matmul on `cuda`) and note device and memory in `results/NOTES.md`.
+      All present and above the minimums (transformers 5.24.1, qwen-vl-utils 0.0.14), nothing installed. Smoke test: fp16 matmul OK, rel err 0.0004 vs CPU, about 15.5 TFLOPS.
+- [x] Note GPU memory with `torch.cuda.mem_get_info()` (AMD, so no `nvidia-smi`; `rocm-smi` also works). The card has
+      16 GB, Qwen3-VL-2B weights are about 4.3 GB, so fp16 fits. Avoid bitsandbytes, flash-attn and vllm.
+      If the Qwen3-VL-Embedding model fails on the newer torch, record the traceback in `results/NOTES.md` and skip it.
+      15.9 GiB total, 15.8 GiB free. Both Qwen models (in `/home/jerry/models`, offline) load and run on torch 2.11 ROCm in bf16, about 4.1 GiB peak each.
+      Embedding: 2048-d, same image twice cos 1.0. Instruct: yes-minus-no score works in both frame orders. Tests: `scripts/test_qwen_embed.py`, `scripts/test_qwen_instruct.py`.
+- [x] Verify frames for `tt0047396`: expect 3 x 793 = 2379 images (the place features have 793 shots, scenes cover 792),
       size is 240P, names match `shot_XXXX_img_N.jpg`.
-- [ ] Verify the `cast.shot_idx` offset (probably 0-based) against the frames and the shot count, and record it.
-- [ ] Check `movie1K.split.v1.json`: train/val/test/full lists, `full` equals the movie list, no overlap. Record how many
+      2379 images = 793 shots x 3, ids 0..792 contiguous, names OK, size 397x240.
+- [x] Verify the `cast.shot_idx` offset (probably 0-based) against the frames and the shot count, and record it.
+      0-based (range 4..792, all have frames; 1-based would need shot 793). Shot 792 has no scene label. Recorded in NOTES.
+- [x] Check `movie1K.split.v1.json`: train/val/test/full lists, `full` equals the movie list, no overlap. Record how many
       scene-labeled movies fall in each split (expected 190 / 64 / 64).
-- [ ] Salvage the truncated place-feature zip (`bsdtar -xf ... -C place_feature`) and list which movies are present.
+      1100 = 660/220/220, `full` = list = union, no overlap. 318 scene-labeled movies in list (30 more labeled files are outside it): 190 / 64 / 64.
+      Surprise: `list.v1.txt` is bare ids, not `idx<TAB>id`.
+- [x] Salvage the truncated place-feature zip (`bsdtar -xf ... -C place_feature`) and list which movies are present.
+      261 pickles (`place_feature/place_feat/`), re-extract adds nothing. 260 load safely, `tt0109686` truncated. Among the 318: 98 movies (60/20/18 train/val/test). List of the 260 loadable: `data/place_feature_movies.txt`.
 
 ## 1. Data audit over all scene-labeled movies
 
@@ -42,10 +57,17 @@ Read `CLAUDE.md` first.
       Flag different-scene pairs above a cutoff as `near_identical`. Pick the cutoff by viewing examples near the
       cutoff, then record it in `results/NOTES.md`.
 
+## 3b. Pilot first (find training problems early)
+
+- [ ] Rebuild a small pairs file for 10 movies (`--max-movie 60`) and run tasks 4 to 7 end to end on it with DINO only.
+      Fix any pipeline or training problems here, before the full runs. Note timings in `results/NOTES.md`.
+
 ## 4. Feature extraction (frozen)
 
 - [ ] Write `scripts/extract_features.py` for DINO ViT-B/16 and CLIP ViT-B/16, one `.npy` per movie plus an index of
       shot ids. Resumable, batched, L2-normalize at use time, not at save time. Log timing.
+- [ ] Also extract Qwen3-VL-Embedding-2B image embeddings (2048-d; needs transformers 4.57 or newer and qwen-vl-utils,
+      model id `Qwen/Qwen3-VL-Embedding-2B`). If it fails to run after a reasonable try, note why and skip it.
 - [ ] Run on 5 movies first. Check shapes and that the same shot gives the same vector twice.
 - [ ] Run on all usable movies in the background. Only extract shots that appear in `data/pairs.csv`.
 
@@ -60,11 +82,21 @@ Read `CLAUDE.md` first.
 - [ ] Color histogram baseline with the same rule.
 - [ ] Save `results/baselines.csv`.
 
+### 5b. VLM zero-shot baseline
+
+- [ ] Write `scripts/vlm_baseline.py` using `Qwen/Qwen3-VL-2B-Instruct`: show both `img_1` frames and ask whether they come
+      from the same scene in a movie, answer yes or no. Score = logit(yes) minus logit(no). Run both frame orders and
+      average the scores.
+- [ ] Use a fixed balanced subsample of the test pairs (start with 2,000, seed 0, keep the tier mix) and a 500-pair
+      validation subsample to choose the cutoff. Save per-pair scores. Report accuracy and ROC-AUC, and compare
+      every other model on the same subsample.
+- [ ] Log the prompt text and the pairs per second. If it is too slow, shrink the subsample and say so.
+
 ## 6. Learned models
 
 - [ ] Write `scripts/train_pair_mlp.py` with order-free pair features. Same MLP size and hyperparameters for DINO,
       CLIP and concat. Tune learning rate, weight decay and epochs on val only.
-- [ ] Train DINO, CLIP, concat (and place features if available) with 3 seeds each. Save predictions per pair (`results/preds_<model>_<seed>.csv`)
+- [ ] Train DINO, CLIP, concat (and place and Qwen embedding features if available) with 3 seeds each. Save predictions per pair (`results/preds_<model>_<seed>.csv`)
       so every analysis uses identical pairs.
 - [ ] Check train/val/test curves for overfitting (movies are correlated, so watch the val gap).
 

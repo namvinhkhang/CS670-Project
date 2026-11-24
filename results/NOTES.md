@@ -1,0 +1,48 @@
+# NOTES
+
+Decisions, surprises and numbers worth quoting. Newest at the bottom of each section.
+
+## Environment (task 0)
+
+- GPU: AMD Radeon RX 9070 XT (ROCm). `torch.cuda.is_available()` is True, `torch.version.hip` = 7.13.99004.
+- Conda env `movienet`, Python 3.12: torch 2.11.0+rocm7.13.0, torchvision 0.26.0+rocm7.13.0, transformers 5.24.1,
+  Pillow 12.2.0, numpy 2.4.6, pandas 3.1.1, scikit-learn 1.9.1, matplotlib 3.11.2, scipy 1.18.1, tqdm, accelerate,
+  safetensors, huggingface_hub, qwen_vl_utils. Nothing needed installing.
+- `open_clip` is not installed on purpose: CLIP comes from transformers (`openai/clip-vit-base-patch16`).
+- Remaining packages all present and meet the minimums: transformers 5.24.1 (>=4.57), qwen-vl-utils 0.0.14 (>=0.0.14),
+  torchvision 0.26.0+rocm7.13.0, accelerate 1.16.0, scipy 1.18.1, safetensors 0.8.0, huggingface_hub 2.4.0. Nothing installed.
+- GPU smoke test (fp16 4096x4096 matmul on `cuda`): finite, max rel error vs CPU fp32 0.0004, about 15.5 TFLOPS.
+- GPU memory (`torch.cuda.mem_get_info()`): 15.9 GiB total, 15.8 GiB free at start, 15.4 GiB free with the test tensors held.
+  Enough for Qwen3-VL-2B in fp16 (about 4.3 GB).
+- Qwen models, loaded offline from `/home/jerry/models` (`HF_HUB_OFFLINE=1`), bf16 + sdpa, both run on torch 2.11 ROCm
+  with no traceback, about 4.1 GiB peak each (`scripts/test_qwen_embed.py`, `scripts/test_qwen_instruct.py`).
+  - Embedding-2B: 2048-d, last-token pooling via the bundled `Qwen3VLEmbedder`. It normalizes in bf16 (norms 0.9987 to
+    1.0023 seen once), so re-normalize in fp32. Same image twice cos 1.0, batch vs single cos 0.9998. First call is about
+    25 s (kernel warmup), then about 1 s for 4 images.
+  - Instruct-2B: score = logit(Yes) - logit(No) at the first answer token, both frame orders, about 0.1 s per forward
+    after warmup. Yes/No token ids 9454/2753.
+  - One smoke-test pair set from `tt0047396` (shots 2-3 same scene, 2-4 neighbor, 2-20 far) gave embedding cos
+    0.425 / 0.438 / 0.509 and Instruct mean score -4.19 / -4.12 / -5.31. That is one pair each, not evidence of
+    anything, only that the code runs.
+- The duplicate Embedding-2B copy that an earlier download put in `~/.cache/huggingface/hub` was deleted. Only the
+  `/home/jerry/models` copy remains.
+
+## Data checks (task 0)
+
+- Frames `tt0047396`: 2379 files = 793 shots x 3, shot ids 0..792 contiguous, all names match
+  `shot_XXXX_img_N.jpg`, size 397x240.
+- `cast.shot_idx` is 0-based: range 4..792, every value has frames on disk, and 1-based would need a shot 793 that
+  does not exist. `scene.shot` covers 0..791, so shot 792 has no scene label and must be skipped.
+- Split file: train 660, val 220, test 220, full 1100. `full` equals both the movie list and train+val+test, no overlap.
+- Scene-labeled movies: 348 annotation files have scenes, but 30 are outside the 1,100 list. The 318 in the list split
+  190 / 64 / 64 (train / val / test). Use only these 318.
+- `list.v1.txt` is one bare imdb id per line (1100 lines), not `idx<TAB>id` as CLAUDE.md says. Parse accordingly.
+
+## Place features (task 0)
+
+- Pickles live in `place_feature/place_feat/<imdb_id>.pkl` (note the extra `place_feat` folder).
+- 261 pickles extracted; re-running `bsdtar -k -xf` adds nothing (error: truncated input), so 261 is all the zip holds.
+- 260 load with the restricted unpickler (numpy only), each value float32[2048]. `tt0109686.pkl` is the truncated
+  one (invalid load key), drop it.
+- Coverage among the 318 scene-labeled movies: 98 (train 60, val 20, test 18). Small test set, so place-feature
+  results get wide CIs. Report coverage with every place-feature number.

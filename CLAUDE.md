@@ -15,13 +15,14 @@ if it fails, show what stops it. Larger use case: matching photos or screenshots
 Project root: `/home/jerry/Work/CS670/Project`. Everything below is relative to it.
 
 - Annotations: `annotation.v1/annotation/<imdb_id>.json` (and `annotation.v1/movie_overview.csv`, one row per file)
-- Movie list: `list.v1.txt`, lines like `12<TAB>tt0050419`
+- Movie list: `list.v1.txt`, one bare imdb id per line (1,100 lines, e.g. `tt0032138`, no index column)
 - Official split: `movie1K.split.v1.json`. Keys `train` (660), `val` (220), `test` (220) and `full` (1,100)
   are lists of imdb ids.
 - Keyframes: `frames/<imdb_id>/shot_XXXX_img_N.jpg`. 240P (about 397x240), N in 0..2, XXXX is the 0-based shot index.
   Use `img_1` (middle) as the shot image.
-- Place features (optional third feature family): `place_feature/`, extracted from `movie1K.place_feature.v1.zip`
-  (the zip is truncated, so some movies may be missing). One pickle per movie, a dict `{'0000': float32[2048], ...}`
+- Place features (optional third feature family): `place_feature/place_feat/<imdb_id>.pkl`, extracted from
+  `movie1K.place_feature.v1.zip` (the zip is truncated: 261 pickles, 260 loadable, `tt0109686` is cut off, only 98 of the
+  318 scene-labeled movies are covered; loadable ids in `data/place_feature_movies.txt`). One pickle per movie, a dict `{'0000': float32[2048], ...}`
   keyed by 4-digit shot index (non-negative values, probably a ResNet-50 pooled place feature). Pickles can run code:
   load them only with a restricted unpickler that allows numpy `_reconstruct`, `ndarray`, `dtype` and nothing else,
   and run Python with `-I`.
@@ -48,6 +49,25 @@ Known counts (1,100-movie list): 318 movies with scene labels, 247 of them with 
 Sample movie tt0047396: 123 scenes, 792 shots, 54 single-shot scenes, median 2 shots per scene, max 60.
 Shot 0 is often black.
 
+## Environment
+
+- Omarchy (Arch Linux), AMD RX 9070 XT (RDNA4, gfx1201, 16 GB) with ROCm. Conda env `movienet`, Python 3.12.
+  PyTorch comes from AMD's pip index `https://repo.amd.com/rocm/whl/gfx120X-all/` (bundles ROCm, so the system ROCm
+  version does not matter). Install torch with pip inside the env, never with `conda install` (conda pulls a CUDA build).
+- PyTorch is the ROCm build. Devices still show up as `cuda` (`torch.cuda.is_available()` is True, `torch.version.hip` is set).
+  Never `pip install torch` from the default index (that pulls a CUDA build and breaks the env).
+- Use transformers for everything: DINO (`facebook/dino-vitb16`), CLIP (`openai/clip-vit-base-patch16`),
+  Qwen3-VL-2B-Instruct, Qwen3-VL-Embedding-2B. Use `attn_implementation="sdpa"`. Do not install flash-attn,
+  bitsandbytes or vllm (poor or fiddly ROCm support). Use the torchvision Faster R-CNN for person detection.
+- Qwen models are already downloaded: `/home/jerry/models/Qwen3-VL-2B-Instruct` and
+  `/home/jerry/models/Qwen3-VL-Embedding-2B`. Load them from those paths with `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1`
+  and never download. Both run in bf16 with sdpa on the GPU (about 4.1 GiB peak, tested with `scripts/test_qwen_*.py`).
+  The embedding model is used through its bundled `scripts/qwen3_vl_embedding.py` (`Qwen3VLEmbedder`, last-token pooling,
+  2048-d, load with `dtype=torch.bfloat16`). It normalizes in bf16, so re-normalize in fp32 at use time. The first GPU
+  call is slow (about 25 s kernel warmup), so warm up once before timing.
+- Extra packages: transformers>=4.57, qwen-vl-utils>=0.0.14, accelerate, safetensors, huggingface_hub, numpy, scipy,
+  pandas, scikit-learn, matplotlib, pillow, tqdm. HSV histograms with Pillow and numpy (no OpenCV needed).
+
 ## Experiment rules (these come from the proposal, do not drift)
 
 - Positive pair: two different shots of one scene. Scenes need at least 2 shots.
@@ -59,6 +79,10 @@ Shot 0 is often black.
 - Features are frozen. DINO ViT-B/16 and CLIP ViT-B/16 by default. Record any change in `results/NOTES.md`.
 - Model: `sigmoid(MLP([f(a) * f(b), |f(a) - f(b)|]))`. Same MLP size and hyperparameters for DINO, CLIP and
   concatenation. Tune on validation movies only. Never tune on test.
+- Extra baselines from the instructor: (1) zero-shot VLM, Qwen3-VL-2B-Instruct shown both frames and asked whether they come
+  from the same scene (score = logit yes minus logit no, both frame orders, fixed test subsample); (2) Qwen3-VL-Embedding-2B
+  features (2048-d) as another frozen feature family, if it runs. Skip either and say why if the GPU cannot run it.
+- Cache features per movie so training never re-reads frames. Do a small pilot (10 movies) before full runs.
 - Optional third family: the provided place features (2048-d), same pair MLP and cosine rule, as a check on whether features built for places beat generic ones. Report movie coverage if the zip is incomplete.
 - Baselines: random, thresholded cosine similarity (DINO, CLIP, cutoff tuned on val), color histogram with the same
   rule, learned MLP on DINO, CLIP, concat.
@@ -98,3 +122,12 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 
 The proposal doc (Claude Docs, "Project Proposal: Shared Settings in Movie Shots (MovieNet)") holds the plan.
 If results change the plan, tell the user so the doc can be updated.
+
+## Overrides for this project (they take precedence over the global ~/.claude/CLAUDE.md)
+
+- Do not run /graphify and do not use superpowers skills here. This is a small scripts and data project, so a code
+  graph adds tokens without helping. Superpowers and graphify are intentionally off.
+- Planning: use the `plan` skill (everything-claude-code) for each stage of `tasks.md`, or a short plan in chat for
+  small tasks. Wait for the user's confirmation only for a decision that changes the task, the splits, the pair
+  definition or the models. Otherwise state the plan in 3 or 4 lines and proceed.
+- Keep replies short. Prefer the task list in `tasks.md` over long summaries.
