@@ -65,3 +65,17 @@ Full tables in `results/data_audit.md`, per-movie rows in `data/audit_movies.csv
   tagged. Tags are lists of coarse categories (`desert`, `living room`, `yard (outside)`), 39 distinct values in
   `tt0049730` with 93 of 132 scenes repeating an earlier tag. Returning-place analysis via tags is feasible on these 111 movies,
   with the caveat that one category can cover different physical places.
+
+## Example grid (task 2)
+
+`results/example_grid.png`, script `scripts/example_grid.py`. Picked by eye from candidates found with color-histogram
+similarity (easy), person-box share spread (close-up vs wide) and repeated `place_tag` (returning place).
+
+- A returning place is a different-scene pair (label 0) that can look alike, so it is a hard negative for any
+  appearance feature: tt0088247 scenes 14 and 34, same police-station interior, 19 scenes apart.
+- Place tags are noisy. In tt0088247 the "bedroom" scenes 23 and 35 do not match each other or look like a bedroom,
+  and tt0088944 scene 30 ("bedroom") looks like a different place from scene 16. Treat tag-based returning-place
+  slices as approximate and check examples by eye before quoting numbers.
+- Box share above the frame: the largest person-box share of the 992x720 frame came out at 1.48 and 1.11 in some
+  scenes, so some boxes extend past the frame. Clip boxes to the frame before using them as the shot-scale proxy (task 7).
+- Opening scene of tt0047396: scene 0 is shot 0 alone (black), scene 1 is shots 1-3 (earth, credits, building).

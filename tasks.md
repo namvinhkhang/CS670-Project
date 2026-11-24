@@ -47,9 +47,12 @@ Read `CLAUDE.md` first.
 
 ## 2. Example grid
 
-- [ ] Make `results/example_grid.png` from 3 to 4 scenes: an easy scene (shots look alike), a close-up and wide shot
+- [x] Make `results/example_grid.png` from 3 to 4 scenes: an easy scene (shots look alike), a close-up and wide shot
       of the same room, a place that returns in a later scene, and a scene with visually unrelated shots
       (for example the opening scene of tt0047396, shots 1 to 3). Show the middle keyframes with shot ids.
+      `results/example_grid.png` (script `scripts/example_grid.py`, picks asserted against the annotations). Rows: easy tt0078788 scene 13 (shots 192-195),
+      close-up and wide tt0088944 scene 7 (89-92), returning place tt0088247 scenes 14 and 34 (tag police station, 19 scenes apart, label 0), unrelated tt0047396 scene 1 (shots 1-3).
+      Surprises: place tags are noisy (some "bedroom" scenes are not bedrooms), and the opening scene of tt0047396 is scene 1 (shots 1-3), scene 0 is the black shot 0 alone.
 
 ## 3. Build pairs
 
