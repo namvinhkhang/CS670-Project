@@ -32,13 +32,18 @@ Read `CLAUDE.md` first.
 
 ## 1. Data audit over all scene-labeled movies
 
-- [ ] Run `scripts/count_annotations.py` on the annotation folder if `movie_overview.csv` is not present.
-- [ ] Write `scripts/audit.py`: for the 318 scene-labeled movies, report movies with keyframes on disk, scenes per
+- [x] Run `scripts/count_annotations.py` on the annotation folder if `movie_overview.csv` is not present.
+      Skipped, `annotation.v1/movie_overview.csv` already exists (8,918 rows).
+- [x] Write `scripts/audit.py`: for the 318 scene-labeled movies, report movies with keyframes on disk, scenes per
       movie, shots per scene (median, mean, max), single-shot scenes, scenes with 2+ shots, near-black middle
       keyframes, movies with boxes. Save `data/audit_movies.csv` and `results/data_audit.md`.
-- [ ] Count how many movies have non-null `place_tag`. If almost none, note that the returning-place check via place
+      `scripts/audit.py` (reuses `build_pairs`), 67 s. Outputs `data/audit_movies.csv`, `results/data_audit.md`. All 318 have keyframes, 247 have boxes (146/51/50).
+      Scenes: 42,281, median 4 shots, 28.5% single-shot. Near-black middle keyframes 3.77% (148 movies start on a black shot 0). Surprise: 52 movies have a scene over 200 shots (max 783 in tt0116367).
+- [x] Count how many movies have non-null `place_tag`. If almost none, note that the returning-place check via place
       tags is dropped.
-- [ ] Report the final usable movie count and the number of usable positive pairs. This is the real dataset size.
+      111 of 318 movies (train 67, val 19, test 25), 13,700 scenes (about 90% of scenes inside those movies). Not "almost none", so the returning-place check via place tags stays. Tags are lists of coarse categories ("desert", "living room"), so one tag can cover different physical places.
+- [x] Report the final usable movie count and the number of usable positive pairs. This is the real dataset size.
+      318 usable movies (190/64/64). Positive groups with the default caps: 82,339 (train 48,979, val 16,726, test 16,634), so about 164,678 main pairs. Uncapped there are 12.3M within-scene pairs, dominated by very long scenes.
 
 ## 2. Example grid
 

@@ -46,3 +46,22 @@ Decisions, surprises and numbers worth quoting. Newest at the bottom of each sec
   one (invalid load key), drop it.
 - Coverage among the 318 scene-labeled movies: 98 (train 60, val 20, test 18). Small test set, so place-feature
   results get wide CIs. Report coverage with every place-feature number.
+
+## Data audit (task 1)
+
+Full tables in `results/data_audit.md`, per-movie rows in `data/audit_movies.csv`, script `scripts/audit.py`.
+
+- All 318 scene-labeled movies have keyframes on disk and are usable (a scene with 2+ non-black shots). Split 190 / 64 / 64,
+  boxes 247 (146 / 51 / 50), both as expected. `tt0047396` matches CLAUDE.md (123 scenes, 792 shots, 54 single-shot, max 60).
+- Scenes: 42,281 total, 28.5% single-shot, median 4 and mean 11.9 shots per scene. Dropping near-black shots (mean gray < 12)
+  removes 19,014 shots (3.77%), and 443 scenes drop below 2 shots (scenes with 2+ shots: 30,231 to 29,788). 148 movies start on a black shot 0.
+- Dataset size with build_pairs defaults (4 per scene, 300 per movie): 82,339 positive groups, each with one negative
+  (train 48,979, val 16,726, test 16,634). The count is exact by construction (group counts depend only on scene sizes);
+  task 3 should reproduce it.
+- Long scenes: 52 movies have a scene over 200 shots, 6 over 400, max 783 (`tt0116367`, 31 scenes in total). Such a
+  scene probably holds visually unrelated shots, so check accuracy by scene length in task 7. The pair cap keeps
+  these scenes from dominating (12.3M possible within-scene pairs vs 82k sampled).
+- Place tags: 111 movies (train 67, val 19, test 25) have `place_tag` and `action_tag` on the same set, 90% of their scenes
+  tagged. Tags are lists of coarse categories (`desert`, `living room`, `yard (outside)`), 39 distinct values in
+  `tt0049730` with 93 of 132 scenes repeating an earlier tag. Returning-place analysis via tags is feasible on these 111 movies,
+  with the caveat that one category can cover different physical places.
