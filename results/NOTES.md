@@ -161,3 +161,25 @@ Place features (18 test movies, 4,269 positive groups, cutoff tuned on the 20 pl
 - CLIP is the weakest untrained, perhaps partly because its center crop drops about 40% of the width (task 11 has the full-frame rerun).
 - Place features do not beat DINO or Qwen when used as raw cosine, on a quarter of the test data. Report with coverage.
 - No near-identical filtering and no CIs yet (task 7). Random's 0.499 is within noise (SE about 0.003 on 33k pairs).
+
+## Task 5b: zero-shot VLM baseline (`scripts/vlm_baseline.py`, `scripts/run_task5b.sh`)
+
+Qwen3-VL-2B-Instruct (local, bf16, sdpa), both `img_1` frames in one prompt, score = logit("Yes") - logit("No") at the first answer token, averaged over both frame orders. Prompt (fixed, not tuned): "Do these two movie frames come from the same scene? Answer Yes or No." Needed the task 4 Conv3d-as-linear fix (MIOpen crash).
+
+Pairs: first a seed-0 subsample (2,000 test, 500 val), then ALL 33,268 test pairs and 4,000 val pairs (2,000 positive, 1,000 neighbor, 1,000 far), because 2,000 pairs from correlated movies gives SE of about 0.01 or more. Cutoff -3.56 from the 4,000 val pairs (the model leans toward "No"); it predicts "same" for 43% of the test pairs. Test balanced accuracy / AUC on all 33,268 pairs:
+
+| Score | all | neighbor | far |
+|---|---|---|---|
+| Qwen3-VL-2B zero-shot | 0.739 / 0.816 | 0.710 / 0.780 | 0.768 / 0.851 |
+| HSV histogram | 0.680 / 0.742 | 0.657 / 0.715 | 0.703 / 0.770 |
+| DINO cosine | 0.673 / 0.733 | 0.659 / 0.716 | 0.687 / 0.750 |
+| Qwen embedding cosine | 0.670 / 0.728 | 0.656 / 0.711 | 0.684 / 0.745 |
+| CLIP cosine | 0.645 / 0.698 | 0.628 / 0.680 | 0.662 / 0.715 |
+| random | 0.497 / 0.501 | 0.493 / 0.496 | 0.500 / 0.507 |
+
+- The zero-shot VLM beats every untrained feature baseline, the histogram by +0.059, with no training. It is the bar for the learned MLPs (about 0.74, not 0.68).
+- The earlier 2,000-pair run gave 0.714 / 0.800 (`results/vlm_baseline_2k.csv`), 0.025 lower: within its noise, and also a cutoff from only 500 val pairs. Report the full-test numbers.
+- The two frame orders correlate at 0.845, so order matters somewhat and averaging both helps.
+- Speed 14.3 pairs/s (two passes each), 35,211 pairs in 2,467 s, peak 5.1 GiB.
+- Two copies of the run were launched by accident and both appended to the scores file. 304 duplicate rows were removed (kept the last), results are unaffected.
+- The VLM may read "same scene" as same place or same moment differently from the labels (the open instructor question). No CIs yet (bootstrap by movie in task 7).

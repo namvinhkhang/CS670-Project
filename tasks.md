@@ -109,13 +109,16 @@ Read `CLAUDE.md` first.
 
 ### 5b. VLM zero-shot baseline
 
-- [ ] Write `scripts/vlm_baseline.py` using `Qwen/Qwen3-VL-2B-Instruct`: show both `img_1` frames and ask whether they come
+- [x] Write `scripts/vlm_baseline.py` using `Qwen/Qwen3-VL-2B-Instruct`: show both `img_1` frames and ask whether they come
       from the same scene in a movie, answer yes or no. Score = logit(yes) minus logit(no). Run both frame orders and
       average the scores.
-- [ ] Use a fixed balanced subsample of the test pairs (start with 2,000, seed 0, keep the tier mix) and a 500-pair
+      `scripts/vlm_baseline.py score|eval`, local model, bf16, sdpa. Needed the same Conv3d-as-linear fix as task 4 (MIOpen crash). The two frame orders correlate at 0.842 (so order matters somewhat, hence the average).
+- [x] Use a fixed balanced subsample of the test pairs (start with 2,000, seed 0, keep the tier mix) and a 500-pair
       validation subsample to choose the cutoff. Save per-pair scores. Report accuracy and ROC-AUC, and compare
       every other model on the same subsample.
-- [ ] Log the prompt text and the pairs per second. If it is too slow, shrink the subsample and say so.
+      Started with 2,000 test + 500 val, then reran on ALL 33,268 test pairs and 4,000 val pairs (seed 0; 2,000 pairs gave SE of about 0.01 or more, too coarse for model gaps). `data/vlm_subsample.csv`, scores `results/vlm_scores.csv`, table `results/vlm_baseline.csv` (2k run kept as `*_2k`). Full test, balanced accuracy / AUC: VLM 0.739 / 0.816 (val cutoff -3.56), histogram 0.680 / 0.742, DINO 0.673 / 0.733, Qwen embedding 0.670 / 0.728, CLIP 0.645 / 0.698, random 0.497 / 0.501. Neighbor: VLM 0.710, DINO 0.659. Far: VLM 0.768, DINO 0.687. Learned models join by `pair_id` in task 7.
+- [x] Log the prompt text and the pairs per second. If it is too slow, shrink the subsample and say so.
+      Prompt: "Do these two movie frames come from the same scene? Answer Yes or No." 14.3 pairs/s (two forward passes each), 35,211 pairs in 2,467 s, peak 5.1 GiB. Logged in `results/vlm_scores.csv.timing.json` (gitignored), numbers in NOTES.
 
 ## 6. Learned models
 
