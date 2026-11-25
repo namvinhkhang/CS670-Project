@@ -86,7 +86,7 @@ Shot 0 is often black.
 - Optional third family: the provided place features (2048-d), same pair MLP and cosine rule, as a check on whether features built for places beat generic ones. Report movie coverage if the zip is incomplete.
 - Baselines: random, thresholded cosine similarity (DINO, CLIP, cutoff tuned on val), color histogram with the same
   rule, learned MLP on DINO, CLIP, concat.
-- Report: balanced accuracy and ROC-AUC, bootstrap CIs by resampling movies, 3 seeds, paired differences on identical
+- Report: balanced accuracy and ROC-AUC, bootstrap CIs by resampling movies, 5 seeds (the proposal says 3, the user chose 5), paired differences on identical
   pairs. Always give the breakdown, not just the overall number.
 - Flag near-identical different-scene pairs with a feature that is not under test (color histograms). The cutoff is a
   sweep (0.60 to 0.95, step 0.05, columns `ni_<cutoff>` in `data/pair_hist.csv`), not one tuned number. Report with and

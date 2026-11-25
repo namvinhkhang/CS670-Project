@@ -125,7 +125,7 @@ Read `CLAUDE.md` first.
 
 - [ ] Write `scripts/train_pair_mlp.py` with order-free pair features. Same MLP size and hyperparameters for DINO,
       CLIP and concat. Tune learning rate, weight decay and epochs on val only.
-- [ ] Train DINO, CLIP, concat (and place and Qwen embedding features if available) with 3 seeds each. Save predictions per pair (`results/preds_<model>_<seed>.csv`)
+- [ ] Train DINO, CLIP, concat (and place and Qwen embedding features if available) with 5 seeds each (3 in the proposal, 5 decided with the user). Save predictions per pair (`results/preds_<model>_<seed>.csv`)
       so every analysis uses identical pairs.
 - [ ] Check train/val/test curves for overfitting (movies are correlated, so watch the val gap).
 
@@ -133,7 +133,7 @@ Plan and fallbacks for task 6 (suggested after the full-size timing run, not yet
 Training is cheap (about 0.6 s per epoch, about 20 s per 30-epoch run), so tuning and seeds cost minutes.
 The default setting (hidden 256, dropout 0.1, lr 1e-3, wd 0.01) overfits fast: DINO val AUC peaks at epoch 1 (0.80) and falls to 0.77 by epoch 5 while train AUC reaches 0.97.
 
-- [ ] Suggested seeds: 5 instead of 3 (about 4 extra minutes). Early stopping at epoch 1 or 2 makes results more seed dependent. CIs still come from the movie bootstrap. Needs the user's OK, since the proposal says 3.
+- [x] Seeds: 5 instead of 3, decided by the user (about 4 extra minutes). Early stopping at epoch 1 or 2 makes results more seed dependent. CIs still come from the movie bootstrap. The proposal says 3, record the change in NOTES.
 - [ ] Step 1, tuning on DINO only, val AUC only, 2 seeds per config: 16 configs, lr {1e-4, 3e-4} x dropout {0.3, 0.5} x wd {0.01, 0.1} x hidden {64, 256}, 20 epochs. Add a logistic regression on the same pair features as the least-overfit floor. Freeze the winner for DINO, CLIP, concat, Qwen, place (same MLP for all).
 - [ ] Step 2: final runs, 5 seeds per feature set, save `results/preds_<model>_<seed>.csv`, plus an averaged-seeds ensemble row (reported as an ensemble, not a fix).
 - [ ] Fallbacks if step 1 still overfits or the MLP does not clearly beat the cosine baseline (0.673 DINO) and the VLM (0.739), in this order:
@@ -192,5 +192,5 @@ The default setting (hidden 256, dropout 0.1, lr 1e-3, wd 0.01) overfits fast: D
 
 - [ ] Ask the instructor: does "setting" mean the same scene segment or the same physical place? (current assumption: scene segment)
 - [ ] The 100-pair human labeling (task 10).
-- [ ] Confirm 5 seeds instead of 3 for task 6 (cheap, see task 6 plan).
+- [x] Confirm 5 seeds instead of 3 for task 6: the user said use 5.
 - [ ] Optional: name one headline near-identical cutoff for the write-up. Task 7 reports the whole sweep, so this is not blocking.
