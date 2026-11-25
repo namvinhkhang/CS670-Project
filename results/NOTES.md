@@ -207,3 +207,17 @@ Problems found and fixed:
 Pilot numbers (not for the report): MLP selected at epoch 2, test balanced accuracy 0.721 and AUC 0.764 vs DINO cosine 0.704 / 0.751 and histogram 0.679 / 0.744 on the same 240 test pairs. Near-identical removal at 0.60 flags 9 of 120 test negatives and moves the MLP by +0.009.
 
 Estimate for full runs (not measured): training on 97,958 pairs is about 380 steps per epoch, so a 30-epoch run should take a few minutes per model and seed. The full test bootstrap by movie (64 movies, 1,000 resamples) will be the slowest part of evaluation.
+
+## Task 6 plan (written before tuning, so a pivot can be judged against it)
+
+Measured on the full data (97,958 train pairs, DINO, default hyperparameters hidden 256, dropout 0.1, lr 1e-3, wd 0.01, batch 256): about 0.6 s per epoch including scoring train, val and test, about 20 s per 30-epoch run, concat costs the same. Final models at 5 seeds are about 10 minutes, a 60-config grid about 20 minutes.
+
+Overfitting is the first problem to solve, not a pilot artifact. In a 5-epoch run with the defaults, DINO val AUC is 0.802 at epoch 1 and 0.772 at epoch 5 while train AUC goes 0.827 to 0.973 (concat: val 0.814 to 0.783, train 0.846 to 0.983). One epoch already gives test AUC 0.800 (DINO) and 0.812 (concat), against 0.733 for DINO cosine and 0.816 for the zero-shot VLM. Those are default-setting numbers and not for the report.
+
+Likely cause: 190 train movies, shots reused across pairs, and movie-wide cues (color, grain, lighting) shared by all pairs of a movie, which a 400k-parameter MLP can memorize.
+
+Plan, in order (nothing is chosen by test):
+1. Tune on DINO, val AUC only, 2 seeds per config: lr {1e-4, 3e-4} x dropout {0.3, 0.5} x wd {0.01, 0.1} x hidden {64, 256}, 20 epochs, plus a logistic regression floor. Freeze the winner for every feature set.
+2. Final runs: 5 seeds per feature set (proposal says 3, 5 costs about 4 more minutes and early stopping makes seeds matter more; needs the user's OK), save per-pair predictions, add an averaged-seeds ensemble row.
+
+Fallbacks if the first plan does not work, in order: (a) noise or dropout on the pair features; (b) fresh training pairs each epoch from the train movies (more variety than the cap of 4 per scene, test pairs unchanged, log it as a training-data change); (c) per-movie feature centering, only as a separate ablation because it uses unlabeled shots of the test movies; (d) if the learned models still do not clearly beat the baselines (cosine 0.673, histogram 0.680, zero-shot VLM 0.739 balanced accuracy), report that and spend the effort on the analysis of what stops it. Record every fallback tried and its val result here.

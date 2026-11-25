@@ -129,6 +129,20 @@ Read `CLAUDE.md` first.
       so every analysis uses identical pairs.
 - [ ] Check train/val/test curves for overfitting (movies are correlated, so watch the val gap).
 
+Plan and fallbacks for task 6 (suggested after the full-size timing run, not yet decided; see NOTES "Task 6 plan").
+Training is cheap (about 0.6 s per epoch, about 20 s per 30-epoch run), so tuning and seeds cost minutes.
+The default setting (hidden 256, dropout 0.1, lr 1e-3, wd 0.01) overfits fast: DINO val AUC peaks at epoch 1 (0.80) and falls to 0.77 by epoch 5 while train AUC reaches 0.97.
+
+- [ ] Suggested seeds: 5 instead of 3 (about 4 extra minutes). Early stopping at epoch 1 or 2 makes results more seed dependent. CIs still come from the movie bootstrap. Needs the user's OK, since the proposal says 3.
+- [ ] Step 1, tuning on DINO only, val AUC only, 2 seeds per config: 16 configs, lr {1e-4, 3e-4} x dropout {0.3, 0.5} x wd {0.01, 0.1} x hidden {64, 256}, 20 epochs. Add a logistic regression on the same pair features as the least-overfit floor. Freeze the winner for DINO, CLIP, concat, Qwen, place (same MLP for all).
+- [ ] Step 2: final runs, 5 seeds per feature set, save `results/preds_<model>_<seed>.csv`, plus an averaged-seeds ensemble row (reported as an ensemble, not a fix).
+- [ ] Fallbacks if step 1 still overfits or the MLP does not clearly beat the cosine baseline (0.673 DINO) and the VLM (0.739), in this order:
+      (a) input noise or dropout on the pair features;
+      (b) fresh training pairs each epoch from the train movies (the cap of 4 per scene limits variety; test pairs unchanged, record it as a change to the training data in NOTES);
+      (c) per-movie feature centering as a SEPARATE ablation (removes the movie style the net can memorize, but uses unlabeled shots of the test movies, so it is not the default);
+      (d) if nothing beats the baselines, report that as the finding and put the effort into the analysis (what stops it, per slice) as the proposal says.
+      Record each fallback tried and the val result in `results/NOTES.md`. Never choose between them on test.
+
 ## 7. Evaluation and slices
 
 - [ ] Overall: balanced accuracy and ROC-AUC on test, bootstrap CIs by resampling movies, paired differences between
@@ -178,4 +192,5 @@ Read `CLAUDE.md` first.
 
 - [ ] Ask the instructor: does "setting" mean the same scene segment or the same physical place? (current assumption: scene segment)
 - [ ] The 100-pair human labeling (task 10).
+- [ ] Confirm 5 seeds instead of 3 for task 6 (cheap, see task 6 plan).
 - [ ] Optional: name one headline near-identical cutoff for the write-up. Task 7 reports the whole sweep, so this is not blocking.
