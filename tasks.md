@@ -73,8 +73,9 @@ Read `CLAUDE.md` first.
 
 ## 3b. Pilot first (find training problems early)
 
-- [ ] Rebuild a small pairs file for 10 movies (`--max-movie 60`) and run tasks 4 to 7 end to end on it with DINO only.
+- [x] Rebuild a small pairs file for 10 movies (`--max-movie 60`) and run tasks 4 to 7 end to end on it with DINO only.
       Fix any pipeline or training problems here, before the full runs. Note timings in `results/NOTES.md`.
+      10 movies (6 train, 2 val, 2 test, seed 0, `data/pilot/list.txt`), 1,700 pairs (1,200 main: 720 train, 240 val, 240 test). Whole chain ran: pairs, histogram, DINO features, baselines, MLP training, evaluation with bootstrap and near-identical sweep, about 1 minute in total. Needed one fix: the MLP stalled until the product and |difference| inputs were standardized (see NOTES). New first versions of `scripts/train_pair_mlp.py` and `scripts/evaluate.py` (tasks 6 and 7 are not ticked, they still need tuning, 3 seeds, all models and the slices). Pilot numbers mean nothing (6 train movies, 2 test movies).
 
 ## 4. Feature extraction (frozen)
 

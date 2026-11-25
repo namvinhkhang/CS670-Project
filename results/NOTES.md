@@ -183,3 +183,27 @@ Pairs: first a seed-0 subsample (2,000 test, 500 val), then ALL 33,268 test pair
 - Speed 14.3 pairs/s (two passes each), 35,211 pairs in 2,467 s, peak 5.1 GiB.
 - Two copies of the run were launched by accident and both appended to the scores file. 304 duplicate rows were removed (kept the last), results are unaffected.
 - The VLM may read "same scene" as same place or same moment differently from the labels (the open instructor question). No CIs yet (bootstrap by movie in task 7).
+
+## Task 3b: pilot on 10 movies (DINO only), files in `data/pilot/`, `results/pilot/`, `features/pilot/`
+
+Movies: 6 train, 2 val, 2 test drawn with seed 0 from the 318 usable (`data/pilot/list.txt`). `--max-movie 60` caps groups per movie, so 1,700 pairs: main 720 train, 240 val, 240 test, plus 500 other_movie. Everything below used only these.
+
+| Step | Time |
+|---|---|
+| build pairs (`build_pairs.py`, dark-frame check included) | 10.9 s |
+| HSV histograms (`pair_hist.py`, 2,026 frames) | 0.5 s |
+| DINO extraction (2,026 images) | 9.9 s, 240 img/s steady (full run was 313 img/s) |
+| MLP training, 30 epochs, 720 pairs, with per-epoch train/val/test metrics | 1.7 s |
+| baselines, evaluation (200 bootstrap resamples) | a few seconds |
+
+Checks: pilot DINO vectors equal the full extraction on shared shots (max abs diff 1e-4); the evaluation's test AUC (0.7640) equals the training curve's test AUC at the chosen epoch; a pilot random baseline gives 0.496.
+
+Problems found and fixed:
+- MLP stalled with raw inputs: the product of two unit-norm 768-d vectors has entries of about 1/768, so loss only went 0.688 to 0.489 in 30 epochs and val AUC peaked at epoch 1 (an untrained model). Fix: standardize `[f(a)*f(b), |f(a)-f(b)|]` with mean and std of the TRAIN pairs (fixed buffers, still symmetric in a and b). Train AUC then reaches 1.0 by epoch 4.
+- Severe overfitting on the 720 pilot pairs (train AUC 1.000, val 0.70, val loss rising from epoch 2). Expected from 6 movies, so the full run is the real test, but for task 6: select the epoch on val AUC (done), tune dropout, weight decay, hidden size and epochs on val only, and watch val loss as well as AUC.
+- `baselines.py` prints a `place` subset identical to `all` when no place features are passed (harmless, the full run has them).
+- Bootstrap by movie with only 2 test movies gives meaningless CIs. The code is exercised, the numbers are not.
+
+Pilot numbers (not for the report): MLP selected at epoch 2, test balanced accuracy 0.721 and AUC 0.764 vs DINO cosine 0.704 / 0.751 and histogram 0.679 / 0.744 on the same 240 test pairs. Near-identical removal at 0.60 flags 9 of 120 test negatives and moves the MLP by +0.009.
+
+Estimate for full runs (not measured): training on 97,958 pairs is about 380 steps per epoch, so a 30-epoch run should take a few minutes per model and seed. The full test bootstrap by movie (64 movies, 1,000 resamples) will be the slowest part of evaluation.
