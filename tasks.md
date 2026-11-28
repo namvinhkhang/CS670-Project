@@ -1,7 +1,7 @@
 # tasks.md
 
 Work in order. After each task, tick it and add 1 to 3 lines of results (numbers, file paths, surprises).
-Read `CLAUDE.md` first.
+Read `CLAUDE.md` first (interpreter rule: `/home/jerry/miniconda3/envs/movienet/bin/python -I`, never bare `python3`).
 
 ## 0. Setup and checks
 
@@ -145,36 +145,74 @@ The default setting (hidden 256, dropout 0.1, lr 1e-3, wd 0.01) overfits fast: D
       Winner (frozen): hidden 256, dropout 0.5, lr 1e-4, wd 0.1, val AUC 0.8031 (wd 0.01 ties within 0.00005). Test was never scored in tuning.
 - [x] Step 2: final runs, 5 seeds per feature set, save `results/preds_<model>_<seed>.csv`, plus an averaged-seeds ensemble row (reported as an ensemble, not a fix).
       Done for all five feature sets with the frozen config (numbers under the training item above). Ensemble test AUC: dino 0.803, clip 0.758, dino_clip 0.813, qwen 0.812, place 0.775, in `results/task6_summary.csv`.
-- [ ] Fallbacks if step 1 still overfits or the MLP does not clearly beat the cosine baseline (0.673 DINO) and the VLM (0.739), in this order:
-      (a) input noise or dropout on the pair features;
-      (b) fresh training pairs each epoch from the train movies (the cap of 4 per scene limits variety; test pairs unchanged, record it as a change to the training data in NOTES);
-      (c) per-movie feature centering as a SEPARATE ablation (removes the movie style the net can memorize, but uses unlabeled shots of the test movies, so it is not the default);
-      (d) if nothing beats the baselines, report that as the finding and put the effort into the analysis (what stops it, per slice) as the proposal says.
-      Record each fallback tried and the val result in `results/NOTES.md`. Never choose between them on test.
+- [x] Fallbacks implemented in `scripts/train_pair_mlp.py`: (a) `--noise` / `--in-drop` on the standardized pair features (train only),
+      (b) `--fresh-pairs` (new pairs every epoch, built like `build_pairs.py` but only from shots that have features, same size and caps),
+      (c) `--center` (per-movie mean removed, uses unlabeled test-movie shots, so always a separate ablation). Checked: with all off the
+      run reproduces the committed one (DINO seed 0, epoch 5, val AUC 0.8028); sampler gives 97,958 balanced pairs, cap of 300 groups per
+      movie holds, only 9.5% overlap with the fixed pairs; corruption is off in eval; centering drops the shot-to-movie-mean cosine 0.58 to 0.03.
+- [x] Screen every fallback and every combination on DINO, val AUC only, 2 seeds: `scripts/tune_fallbacks.py`, 24 configs
+      (6 corruption options x fresh on/off x center on/off) -> `results/tuning_fallbacks_dino.csv` (40 epochs) and `results/tuning_fallbacks_dino_e100.csv` (100 epochs,
+      because the 40-epoch cap bound for 14 of 24 configs; the 100-epoch grid is the one used). Decided with the user 2026-11-28: "try each of them and combinations".
+      Val AUC: all off 0.8031, fresh pairs 0.8107, fresh + noise 0.5 0.8133 (default winner), centering alone 0.8158, fresh + noise + centering 0.8208 (ablation winner),
+      best of 24 0.8216. Marginal: fresh +0.006, centering +0.010, corruption +0.002. Full table, rule and caveats in NOTES.
+- [x] Freeze the winner among center=0 configs (the default) and the best center=1 config (ablation). Final runs, 5 seeds, all five families
+      (dino, clip, dino_clip, qwen, place) with `--epochs 100`, names `<family>_fb` and `<family>_fbc`, then `check_task6.py` on them.
+      Chosen: `_fb` = fresh pairs + noise 0.5, `_fbc` = the same + centering. Done: 5 seeds x 5 families for both, `check_task6.py` passed
+      (`results/task6_fb_summary.csv`, `results/task6_fbc_summary.csv`, `results/curves_overfit_fb.png`, `_fbc.png`). CLIP `_fb` best epochs average 88.8 of 100, so the cap may bind for CLIP.
+- [x] Decide (d) on val: if the winner still does not clearly pass the VLM, say so and put the effort into the analysis. Record the
+      verdict and what changed (training data for b, transductive for c) in `results/NOTES.md`. Never choose between fallbacks on test.
+      Selection rule written before looking: highest mean val AUC over seeds, ties within 0.001 go to the simpler config.
+      Verdict (d): with the fallbacks the learned models pass the zero-shot VLM on test (balanced accuracy, paired): Qwen +0.013 [+0.007, +0.019],
+      DINO+CLIP +0.007 [+0.000, +0.015] (borderline, AUC +0.010 clear), DINO -0.002 (tie). Fallback b is training-data recombination, c is transductive.
 
 ## 7. Evaluation and slices
 
-- [ ] Overall: balanced accuracy and ROC-AUC on test, bootstrap CIs by resampling movies, paired differences between
+Run twice, decided with the user 2026-11-28: 7a on the plain task 6 models (before the fallbacks), 7b on the fallback models, with a
+before/after comparison. The fallback choice uses val diagnostics (`--split val`), never these test tables.
+
+### 7a. Before the fallbacks (done)
+
+- [x] Overall: balanced accuracy and ROC-AUC on test, bootstrap CIs by resampling movies (1,000 resamples), paired differences between
       models on the same pairs.
-- [ ] Slices: negative tier; positive pairs by gap within the scene and by feature similarity; scene length;
-      near-identical different-scene pairs, with and without them, at every cutoff of the sweep in `data/pair_hist.csv`
-      (columns `ni_<cutoff>`), shown as accuracy of the different-scene pairs against the cutoff, never one cutoff chosen on test accuracy.
-- [ ] Shot-scale proxy: largest person-box share of the frame (use the detector from task 8, or MovieNet boxes where
-      available). Bin into close-up, medium, wide. Report accuracy by shot-scale pair.
-- [ ] Number of people in view (from boxes).
-- [ ] Write `results/eval.md` with one table per slice and a 3-line reading under each.
+      `scripts/evaluate.py` rewritten (`--split`, `--models name=glob` seed ensembles, slices, paired differences vs `--ref`). Reproduces the
+      baseline files exactly (DINO cosine 0.673 / 0.733, VLM 0.739 / 0.816). Test balanced accuracy: MLP DINO 0.727, CLIP 0.685, DINO+CLIP 0.735,
+      Qwen 0.734, place 0.703 (own pairs). DINO+CLIP and Qwen are tied with the VLM (CI includes 0), DINO is 0.012 below it. Files: `results/eval_before_test.csv`,
+      `eval_before_test_vs_vlm.csv` (differences against the VLM), `eval_before_val.csv` (val, no CIs, for diagnostics).
+- [x] Slices: negative tier; positive pairs by gap within the scene and by feature similarity; scene length; near-identical different-scene
+      pairs at every cutoff of the sweep, shown against the cutoff, never one cutoff chosen on test.
+      Neighbor negatives hardest (0.701 vs 0.752 far). Recall 0.742 at gap 1 to 2 falls to 0.571 at 21 or more, 0.732 to 0.636 by scene length,
+      0.405 vs 0.964 by color similarity (below 0.3 vs above 0.7). Dropping near-identical negatives gains at most 0.01 (880 removed at 0.60).
+      Per-pair facts in `data/pair_slices.csv` (`scripts/build_slices.py`).
+- [x] Shot-scale proxy: largest person-box share of the frame, bin into wide, medium, close-up, accuracy by shot-scale pair.
+      MovieNet `img_1` boxes only (27% of pairs, 9,151 test pairs), terciles of the train shots (0.291, 0.490). Wide against close-up is worst for DINO
+      features (0.700 vs 0.751 same scale), not for Qwen or the VLM. Cells are 1,000 to 2,000 pairs, CI half-width about 0.025.
+      Surprise: boxes are on all 3 keyframes per shot, not one (CLAUDE.md corrected), so `img_1` boxes are exact for the frame the models see.
+- [x] Number of people in view (from boxes): 1, 2, 3 or more per shot, no consistent trend, cells of 420 to 3,300 pairs.
+- [x] Report: `results/eval_before.md` (tables generated by `scripts/eval_report.py` from the CSVs, 3-line readings in
+      `results/eval_readings_before.md`, every quoted number checked against the table cells).
+
+### 7b. After the fallbacks and final report
+
+- [x] Rerun `evaluate.py` on the fallback models (`<family>_fb`, and `<family>_fbc` as the ablation) on test and on val, same slices and
+      resamples, write `results/eval_after.md` plus a before/after table per slice (paired differences against the same family before).
+      Files: `eval_after.md`, `eval_before_after.md`, `eval_centering.md` (`_fbc` minus `_fb`; gain +0.002 to +0.016, on far negatives, other-movie accuracy -0.027 to -0.052).
+- [x] Write the final `results/eval.md`: one table per slice, a 3-line reading under each, built from the 7a and 7b files.
+- [ ] After task 8: rerun the shot-scale and people-count slices with detector boxes so they cover all pairs, not 27%.
 
 ## 8. Person blackout ablation
 
 - [ ] Run an off-the-shelf person detector on `img_1` of every shot in the test pairs (and train if needed). Compare
-      its boxes with MovieNet boxes on the movies that have them.
+      its boxes with MovieNet `img_1` boxes on the movies that have them (only 247 of 318 movies, 27% of pairs have boxes on both shots).
+      It also fixes the coverage of the 7b shot-scale and people slices. New GPU code: movienet interpreter, memory cap 50%, try 2 batches first.
 - [ ] Re-extract features with people blacked out, and with a random same-size region blacked out (control).
-      Evaluate the pretrained MLP and a retrained MLP. Report the accuracy drop for each.
+      Evaluate the pretrained MLP and a retrained MLP (use the frozen task 6 setting, plus the fallback winner if it differs).
+      Report the accuracy drop for each. Re-extraction is hours of GPU work (DINO 313 img/s, CLIP 318, Qwen 52): cap memory, resumable, dino and clip first.
 
 ## 9. Retrieval version
 
 - [ ] For each anchor on the test movies, rank a pool of shots from its scene and from other scenes in the movie.
-      Report recall@k and mAP for DINO, CLIP, concat and the thresholded-similarity baseline.
+      Report recall@k and mAP for DINO, CLIP, concat and the thresholded-similarity baseline. Use the frozen final models (7b), and
+      note it needs scores for pools of shots that may lack features (features exist only for shots in pairs.csv): extract the pool shots first.
 
 ## 10. Human check and error analysis
 
@@ -190,12 +228,17 @@ The default setting (hidden 256, dropout 0.1, lr 1e-3, wd 0.01) overfits fast: D
 - [ ] Rerun at lower resolution to see whether resolution limits accuracy.
 - [ ] Use all 3 keyframes per shot (mean of features) and compare with `img_1` only.
 - [ ] Use the `story` segments as an extra, looser negative tier or as a looser definition of setting.
+- [ ] If fresh pairs (fallback b) help: extract features for ALL shots of the train movies (not only those in pairs.csv) so fresh pairs also
+      bring new shots. DINO about 20 min for 400k shots, CLIP the same, Qwen about 2 h. GPU cap and resumable, movienet interpreter.
+- [ ] Optional: a Colab fallback (tar of features, pairs.csv and the training scripts, about 2.8 GB) if the local GPU hangs again.
+- [ ] Optional: train on a few train movies only (learning curve) to see whether more movies would help, since the MLP overfits to movie style.
 
 ## 12. Write-up inputs
 
 - [ ] Produce final figures: example grid, accuracy by tier, accuracy by slice, blackout drop, error categories.
 - [ ] List the numbers that replace the placeholders in the proposal (movie counts, pair counts, accuracies) in
-      `results/NOTES.md` so the proposal doc can be updated.
+      `results/NOTES.md` so the proposal doc can be updated. Include the plan changes: 5 seeds instead of 3, the VLM and Qwen embedding
+      baselines, the fallbacks (b changes the training data, c is transductive), boxes on all 3 keyframes, the person-box coverage of 27%.
 
 ## Needs the user
 
@@ -203,3 +246,5 @@ The default setting (hidden 256, dropout 0.1, lr 1e-3, wd 0.01) overfits fast: D
 - [ ] The 100-pair human labeling (task 10).
 - [x] Confirm 5 seeds instead of 3 for task 6: the user said use 5.
 - [ ] Optional: name one headline near-identical cutoff for the write-up. Task 7 reports the whole sweep, so this is not blocking.
+- [ ] Review and commit the task 7a files, the fallback code and the fallback results (nothing after commit 815be87 is committed yet).
+- [ ] Choose the headline model for the write-up after 7b (the plain best is MLP DINO+CLIP or Qwen, tied with the VLM).

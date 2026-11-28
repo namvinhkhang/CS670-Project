@@ -233,3 +233,34 @@ Step 2 (5 seeds, 20 epochs, epoch chosen on val, `results/task6_summary.csv`, `r
 Reading: the learned MLP clearly beats every untrained feature score, but the best (dino_clip, qwen: 0.811) is still 0.005 below the zero-shot VLM in AUC, and the MLP adds only +0.004 AUC over a logistic regression on the same features. Train AUC reaches 0.91 to 1.00 while val and test stay near 0.80, so the pair features carry a ceiling of about 0.80 for DINO that more regularization did not move.
 
 Fallback trigger (plan above): "does not clearly beat the baselines" is met for the VLM (0.816) and not for cosine and histogram. No fallback (a), (b) or (c) was run. Whether to run them, and in what order, is for the user to decide, judged on val only.
+
+## Task 6 fallbacks: screening on DINO (val AUC only, 2 seeds, `results/tuning_fallbacks_dino*.csv`)
+
+All three fallbacks (a) noise / feature dropout on the standardized pair features, (b) fresh train pairs every epoch, (c) per-movie centering, alone and in every combination (24 configs, MLP frozen at hidden 256, dropout 0.5, lr 1e-4, wd 0.1). First screen with a 40-epoch cap, then the same grid with a 100-epoch cap because the cap bound for 14 of 24 configs (best epoch 37 to 40): 9 configs moved by more than 0.0005 (max +0.0042) and only 2 of 48 runs now peak at 95 or more epochs. The 100-epoch grid is the one used. Mean val AUC of key configs (100 epochs, seed sd 0.0002):
+
+| config | val AUC |
+|---|---|
+| all off (the committed task 6 setting) | 0.80310 |
+| (a) noise 0.5 only | 0.80530 |
+| (b) fresh pairs only | 0.81070 |
+| (b) + (a noise 0.5), the default winner `_fb` | 0.81325 |
+| (c) centering only | 0.81575 |
+| (b) + (c) | 0.81930 |
+| (b) + (a noise 0.5) + (c), the ablation winner `_fbc` | 0.82075 |
+| best of all 24: (a noise 0.5 + dropout 0.2) + (b) + (c) | 0.82155 |
+
+Marginal effects averaged over the other factors: fresh pairs +0.0059, centering +0.0095, any corruption +0.0020. Corruption adds about the same alone (+0.0022) and on top of fresh pairs (+0.0026), fresh pairs and centering are the larger levers. Fresh pairs also make the net train much longer before val peaks: best epoch 31 to 34 with fresh pairs alone and 51 to 98 with fresh pairs plus corruption (center off), against 5 to 7 with nothing.
+
+Selection rule, written before looking: highest mean val AUC, ties within 0.001 go to the simpler config (fewest components). Center off: the top config is within 0.001 of four others, fresh alone is 0.0030 below, so the pick is the simplest in the band with the highest val, fresh pairs + noise 0.5 (`_fb`). Center on: five equally simple configs lie within 0.0009 of the top, I took fresh pairs + noise 0.5 + centering (`_fbc`, 0.0004 below the top, inside the seed noise) so that `_fbc` differs from `_fb` by centering only. That last tie-break is a choice, not part of the rule.
+
+Caveats: (b) changes the training data (new combinations of the same 104,608 train shots, 9.5% of a fresh draw overlaps the fixed pairs, val and test pairs unchanged, no new shots). (c) uses unlabeled shots of the test movies (transductive), so `_fbc` is reported as an ablation and never as the default. Everything here is val; test numbers come from the final runs in task 7b. The fallbacks ran on the movienet GPU stack for about 1.5 h with no freeze.
+
+## Task 6 fallbacks: final runs and verdict (d) (test, `results/eval.md`)
+
+Final runs: `_fb` (fresh train pairs each epoch + feature noise 0.5) and `_fbc` (the same + per-movie centering), 5 seeds, 100 epochs, five families. Frozen on val by the rule above, test never chose anything. CLIP `_fb` best epochs average 88.8 of 100, so the epoch cap may bind for CLIP.
+
+Verdict (d): with the fallbacks the learned models pass the zero-shot VLM on test. Paired balanced accuracy against the VLM: Qwen +0.013 [+0.007, +0.019], DINO+CLIP +0.007 [+0.000, +0.015] (borderline, AUC +0.010 clear), DINO -0.002 (tie), CLIP -0.039, place -0.022 (own pairs). Fallback (b) recombines the same train shots (training-data change), (a) is train-only noise.
+
+What the fallbacks did not fix: neighbor-scene negatives remain the hardest tier, recall still falls about 0.2 from the closest to the farthest shot gap, and same-scene pairs that differ in color stay poorly recalled.
+
+Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced accuracy +0.006 DINO, +0.007 CLIP, +0.006 DINO+CLIP, +0.002 Qwen (not clear of 0), +0.016 place. The gain sits on far negatives, not neighbor negatives, and other-movie accuracy drops by 0.027 to 0.052 for every family, so movie style is a large part of what the models separate. `_fbc` is transductive and stays an ablation.

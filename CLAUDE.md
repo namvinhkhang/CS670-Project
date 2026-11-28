@@ -3,6 +3,9 @@
 Project: CS670 course project (UMass Amherst), owner Khang. Same-scene detection on MovieNet keyframes.
 Work through `tasks.md` top to bottom. Tick items as they finish and note results under each item.
 
+**Fresh session? Read these three things first:** (1) "Environment" below, above all the interpreter rule (bare `python3` froze
+this PC); (2) "Status and plan" for where the work stands; (3) "Lessons" so a fixed bug is not hit again. Then `tasks.md`.
+
 ## The task in one paragraph
 
 Given two shots from one movie, decide whether they belong to the same scene. Order and time gap do not matter.
@@ -31,17 +34,21 @@ Project root: `/home/jerry/Work/CS670/Project`. Everything below is relative to 
 - Never run recursive `grep`, `find` or `du` over the project root or `frames/` (hundreds of GB, millions of files).
   Name the movie folder you want.
 - Do not download full movies. They are restricted and not needed.
+- Cached features exist only for shots that appear in `data/pairs.csv` (183,305 vectors per family, 318 movies; place: 98 movies).
+  Anything that resamples pairs (task 6 fallback b) can only recombine those shots. More shots need a new extraction.
 
 Annotation JSON keys: `imdb_id`, `cast`, `scene`, `story`, `cinematic_style`.
 
 - `scene`: list of `{id, shot: [start, end), frame: [f0, f1], place_tag, action_tag}`. The shot range is half-open and
   0-based, ranges are contiguous, and each labeled shot is in exactly one scene (the last shot of tt0047396 has no scene). `place_tag` and `action_tag` were null in the
   sample movie.
-- `cast`: list of `{id, shot_idx, img_idx, body: {bbox: [x1,y1,x2,y2]}, pid, ...}`. Boxes are in 992x720 coordinates:
-  rescale to the keyframe size (scale by keyframe height / 720). `shot_idx` max is 792 for tt0047396 while `scene.shot` covers 0..791,
-  and the place features have 793 keys ('0000' to '0792'). So the movie has 793 shots, `shot_idx` is probably 0-based like
-  the frames, and the last shot has no scene label. Verify against the frames before using, and skip shots outside
-  every scene range. One annotated keyframe per shot, not always `img_1`.
+- `cast`: list of `{id, shot_idx, img_idx, resolution: [w, h], body: {bbox: [x1,y1,x2,y2]}, pid, ...}`. `shot_idx` is 0-based
+  like the frames (verified, task 0). The last shot of a movie can have no scene label.
+  CORRECTED (task 7, 2026-11-28): each box carries its own `resolution` (992x720 in some movies, 1329x720 in others), so the
+  share of the frame is `box area / (w * h)` of THAT resolution, no rescaling to 240P needed. Boxes exist on ALL THREE keyframes of a
+  shot (`img_idx` 0, 1, 2), not on one, so use `img_idx == 1` to describe exactly the frame the models see. A shot without an
+  `img_1` box means unknown, not "no person". Only 27% of main pairs (test 9,151) have `img_1` boxes on both shots. Person boxes
+  are large (median share 0.39 to 0.42), so shot scale is cut at terciles of the TRAIN shots (0.291, 0.490), not at fixed values.
 - `story`: coarser segments with descriptions. Optional, not used by default.
 - `cinematic_style`: shot-scale labels, almost never present for scene-labeled movies (14 of 318).
 
@@ -56,6 +63,23 @@ Shot 0 is often black.
   version does not matter). Install torch with pip inside the env, never with `conda install` (conda pulls a CUDA build).
 - PyTorch is the ROCm build. Devices still show up as `cuda` (`torch.cuda.is_available()` is True, `torch.version.hip` is set).
   Never `pip install torch` from the default index (that pulls a CUDA build and breaks the env).
+- **ALWAYS run Python as `/home/jerry/miniconda3/envs/movienet/bin/python -I ...` (full path), never bare `python3`.** Bare
+  `python3` is `/usr/bin/python3` (Python 3.14, Arch `python-pytorch-rocm` 2.14.1 on system ROCm 7.2.4 under `/opt/rocm`). On
+  2026-11-28 it segfaulted in `/opt/rocm/lib/libhsa-runtime64.so.1.18.0` and then froze the whole PC (grey screen; the journal just
+  stops, no amdgpu error) while starting the task 6 tuning grid. The system stack is the likely cause, not proven. The movienet
+  interpreter (torch `2.11.0+rocm7.13.0`, ROCm as pip packages `rocm_sdk_core` in its site-packages, `LD_LIBRARY_PATH` empty, its
+  own `libhsa` found in `_rocm_sdk_core/lib`) ran hours of extraction, grids and training with no freeze. Sanity check before any
+  GPU job: `/home/jerry/miniconda3/envs/movienet/bin/python -I -c "import torch;print(torch.__version__)"` prints `2.11.0+rocm7.13.0`.
+  (The user also updated `linux-omarchy` 7.2.15-1 to 7.2.15-4 the same day. `conda activate` is not needed with the full path.)
+- GPU memory: the user's limit is 10 to 12 GB of the 16 GB (a full card crashed the GPU twice before this). `prepare()` in
+  `scripts/train_pair_mlp.py` caps PyTorch at 50% (`torch.cuda.set_per_process_memory_fraction(0.5)`, about 8 GiB). MLP training
+  peaks at 2.2 GiB. Any NEW GPU script (task 8 blackout re-extraction, detector) must set the same cap and be tried on a few
+  batches first. Fallbacks if the GPU hangs again: Google Colab (features about 2.8 GB: dino 540 MB, clip 361 MB, qwen 1.5 GB,
+  place 399 MB, plus `data/pairs.csv` and the training scripts; check the MovieNet license before uploading derived features)
+  or CPU (estimated 2 to 5 s per epoch for the MLP, never measured). The Colab tars were never built.
+- Background jobs: never put `&` or `nohup` inside a command passed to Bash with `run_in_background` (the wrapper returns at once
+  and the harness reports it finished). Run the real command in the foreground of a background Bash call and wait for its
+  notification. A job started in a session dies with the session, so every long script must be resumable.
 - Use transformers for everything: DINO (`facebook/dino-vitb16`), CLIP (`openai/clip-vit-base-patch16`),
   Qwen3-VL-2B-Instruct, Qwen3-VL-Embedding-2B. Use `attn_implementation="sdpa"`. Do not install flash-attn,
   bitsandbytes or vllm (poor or fiddly ROCm support). Use the torchvision Faster R-CNN for person detection.
@@ -78,7 +102,10 @@ Shot 0 is often black.
   scene-labeled movies, 190 are train, 64 val, 64 test (boxes: 146, 51, 50).
 - Features are frozen. DINO ViT-B/16 and CLIP ViT-B/16 by default. Record any change in `results/NOTES.md`.
 - Model: `sigmoid(MLP([f(a) * f(b), |f(a) - f(b)|]))`. Same MLP size and hyperparameters for DINO, CLIP and
-  concatenation. Tune on validation movies only. Never tune on test.
+  concatenation. Tune on validation movies only. Never tune on test. The pair features are standardized with train-pair
+  statistics (without that the net stalls). Frozen setting after the task 6 grid (flat, spread 0.0009 AUC): hidden 256,
+  dropout 0.5, lr 1e-4, wd 0.1, batch 256, 20 epochs, epoch chosen by val AUC. Task 6 fallbacks (a) feature noise/dropout,
+  (b) fresh train pairs each epoch, (c) per-movie centering are selected on val AUC only, (c) is always a separate ablation.
 - Extra baselines from the instructor: (1) zero-shot VLM, Qwen3-VL-2B-Instruct shown both frames and asked whether they come
   from the same scene (score = logit yes minus logit no, both frame orders, fixed test subsample); (2) Qwen3-VL-Embedding-2B
   features (2048-d) as another frozen feature family, if it runs. Skip either and say why if the GPU cannot run it.
@@ -87,7 +114,10 @@ Shot 0 is often black.
 - Baselines: random, thresholded cosine similarity (DINO, CLIP, cutoff tuned on val), color histogram with the same
   rule, learned MLP on DINO, CLIP, concat.
 - Report: balanced accuracy and ROC-AUC, bootstrap CIs by resampling movies, 5 seeds (the proposal says 3, the user chose 5), paired differences on identical
-  pairs. Always give the breakdown, not just the overall number.
+  pairs. Always give the breakdown, not just the overall number. `scripts/evaluate.py` scores each family as the mean logit of its
+  5 seeds (labelled as a seed ensemble, seed sd is only 0.0003 to 0.0006 AUC), cutoff = max balanced accuracy on VAL pairs, applied
+  to test. Never pick a model, cutoff, bin or fallback by test numbers. Val-split diagnostics (`--split val --boot 0`) are what
+  guide choices. Readings under tables must quote the cells of the generated table (see Lessons).
 - Flag near-identical different-scene pairs with a feature that is not under test (color histograms). The cutoff is a
   sweep (0.60 to 0.95, step 0.05, columns `ni_<cutoff>` in `data/pair_hist.csv`), not one tuned number. Report with and
   without them at every cutoff, and never pick a cutoff by looking at test accuracy.
@@ -99,8 +129,8 @@ Shot 0 is often black.
 ## Layout of what you create
 
 ```
-scripts/        code (count_annotations.py, build_pairs.py already exist)
-data/           pairs.csv, audit tables, flags
+scripts/        code, see the index below
+data/           pairs.csv, pair_hist.csv (histogram sim + ni_ flags), pair_slices.csv (gap, scene length, box share, people), audit tables
 features/       dino/<imdb_id>.npy, clip/<imdb_id>.npy plus an index of shot ids (cache per movie, skip if present)
 results/        metrics tables, figures, NOTES.md (decisions, surprises, numbers worth quoting)
 ```
@@ -118,6 +148,66 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
   changes the task. Otherwise pick a sensible default, write it in `results/NOTES.md`, and continue.
 - Long jobs (feature extraction): run in the background, log to a file, make them resumable.
 - Never commit raw data, frames or feature files. Use a `.gitignore` for `frames/`, `features/`, `OpenDataLab___*`.
+- Commit only when the user says so. Leave `results/preds_*.csv` (about 60 MB, regenerated in minutes), `*.log` and `*.json`
+  untracked. Commit style `feat(scope): short message` (see `git log`), trailer line as in the last commits.
+- The user steers by rejecting a tool call and writing a reason: treat that reason as the new instruction and answer it before
+  doing anything else. They authorize larger plans in words ("do before and after, try every fallback and combination"), so
+  the one-task-at-a-time rule is relaxed only when they say so. Otherwise do one task, tick it, stop, wait for verification.
+- Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
+  known and what is not.
+
+## Status and plan (updated 2026-11-28, after task 7b)
+
+Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a and 7b. Last commit 815be87 (task 6 plain models).
+Uncommitted: fallback code in `train_pair_mlp.py`, `tune_fallbacks.py`, `evaluate.py` rewrite, `build_slices.py`, `make_baseline_preds.py`, `eval_report.py`,
+`eval_compare.py`, `data/pair_slices.csv`, all `_fb`/`_fbc` curves, the eval_* files, NOTES and tasks edits. Commit only when the user says so.
+
+Test results, 64 test movies, 33,268 main pairs (balanced accuracy / ROC-AUC, 5-seed ensembles). Plain (before): DINO cosine 0.673 / 0.733, histogram 0.680 / 0.742,
+zero-shot Qwen3-VL-2B 0.739 / 0.816, MLP DINO 0.727 / 0.803, CLIP 0.685 / 0.758, DINO+CLIP 0.735 / 0.813, Qwen emb. 0.734 / 0.812, place 0.703 / 0.775 (98 movies).
+With the fallbacks (`_fb`, fresh pairs + noise 0.5): MLP Qwen 0.751, DINO+CLIP 0.746, DINO 0.737, CLIP 0.700, place 0.704 (own pairs). Paired against the VLM:
+Qwen +0.013 [+0.007, +0.019], DINO+CLIP +0.007 [+0.000, +0.015] (AUC +0.010 clear), DINO -0.002 (tie). Verdict (d): the learned models now pass the VLM.
+Centering (`_fbc`, transductive ablation): +0.002 to +0.016 over `_fb`, on far negatives only, other-movie accuracy -0.027 to -0.052.
+Main findings (`results/eval.md`): neighbor-scene negatives are hardest; recall falls about 0.2 with shot gap and by 0.09 to 0.13 with scene length; very low when the two
+frames differ in color (Qwen 0.538, DINO 0.392 below histogram similarity 0.3); near-identical negatives explain at most 0.01; wide against close-up hurts DINO
+features but not Qwen or the VLM; people count has no clear effect. Fallbacks do not fix any of these specifically. Full files: `eval_before.md`, `eval_after.md`,
+`eval_before_after.md`, `eval_centering.md`, `eval.md` (assembled).
+
+Plan changes decided with the user: 5 seeds instead of 3 (tell the user to update the proposal); order task 7 before, then all fallbacks alone and combined
+(screened on DINO by val AUC), then task 7 after. Shot-scale and people slices use MovieNet `img_1` boxes (27% of pairs); rerun them after task 8 with detector boxes.
+
+What is next (details in `tasks.md`): task 8 detector and blackout (new GPU code, cap memory 50%, try 2 batches first); task 9 retrieval with the frozen `_fb`
+models; task 10 human check and error analysis; follow-ups (CLIP full frame, all-train-shot extraction, learning curve, Colab); write-up.
+Open questions for the user: the instructor question (scene segment vs physical place), the 100-pair human labeling, which model is the headline, whether to build the Colab fallback.
+
+## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
+
+- Data: `build_pairs.py` (pairs.csv), `check_pairs.py`, `audit.py`, `pair_hist.py` (histograms + near-identical sweep), `pair_grid.py`,
+  `example_grid.py`, `build_slices.py` (per-pair gap, scene length, box share, people count), `extract_place_features.py`.
+- Features: `extract_features.py` (dino, clip, qwen), `check_features.py`, `run_task4.sh`.
+- Baselines: `baselines.py` (random, cosine, histogram), `vlm_baseline.py` (+ `run_task5b.sh`), `make_baseline_preds.py` (baselines as
+  `pair_id,score` files `results/preds_base_*.csv`).
+- Learned models: `train_pair_mlp.py` (trainer, flags `--noise --in-drop --fresh-pairs --center` for the fallbacks), `tune_pair_mlp.py`
+  (step 1 grid), `tune_fallbacks.py` (fallback screening), `check_task6.py` (verifies preds against curves, summary table, overfitting figure).
+- Evaluation: `evaluate.py` (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
+  `eval_report.py` (tables + readings file -> markdown).
+
+## Lessons (bugs and mistakes already hit, do not repeat)
+
+- Wrong interpreter: see Environment. It cost two machine freezes. Use the full movienet path, verify the torch version string.
+- A leftover 0-byte results CSV makes append-style scripts skip the header (`tune_pair_mlp.py` still checks `exists`, `tune_fallbacks.py`
+  checks the size). Delete the empty file before a rerun.
+- `python -I` drops the script directory from `sys.path`: scripts that import siblings insert it themselves (`sys.path.insert`).
+- Qwen3-VL's Conv3d patch embedding crashes MIOpen at batch 32 and re-tunes per image size: it runs as an equivalent linear layer
+  (details in NOTES, task 4). Qwen embeddings are bf16, re-normalize in fp32.
+- Annotation assumptions that were wrong: boxes are on all 3 keyframes (use `img_idx == 1`), each box has its own `resolution`, list
+  index equals `scene_a` in pairs.csv, `list.v1.txt` has bare ids.
+- `results/vlm_scores.csv` has 37,711 rows: all test and val pairs plus 2,500 rows left from the first 2k subsample run. It was never
+  scored on `other_movie` pairs (those cells are empty).
+- Numbers quoted in prose must come from the generated table cell, not from a rounded pivot: pandas `round(3)` and `:.3f` disagree on
+  x.xxx5 values (0.7265 printed as 0.726 and 0.727), and I mis-quoted several that way. Check readings against the final table, and
+  do not state a claim (a ranking, "every tier", "all columns") without looking at every cell it covers.
+- Ties inside a CI are not differences: with 1,000 to 2,000 pairs per slice cell the half-width is about 0.025, say "inside the noise".
+- Never choose from test. The "before" test slices must not decide the fallbacks, val diagnostics do.
 
 ## Source of truth
 

@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Write the untrained baselines as score files in the same format as train_pair_mlp.py (pair_id, score), so evaluate.py
+can compare them with the learned models on identical pairs.
+
+Usage:
+  python3 -I scripts/make_baseline_preds.py --pairs data/pairs.csv --hist data/pair_hist.csv --features-root features \
+      --vlm results/vlm_scores.csv --out-dir results
+Writes preds_base_dino_cos.csv (cosine of DINO features), preds_base_hist.csv (HSV histogram intersection) and
+preds_base_vlm.csv (zero-shot Qwen3-VL, only the pairs of the VLM subsample, which covers all test pairs).
+"""
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I drops the script dir from sys.path
+from baselines import cosine_scores  # noqa: E402
+
+
+def write(path: Path, score: np.ndarray) -> None:
+    ids = np.where(~np.isnan(score))[0]
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["pair_id", "score"])
+        w.writerows(zip(ids.tolist(), [f"{score[i]:.5f}" for i in ids]))
+    print(f"{path}: {len(ids)} pairs")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pairs", required=True)
+    ap.add_argument("--hist", required=True)
+    ap.add_argument("--features-root", required=True, type=Path)
+    ap.add_argument("--vlm", required=True)
+    ap.add_argument("--out-dir", required=True, type=Path)
+    a = ap.parse_args()
+    rows = list(csv.DictReader(open(a.pairs)))
+    write(a.out_dir / "preds_base_dino_cos.csv", cosine_scores(rows, a.features_root / "dino"))
+    hist = list(csv.DictReader(open(a.hist)))
+    assert len(hist) == len(rows)
+    write(a.out_dir / "preds_base_hist.csv", np.array([float(h["hist_sim"]) for h in hist]))
+    vlm = np.full(len(rows), np.nan)
+    for r in csv.DictReader(open(a.vlm)):
+        vlm[int(r["pair_id"])] = float(r["score"])
+    write(a.out_dir / "preds_base_vlm.csv", vlm)
+
+
+if __name__ == "__main__":
+    main()

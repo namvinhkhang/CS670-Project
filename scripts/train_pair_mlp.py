@@ -3,7 +3,8 @@
 
 Usage:
   python3 -I scripts/train_pair_mlp.py --pairs data/pairs.csv --features-root features --features dino --name dino \
-      --seeds 0 1 2 3 4 --out-dir results [--hidden 256 --dropout 0.1 --lr 1e-3 --wd 1e-2 --epochs 30 --batch-size 256]
+      --seeds 0 1 2 3 4 --out-dir results [--hidden 256 --dropout 0.1 --lr 1e-3 --wd 1e-2 --epochs 30 --batch-size 256
+      --noise 0.5 --in-drop 0.2 --fresh-pairs --center]   (the last four are the task 6 fallbacks (a), (b), (c))
 (writes <out-dir>/preds_<name>_<seed>.csv, curves_<name>_<seed>.csv and preds_<name>_<seed>.json for every seed;
  --hidden 0 is a logistic regression on the same standardized pair features.)
 
@@ -29,9 +30,10 @@ from sklearn.metrics import roc_auc_score
 from torch import nn
 
 
-def load_features(root: Path, names: list[str], rows: list[dict]) -> tuple[torch.Tensor, dict[tuple[str, int], int]]:
+def load_features(root: Path, names: list[str], rows: list[dict], center: bool = False) -> tuple[torch.Tensor, dict[tuple[str, int], int]]:
     """Matrix [n_shots, sum of dims] of per-family L2-normalized features for every shot rows use, and (movie, shot) -> row.
-    A shot missing in any family is left out of the index."""
+    A shot missing in any family is left out of the index. center=True is fallback (c): subtract the movie's mean feature
+    (over all shots of that movie in the cache, test movies included, so it is transductive) and renormalize."""
     need: dict[str, set[int]] = {}
     for r in rows:
         for k in ("path_a", "path_b"):
@@ -48,7 +50,10 @@ def load_features(root: Path, names: list[str], rows: list[dict]) -> tuple[torch
                 break
             f = np.load(f_path).astype(np.float32)
             f /= np.linalg.norm(f, axis=1, keepdims=True)  # normalize at use time (features are saved raw)
-            pos = {int(s): i for i, s in enumerate(np.load(s_path))}
+            if center:
+                f -= f.mean(0, keepdims=True)
+                f /= np.linalg.norm(f, axis=1, keepdims=True) + 1e-8
+            pos ={int(s): i for i, s in enumerate(np.load(s_path))}
             fams.append((f, pos))
             ok = set(pos) if ok is None else ok & set(pos)
         for shot in sorted(need[movie] & ok):
@@ -60,8 +65,9 @@ def load_features(root: Path, names: list[str], rows: list[dict]) -> tuple[torch
 class PairMLP(nn.Module):
     """Symmetric in (a, b) by construction: only the product and the absolute difference enter."""
 
-    def __init__(self, dim: int, hidden: int, dropout: float) -> None:
+    def __init__(self, dim: int, hidden: int, dropout: float, noise: float = 0.0, in_drop: float = 0.0) -> None:
         super().__init__()
+        self.noise, self.in_drop = noise, in_drop  # fallback (a): corruption of the standardized pair features, train only
         self.net = (nn.Linear(2 * dim, 1) if hidden == 0 else  # hidden 0 = logistic regression floor
                     nn.Sequential(nn.Linear(2 * dim, hidden), nn.ReLU(), nn.Dropout(dropout), nn.Linear(hidden, 1)))
         # Product and |difference| of unit-norm vectors are tiny (about 1/dim), which stalls training, so they are
@@ -77,7 +83,13 @@ class PairMLP(nn.Module):
         self.mu, self.sd = x.mean(0), x.std(0) + 1e-8
 
     def forward(self, fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
-        return self.net((self.pair_features(fa, fb) - self.mu) / self.sd).squeeze(1)
+        x = (self.pair_features(fa, fb) - self.mu) / self.sd
+        if self.training:  # nn.Module.eval() switches this off, so scoring is never corrupted
+            if self.in_drop > 0:
+                x = nn.functional.dropout(x, self.in_drop)
+            if self.noise > 0:
+                x = x + self.noise * torch.randn_like(x)
+        return self.net(x).squeeze(1)
 
 
 @torch.no_grad()
@@ -101,17 +113,82 @@ class Data:
     y: torch.Tensor
     keep: np.ndarray  # pairs.csv row number of each scored pair
     sel: dict[str, torch.Tensor]
+    pool: tuple = ()  # train movies for fallback (b), see MoviePool
+
+
+@dataclass(frozen=True)
+class MoviePool:
+    """The shots of one train movie that have features, grouped by scene, for resampling pairs every epoch."""
+    shots: np.ndarray  # feature rows of every shot
+    sid: np.ndarray  # scene index of each shot
+    scenes: dict  # scene index -> feature rows of its shots
+
+
+def sample_fresh(pool: tuple, rng: np.random.Generator, max_scene: int = 4, max_movie: int = 300):
+    """Fallback (b): new training pairs, built like build_pairs.py (up to max_scene positives per scene, each with one
+    negative from a neighbor or far scene, up to max_movie groups per movie) but only from shots that have features."""
+    ia, ib, y = [], [], []
+    for mp in pool:
+        groups = []
+        for i, shots in mp.scenes.items():
+            if len(shots) < 2:
+                continue
+            chosen: set[tuple[int, int]] = set()
+            while len(chosen) < min(max_scene, len(shots) * (len(shots) - 1) // 2):  # distinct unordered positive pairs
+                a, b = rng.choice(len(shots), 2, replace=False)
+                chosen.add((min(a, b), max(a, b)))
+            near = np.concatenate([mp.scenes[j] for j in (i - 1, i + 1) if j in mp.scenes] or [np.empty(0, dtype=int)])
+            for a, b in chosen:
+                if rng.random() < 0.5:
+                    a, b = b, a
+                c = None
+                for tier in (("near", "far") if rng.random() < 0.5 else ("far", "near")):
+                    if tier == "near" and len(near):
+                        c = near[rng.integers(len(near))]
+                    elif tier == "far":
+                        for _ in range(30):  # rejection sampling: any shot of a non-adjacent scene
+                            k = rng.integers(len(mp.shots))
+                            if abs(mp.sid[k] - i) > 1:
+                                c = mp.shots[k]
+                                break
+                    if c is not None:
+                        break
+                if c is not None:
+                    groups.append((shots[a], shots[b], c))
+        rng.shuffle(groups)
+        for a, b, c in groups[:max_movie]:
+            ia += [a, a]
+            ib += [b, c]
+            y += [1.0, 0.0]
+    return np.array(ia), np.array(ib), np.array(y, dtype=np.float32)
 
 
 VRAM_FRACTION = 0.5  # about 8 GiB of the 16 GB card; the desktop needs the rest (a full card gave a grey screen before)
 
 
-def prepare(pairs: str, root: Path, names: list[str], dev: str) -> Data:
+def build_pool(rows: list[dict], index: dict[tuple[str, int], int]) -> tuple:
+    """Per train movie: its shots with features and their scenes, read from the main train pairs (scene_a/shot_a, scene_b/shot_b)."""
+    per: dict[str, dict[int, set[int]]] = {}
+    for r in rows:
+        if r["split"] != "train" or r["main"] != "1":
+            continue
+        for m, sc, sh in ((r["movie"], r["scene_a"], r["shot_a"]), (r["movie_b"], r["scene_b"], r["shot_b"])):
+            if (m, int(sh)) in index:
+                per.setdefault(m, {}).setdefault(int(sc), set()).add(index[(m, int(sh))])
+    pool = []
+    for m in sorted(per):
+        scenes = {i: np.array(sorted(s)) for i, s in per[m].items()}
+        pool.append(MoviePool(np.concatenate(list(scenes.values())),
+                              np.concatenate([np.full(len(v), i) for i, v in scenes.items()]), scenes))
+    return tuple(pool)
+
+
+def prepare(pairs: str, root: Path, names: list[str], dev: str, center: bool = False) -> Data:
     if dev == "cuda":  # over the cap PyTorch raises OOM in Python instead of starving the display
         torch.cuda.set_per_process_memory_fraction(VRAM_FRACTION)
     rows = list(csv.DictReader(open(pairs)))
     t0 = time.time()
-    feats, index = load_features(root, names, rows)
+    feats, index = load_features(root, names, rows, center)
     keep, ia, ib = [], [], []  # pairs with features for both shots in every family
     for i, r in enumerate(rows):
         (ma, na), (mb, nb) = (r[k].split("/") for k in ("path_a", "path_b"))
@@ -125,16 +202,19 @@ def prepare(pairs: str, root: Path, names: list[str], dev: str) -> Data:
            for sp in ("train", "val", "test")}
     print({sp: len(v) for sp, v in sel.items()}, "main pairs per split", flush=True)
     return Data(feats.to(dev), torch.tensor(ia, device=dev), torch.tensor(ib, device=dev),
-                torch.tensor([float(rows[i]["label"]) for i in keep], device=dev), np.array(keep), sel)
+                torch.tensor([float(rows[i]["label"]) for i in keep], device=dev), np.array(keep), sel, build_pool(rows, index))
 
 
 def fit(d: Data, hidden: int, dropout: float, lr: float, wd: float, epochs: int, batch_size: int, seed: int,
-        eval_splits: tuple[str, ...] = ("train", "val", "test"), verbose: bool = True):
+        eval_splits: tuple[str, ...] = ("train", "val", "test"), verbose: bool = True,
+        noise: float = 0.0, in_drop: float = 0.0, fresh: bool = False):
     """Train on the train pairs; the epoch is chosen by val ROC-AUC. Returns (best-epoch model, curves, best dict).
-    Pass eval_splits=("train", "val") during tuning so test is never even scored."""
+    Pass eval_splits=("train", "val") during tuning so test is never even scored. noise / in_drop are fallback (a),
+    fresh=True is fallback (b): new train pairs every epoch instead of the fixed pairs.csv ones."""
     torch.manual_seed(seed)
     np.random.seed(seed)
-    model = PairMLP(d.feats.shape[1], hidden, dropout).to(d.feats.device)
+    rng = np.random.default_rng(seed)
+    model = PairMLP(d.feats.shape[1], hidden, dropout, noise, in_drop).to(d.feats.device)
     tr = d.sel["train"]
     model.set_scale(model.pair_features(d.feats[d.ia[tr]], d.feats[d.ib[tr]]))  # train pairs only, never val or test
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
@@ -142,10 +222,14 @@ def fit(d: Data, hidden: int, dropout: float, lr: float, wd: float, epochs: int,
     curves, best = [], {"auc": -1.0, "epoch": -1, "state": None}
     for ep in range(1, epochs + 1):
         model.train()
-        perm = tr[torch.randperm(len(tr), generator=gen).to(tr.device)]
+        if fresh:
+            fa, fb, fy = (torch.as_tensor(v, device=tr.device) for v in sample_fresh(d.pool, rng))
+        else:
+            fa, fb, fy = d.ia[tr], d.ib[tr], d.y[tr]
+        perm = torch.randperm(len(fa), generator=gen).to(tr.device)
         for k in range(0, len(perm), batch_size):
             b = perm[k:k + batch_size]
-            loss = nn.functional.binary_cross_entropy_with_logits(model(d.feats[d.ia[b]], d.feats[d.ib[b]]), d.y[b])
+            loss = nn.functional.binary_cross_entropy_with_logits(model(d.feats[fa[b]], d.feats[fb[b]]), fy[b])
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -176,15 +260,20 @@ def main() -> None:
     ap.add_argument("--wd", type=float, default=1e-2)
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch-size", type=int, default=256)
+    ap.add_argument("--noise", type=float, default=0.0, help="fallback (a): Gaussian noise (std) on the standardized pair features, train only")
+    ap.add_argument("--in-drop", type=float, default=0.0, help="fallback (a): dropout rate on the standardized pair features, train only")
+    ap.add_argument("--fresh-pairs", action="store_true", help="fallback (b): resample the train pairs every epoch")
+    ap.add_argument("--center", action="store_true", help="fallback (c), ablation: per-movie feature centering (uses unlabeled test-movie shots)")
     ap.add_argument("--out-dir", required=True, type=Path)
     a = ap.parse_args()
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    d = prepare(a.pairs, a.features_root, a.features, dev)
+    d = prepare(a.pairs, a.features_root, a.features, dev, a.center)
     a.out_dir.mkdir(parents=True, exist_ok=True)
     for seed in a.seeds:
         t_train = time.time()
-        model, curves, best = fit(d, a.hidden, a.dropout, a.lr, a.wd, a.epochs, a.batch_size, seed)
+        model, curves, best = fit(d, a.hidden, a.dropout, a.lr, a.wd, a.epochs, a.batch_size, seed,
+                                  noise=a.noise, in_drop=a.in_drop, fresh=a.fresh_pairs)
         train_s = time.time() - t_train
         score = predict(model, d.feats, d.ia, d.ib).cpu().numpy()
         with open(f"{a.out_dir}/preds_{a.name}_{seed}.csv", "w", newline="") as f:
@@ -197,7 +286,8 @@ def main() -> None:
             w.writerows(curves)
         info = {"features": a.features, "seed": seed, "best_epoch": best["epoch"], "best_val_auc": round(best["auc"], 4),
                 "train_s": round(train_s, 1), "epochs": a.epochs, "hidden": a.hidden, "dropout": a.dropout, "lr": a.lr,
-                "wd": a.wd, "batch_size": a.batch_size, "pairs_scored": len(d.keep), "train_pairs": len(d.sel["train"])}
+                "wd": a.wd, "batch_size": a.batch_size, "noise": a.noise, "in_drop": a.in_drop,
+                "fresh_pairs": a.fresh_pairs, "center": a.center, "pairs_scored": len(d.keep), "train_pairs": len(d.sel["train"])}
         Path(f"{a.out_dir}/preds_{a.name}_{seed}.json").write_text(json.dumps(info, indent=1))
         print(json.dumps(info), flush=True)
 
