@@ -123,19 +123,28 @@ Read `CLAUDE.md` first.
 
 ## 6. Learned models
 
-- [ ] Write `scripts/train_pair_mlp.py` with order-free pair features. Same MLP size and hyperparameters for DINO,
+- [x] Write `scripts/train_pair_mlp.py` with order-free pair features. Same MLP size and hyperparameters for DINO,
       CLIP and concat. Tune learning rate, weight decay and epochs on val only.
-- [ ] Train DINO, CLIP, concat (and place and Qwen embedding features if available) with 5 seeds each (3 in the proposal, 5 decided with the user). Save predictions per pair (`results/preds_<model>_<seed>.csv`)
+      `scripts/train_pair_mlp.py`, `scripts/tune_pair_mlp.py`, `scripts/check_task6.py`. Checked: score(a,b) equals score(b,a) exactly, tuning never scores test, the epoch is the val-AUC argmax. One config for all families: hidden 256, dropout 0.5, lr 1e-4, wd 0.1, 20 epochs (tuned in step 1).
+      GPU runs are capped at 50% of VRAM (peak 2.2 GiB, about 8 GiB cap). Always run with the `movienet` interpreter, see NOTES "Task 6 results" for the crash.
+- [x] Train DINO, CLIP, concat (and place and Qwen embedding features if available) with 5 seeds each (3 in the proposal, 5 decided with the user). Save predictions per pair (`results/preds_<model>_<seed>.csv`)
       so every analysis uses identical pairs.
-- [ ] Check train/val/test curves for overfitting (movies are correlated, so watch the val gap).
+      25 runs (dino, clip, dino_clip, qwen, place x seeds 0 to 4), `results/preds_*.csv` plus curves and json. Test AUC mean over seeds: dino 0.801, clip 0.754, dino_clip 0.811, qwen 0.811, place 0.772 (place only on 98 movies, 8,538 test pairs, compare it with the baselines on the same pairs). Seed sd 0.0003 to 0.0006.
+      Against the baselines (test AUC): beats DINO cosine 0.733 and histogram 0.742 by about 0.07, but does NOT clearly beat the zero-shot VLM 0.816 (best learned 0.811). Table: `results/task6_summary.csv`, includes a seed-averaged ensemble column (+0.0015 to +0.0032 over the single-seed mean).
+- [x] Check train/val/test curves for overfitting (movies are correlated, so watch the val gap).
+      `results/curves_overfit.png`: train AUC climbs to 0.91 to 1.00 by epoch 20 while val and test stay flat at 0.75 to 0.81 and slowly fall, so the net still memorizes the train movies; the val-chosen epoch (mean 2 to 13) limits it. Train minus val AUC at the chosen epoch 0.05 to 0.10.
+      Val and test AUC agree within 0.005 (dino, clip, dino_clip, qwen), 0.012 for place (small subset), so the val choice is not overfit to val. `check_task6.py` recomputes every run's AUC from the saved preds and matches the logged curves (all asserts pass).
 
 Plan and fallbacks for task 6 (suggested after the full-size timing run, not yet decided; see NOTES "Task 6 plan").
 Training is cheap (about 0.6 s per epoch, about 20 s per 30-epoch run), so tuning and seeds cost minutes.
 The default setting (hidden 256, dropout 0.1, lr 1e-3, wd 0.01) overfits fast: DINO val AUC peaks at epoch 1 (0.80) and falls to 0.77 by epoch 5 while train AUC reaches 0.97.
 
 - [x] Seeds: 5 instead of 3, decided by the user (about 4 extra minutes). Early stopping at epoch 1 or 2 makes results more seed dependent. CIs still come from the movie bootstrap. The proposal says 3, record the change in NOTES.
-- [ ] Step 1, tuning on DINO only, val AUC only, 2 seeds per config: 16 configs, lr {1e-4, 3e-4} x dropout {0.3, 0.5} x wd {0.01, 0.1} x hidden {64, 256}, 20 epochs. Add a logistic regression on the same pair features as the least-overfit floor. Freeze the winner for DINO, CLIP, concat, Qwen, place (same MLP for all).
-- [ ] Step 2: final runs, 5 seeds per feature set, save `results/preds_<model>_<seed>.csv`, plus an averaged-seeds ensemble row (reported as an ensemble, not a fix).
+- [x] Step 1, tuning on DINO only, val AUC only, 2 seeds per config: 16 configs, lr {1e-4, 3e-4} x dropout {0.3, 0.5} x wd {0.01, 0.1} x hidden {64, 256}, 20 epochs. Add a logistic regression on the same pair features as the least-overfit floor. Freeze the winner for DINO, CLIP, concat, Qwen, place (same MLP for all).
+      `results/tuning_dino.csv`, 40 runs (16 MLP configs + 4 logistic regression, 2 seeds). The grid is flat: MLP val AUC 0.8022 to 0.8031 (spread 0.0009, seed sd 0.0003), logistic floor 0.7995, so the MLP adds only +0.004. wd has no effect.
+      Winner (frozen): hidden 256, dropout 0.5, lr 1e-4, wd 0.1, val AUC 0.8031 (wd 0.01 ties within 0.00005). Test was never scored in tuning.
+- [x] Step 2: final runs, 5 seeds per feature set, save `results/preds_<model>_<seed>.csv`, plus an averaged-seeds ensemble row (reported as an ensemble, not a fix).
+      Done for all five feature sets with the frozen config (numbers under the training item above). Ensemble test AUC: dino 0.803, clip 0.758, dino_clip 0.813, qwen 0.812, place 0.775, in `results/task6_summary.csv`.
 - [ ] Fallbacks if step 1 still overfits or the MLP does not clearly beat the cosine baseline (0.673 DINO) and the VLM (0.739), in this order:
       (a) input noise or dropout on the pair features;
       (b) fresh training pairs each epoch from the train movies (the cap of 4 per scene limits variety; test pairs unchanged, record it as a change to the training data in NOTES);
