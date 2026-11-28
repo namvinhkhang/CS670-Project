@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-pair facts for the task 7 slices, from the MovieNet annotations. One row per row of pairs.csv.
 
-Usage:
+Usage (add --boxes-dir data/boxes [--box-score 0.5] to take the person boxes from the detector instead, task 8):
   python3 -I scripts/build_slices.py --pairs data/pairs.csv --ann-dir annotation.v1/annotation --out data/pair_slices.csv
 
 Columns: pair_id, gap_shots (|shot_a - shot_b|, same movie only), scene_len_a/b (shots in the annotated scene, end - start),
@@ -16,6 +16,8 @@ import csv
 import json
 from collections import defaultdict
 from pathlib import Path
+
+import numpy as np
 
 
 def load_movie(ann_dir: Path, movie: str) -> tuple[list[int], dict[int, tuple[float, int]], int]:
@@ -37,16 +39,34 @@ def load_movie(ann_dir: Path, movie: str) -> tuple[list[int], dict[int, tuple[fl
     return lens, {s: (max(v), len(v)) for s, v in per_shot.items()}, len(any_box)
 
 
+def detector_shots(boxes_dir: Path, movie: str, score: float) -> dict[int, tuple[float, int]]:
+    """{shot: (largest person box share of the frame, n boxes)} from detect_people.py output, for shots with at least one box
+    of score >= `score`. Boxes are already fractions of the frame. A shot with no detection is left out (unknown, as before),
+    so the coverage is the share of shots where the detector sees a person."""
+    z = np.load(boxes_dir / f"{movie}.npz")
+    out = {}
+    for i, shot in enumerate(z["shots"]):
+        b = z["boxes"][z["offsets"][i]:z["offsets"][i + 1]]
+        b = b[b[:, 4] >= score]
+        if len(b):
+            out[int(shot)] = (float(((b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])).max()), len(b))
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pairs", required=True)
     ap.add_argument("--ann-dir", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--boxes-dir", type=Path, default=None, help="task 8: use detector boxes (detect_people.py) instead of MovieNet boxes")
+    ap.add_argument("--box-score", type=float, default=0.5, help="detector score cutoff (with --boxes-dir)")
     a = ap.parse_args()
 
     rows = list(csv.DictReader(open(a.pairs)))
     movies = {r["movie"] for r in rows} | {r["movie_b"] for r in rows}
     info = {m: load_movie(a.ann_dir, m) for m in sorted(movies)}
+    if a.boxes_dir:  # keep scene lengths from the annotations, take the person boxes from the detector
+        info = {m: (v[0], detector_shots(a.boxes_dir, m, a.box_score), v[2]) for m, v in info.items()}
     print(f"{len(movies)} movies, shots with a box on any keyframe: {sum(v[2] for v in info.values())}, "
           f"on img_1: {sum(len(v[1]) for v in info.values())}")
 

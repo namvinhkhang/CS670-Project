@@ -264,3 +264,34 @@ Verdict (d): with the fallbacks the learned models pass the zero-shot VLM on tes
 What the fallbacks did not fix: neighbor-scene negatives remain the hardest tier, recall still falls about 0.2 from the closest to the farthest shot gap, and same-scene pairs that differ in color stay poorly recalled.
 
 Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced accuracy +0.006 DINO, +0.007 CLIP, +0.006 DINO+CLIP, +0.002 Qwen (not clear of 0), +0.016 place. The gain sits on far negatives, not neighbor negatives, and other-movie accuracy drops by 0.027 to 0.052 for every family, so movie style is a large part of what the models separate. `_fbc` is transductive and stays an ablation.
+
+## Task 8: person blackout ablation (`results/blackout.md`, `results/blackout.csv`, `scripts/detect_people.py`, `blackout.py`, `run_task8.sh`, `eval_blackout.py`)
+
+- Detector: torchvision Faster R-CNN ResNet50-FPN v2, COCO weights `fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth` (public file from download.pytorch.org,
+  hash prefix checked, saved in `/home/jerry/models/fasterrcnn`, loaded with `weights_only=True`; the only download of this task). Person class, score kept >= 0.3 in
+  `data/boxes/<movie>.npz` (fractions of the frame), cutoff 0.5 used everywhere after. Run at short side 480 px (trial on 3 movies: recall of MovieNet boxes 0.927 at
+  480 against 0.921 at 240, 40 against 64 img/s, so 480). All 183,305 shots of pairs.csv in about 76 min, 40.4 img/s, 3.88 GiB peak (cap 50%).
+- Speed trap: MIOpen's default kernel search took 153 s for the first batch of 16 and repeats for every new frame size (movies differ in width), 1 img/s overall.
+  `MIOPEN_FIND_MODE=FAST` (set at the top of `detect_people.py`, before torch loads) removes it with the same results (47 img/s from the first batch).
+- Detector against MovieNet `img_1` boxes (`results/detector_vs_movienet.csv`, 247 movies, 73,516 shots, 130,543 MovieNet boxes), score 0.5: recall of MovieNet boxes
+  (IoU >= 0.5) 0.922, correlation of the largest-box share 0.848, mean absolute difference 0.061, same box count on 53.0% of shots, 2.2% of shots with no detection.
+  The detector finds 231,844 boxes, 1.8 times as many: MovieNet marks only cast members, so only 52.7% of detector boxes match an annotated one (a lower bound on precision).
+- Coverage: 88.2% of test shots have a detected person, 79% of test pairs have one on both shots (MovieNet boxes: 27%). Detector slices: `data/pair_slices_det.csv`.
+- Blackout: people boxes filled black before the model's own resize (`scripts/blackout.py`, `extract_features.py --mask-boxes ... --mask-mode person|random`). Random
+  control: boxes of the same width and height at uniformly random places (seeded per movie and shot). On shots with a detected person the person blackout covers a mean
+  55.9% of the frame (median 58.0%, 90th percentile 91.1%), the random control a mean 51.0% (overlapping boxes), so it is a slightly weaker intervention. Frames without a
+  detected person are unchanged in both. Features: `features_person/`, `features_random/` (DINO, CLIP, 318 movies, about 330 img/s each). Qwen blackout was not run (about 1 h per condition).
+- Models: DINO, CLIP, DINO+CLIP, frozen plain setting (20 epochs, fixed pairs) and `_fb` setting (100 epochs, fresh pairs, noise 0.5), 5 seeds. `train_pair_mlp.py --score-on`
+  scores the trained model on the altered features of the same pairs (pretrained), and a separate run retrains on them. The original models are retrained as well (`*_t8`
+  names in `results/task8/`) so the comparison is within one run, they reproduce the earlier AUCs (DINO plain 0.803).
+- Result (test, 33,268 pairs, 1,000 movie resamples): blacking out people costs a model that never saw it 0.089 to 0.126 balanced accuracy and 0.111 to 0.161 AUC, a
+  retrained model 0.035 to 0.055 balanced accuracy and 0.041 to 0.070 AUC. The random control costs the same: person minus random is 0.003 to 0.009 AUC for pretrained
+  DINO-based models (the control covers 5 points less area), no difference after retraining (-0.001 to -0.002, CIs include 0), and CLIP is hurt less by people than by random
+  boxes (+0.013 AUC). So at this coverage there is no measurable person-specific cost: removing people hurts about as much as removing the same amount of picture elsewhere,
+  and more than half of the pretrained drop is the shift to frames with black boxes (retraining recovers 51% to 67% of the person drop).
+  Pairs where no frame was altered (1,049): pretrained scores unchanged, AUC change 0.0000 (asserted in code).
+- Limits: the blackout is heavy (over half the frame), so this cannot separate "people" from "a lot of picture". A targeted version (largest person only, a score cutoff of 0.8,
+  or only people above a size) would test it; not run. Boxes are not dilated, hair and outlines can remain. The random boxes can land on people.
+- Task 7b follow-up (`results/eval_det_slices.md`, `results/eval_after_det_test.csv`): shot-scale and people slices with detector boxes cover 26,280 test pairs instead of 9,151,
+  half-widths drop from about ±0.017 to ±0.011. Corrections to the MovieNet-box reading: wide+close is the lowest scale cell for every model including Qwen (0.736) and the VLM
+  (0.730), and pairs with many people on both shots are easiest for Qwen and the VLM (3+3 0.775 and 0.776 against 1+1 0.730 and 0.726).

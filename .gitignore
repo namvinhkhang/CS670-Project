@@ -11,6 +11,10 @@ OpenDataLab___*
 
 # Generated at run time (frozen feature cache) and tool caches
 /features/
+/features_*/
+/data/boxes/
 /.cache/
 __pycache__/
 *.pyc
+/results/human_check/img/
+/results/human_check/key.csv

@@ -197,16 +197,23 @@ before/after comparison. The fallback choice uses val diagnostics (`--split val`
       resamples, write `results/eval_after.md` plus a before/after table per slice (paired differences against the same family before).
       Files: `eval_after.md`, `eval_before_after.md`, `eval_centering.md` (`_fbc` minus `_fb`; gain +0.002 to +0.016, on far negatives, other-movie accuracy -0.027 to -0.052).
 - [x] Write the final `results/eval.md`: one table per slice, a 3-line reading under each, built from the 7a and 7b files.
-- [ ] After task 8: rerun the shot-scale and people-count slices with detector boxes so they cover all pairs, not 27%.
+- [x] After task 8: rerun the shot-scale and people-count slices with detector boxes so they cover all pairs, not 27%.
+      Detector boxes cover 79% of test pairs (26,280 with boxes on both shots, was 9,151). `data/pair_slices_det.csv`, `results/eval_after_det_test.csv`, `results/eval_det_slices.md`.
+      Two corrections: wide+close is the lowest cell for every model (Qwen 0.736, VLM 0.730), and many-people pairs are easiest for Qwen and the VLM (3+3 0.775 against 1+1 0.730).
 
 ## 8. Person blackout ablation
 
-- [ ] Run an off-the-shelf person detector on `img_1` of every shot in the test pairs (and train if needed). Compare
+- [x] Run an off-the-shelf person detector on `img_1` of every shot in the test pairs (and train if needed). Compare
       its boxes with MovieNet `img_1` boxes on the movies that have them (only 247 of 318 movies, 27% of pairs have boxes on both shots).
       It also fixes the coverage of the 7b shot-scale and people slices. New GPU code: movienet interpreter, memory cap 50%, try 2 batches first.
-- [ ] Re-extract features with people blacked out, and with a random same-size region blacked out (control).
+      Faster R-CNN v2 (COCO, `/home/jerry/models/fasterrcnn`), 480 px, all 183,305 shots of all 318 movies in 76 min (40 img/s, 3.9 GiB), boxes in `data/boxes/`. Against MovieNet boxes
+      (247 movies): recall 0.922, largest-share correlation 0.848, 1.8x as many boxes (MovieNet marks only cast). `results/detector_vs_movienet.csv`. Needed `MIOPEN_FIND_MODE=FAST` (153 s kernel search per new shape otherwise).
+- [x] Re-extract features with people blacked out, and with a random same-size region blacked out (control).
       Evaluate the pretrained MLP and a retrained MLP (use the frozen task 6 setting, plus the fallback winner if it differs).
       Report the accuracy drop for each. Re-extraction is hours of GPU work (DINO 313 img/s, CLIP 318, Qwen 52): cap memory, resumable, dino and clip first.
+      DINO and CLIP done (about 10 min per condition), Qwen not run (about 1 h each). 3 families x plain and `_fb` x 5 seeds, `results/blackout.md`, `blackout.csv`, `results/task8/`.
+      Test balanced accuracy drop, people blacked: pretrained -0.089 to -0.126, retrained -0.035 to -0.055. The same-size random control costs the same (pretrained -0.086 to -0.125, retrained -0.034 to -0.063):
+      person minus random AUC is -0.001 to -0.009 for DINO-based models (CIs include 0 after retraining), +0.013 for CLIP. No person-specific cost at this coverage: the blackout covers a mean 55.9% of the frame (control 51.0%).
 
 ## 9. Retrieval version
 
@@ -218,6 +225,8 @@ before/after comparison. The fallback choice uses val diagnostics (`--split val`
 
 - [ ] Make a sheet of 100 test pairs with images for the user to label same or different, plus a "can't tell" option.
       Compute human accuracy and the ambiguity rate once the user returns it.
+      Sheet built (not yet labeled): `results/human_check/sheet.html` (open in a browser, buttons Same / Different / Can't tell, "Download labels.csv"), `scripts/make_human_sheet.py`.
+      100 test pairs from 53 movies (50 same-scene, 25 neighbor, 25 far, at most 3 per movie, seed 0), shuffled. Answer key `results/human_check/key.csv` (hidden from the user). Scoring script still to write when labels.csv comes back.
 - [ ] Read 50 wrong predictions from the best model. Sort each one: close-up without background, returning place,
       unrelated shots in one scene label, scene label in doubt, true miss. Save `results/error_analysis.md` with
       the counts and 2 or 3 example images per category.

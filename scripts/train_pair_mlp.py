@@ -264,22 +264,33 @@ def main() -> None:
     ap.add_argument("--in-drop", type=float, default=0.0, help="fallback (a): dropout rate on the standardized pair features, train only")
     ap.add_argument("--fresh-pairs", action="store_true", help="fallback (b): resample the train pairs every epoch")
     ap.add_argument("--center", action="store_true", help="fallback (c), ablation: per-movie feature centering (uses unlabeled test-movie shots)")
+    ap.add_argument("--score-on", nargs="*", default=[], metavar="TAG=ROOT",
+                    help="task 8: after training also score the trained model on the same pairs from another features root "
+                         "(e.g. person=features_person), written as preds_<name>_on_<tag>_<seed>.csv; nothing is retrained or re-chosen")
     ap.add_argument("--out-dir", required=True, type=Path)
     a = ap.parse_args()
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     d = prepare(a.pairs, a.features_root, a.features, dev, a.center)
     a.out_dir.mkdir(parents=True, exist_ok=True)
+    others = {}
+    for spec in a.score_on:
+        tag, root = spec.split("=", 1)
+        d2 = prepare(a.pairs, Path(root), a.features, dev, a.center)
+        assert np.array_equal(d2.keep, d.keep), f"{tag}: other root covers different pairs"  # same shots, same pair rows
+        others[tag] = d2
     for seed in a.seeds:
         t_train = time.time()
         model, curves, best = fit(d, a.hidden, a.dropout, a.lr, a.wd, a.epochs, a.batch_size, seed,
                                   noise=a.noise, in_drop=a.in_drop, fresh=a.fresh_pairs)
         train_s = time.time() - t_train
-        score = predict(model, d.feats, d.ia, d.ib).cpu().numpy()
-        with open(f"{a.out_dir}/preds_{a.name}_{seed}.csv", "w", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["pair_id", "score"])
-            w.writerows(zip(d.keep.tolist(), [f"{s:.5f}" for s in score]))
+        # the model is scored on its own features and on every --score-on root, with the same pair rows
+        for tag, dd in {"": d, **{f"_on_{t}": v for t, v in others.items()}}.items():
+            score = predict(model, dd.feats, dd.ia, dd.ib).cpu().numpy()
+            with open(f"{a.out_dir}/preds_{a.name}{tag}_{seed}.csv", "w", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(["pair_id", "score"])
+                w.writerows(zip(dd.keep.tolist(), [f"{s:.5f}" for s in score]))
         with open(f"{a.out_dir}/curves_{a.name}_{seed}.csv", "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["epoch", "split", "loss", "auc", "acc"])
             w.writeheader()

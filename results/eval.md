@@ -403,3 +403,9 @@ Centering is not a lever for the people count.
 
 Paired balanced accuracy, `_fbc` minus VLM (all pairs): DINO +0.004 [-0.004, +0.011], CLIP -0.033 [-0.039, -0.026]*, DINO+CLIP +0.014 [+0.007, +0.020]*, Qwen +0.014 [+0.008, +0.020]*, place (own pairs) -0.006 [-0.019, +0.006].
 Source: `results/eval_fbc_test_vs_vlm.csv`.
+
+## 4. Update after task 8: shot scale and people count with detector boxes
+
+The shot-scale and people-count tables above use MovieNet `img_1` boxes (27% of pairs). `results/eval_det_slices.md` repeats them with Faster R-CNN boxes (79% of test pairs,
+26,280 with boxes on both shots) for the `_fb` models and the VLM. Two readings change: wide+close is the lowest shot-scale cell for every model including Qwen (0.736) and the
+VLM (0.730), and pairs with many people on both shots are easiest for Qwen and the VLM (3+3 0.775 and 0.776 against 1+1 0.730 and 0.726). The person blackout ablation is in `results/blackout.md`.

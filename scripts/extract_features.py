@@ -11,6 +11,7 @@ Models and what is saved (raw, NOT normalized: L2-normalize at use time, `f / np
         left and right sides of a wide frame are cut.
   qwen  Qwen3-VL-Embedding-2B via its bundled Qwen3VLEmbedder, last-token embedding (2048-d), full frame, bf16.
 Per movie: <out-dir>/<imdb_id>.npy (float32 [n, d]) and <imdb_id>.shots.npy (int32 [n], the shot id of each row, sorted).
+With --mask-boxes the frame is blacked out (people, or same-size random boxes) before the model sees it (scripts/blackout.py).
 Only the middle keyframe (img_1) of shots used by pairs.csv is extracted (including shots of the partner movie in
 other_movie rows). Resumable: a movie with both files is skipped, files are written atomically. <out-dir>/timing.json
 records images per second, measured after the first batch so the one-off GPU warmup is not counted.
@@ -20,6 +21,7 @@ import csv
 import importlib.util
 import json
 import os
+import sys
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -44,8 +46,9 @@ def shots_per_movie(pairs_csv: str) -> dict[str, list[int]]:
 class FrameDataset(Dataset):
     """Loads one keyframe and applies `prepare` (a tensor transform, or identity so the model gets a PIL image)."""
 
-    def __init__(self, items: list[tuple[str, int]], frames: str, prepare: Callable[[Image.Image], Any]) -> None:
-        self.items, self.frames, self.prepare = items, frames, prepare
+    def __init__(self, items: list[tuple[str, int]], frames: str, prepare: Callable[[Image.Image], Any],
+                 masker: Callable[[str, int, Image.Image], Image.Image] | None = None) -> None:
+        self.items, self.frames, self.prepare, self.masker = items, frames, prepare, masker
 
     def __len__(self) -> int:
         return len(self.items)
@@ -53,6 +56,8 @@ class FrameDataset(Dataset):
     def __getitem__(self, i: int) -> tuple[tuple[str, int], Any]:
         movie, shot = self.items[i]
         img = Image.open(os.path.join(self.frames, movie, f"shot_{shot:04d}_img_1.jpg")).convert("RGB")
+        if self.masker:  # task 8 person / random-region blackout, applied before the model's own resize
+            img = self.masker(movie, shot, img)
         return self.items[i], self.prepare(img)
 
 
@@ -122,6 +127,9 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0, help="only the first N movies (sorted), for a pilot run")
     ap.add_argument("--movies", nargs="+", default=None, help="explicit movie ids")
+    ap.add_argument("--mask-boxes", default=None, help="task 8: detect_people.py output dir; black out people (see --mask-mode)")
+    ap.add_argument("--mask-mode", default="person", choices=["person", "random"], help="person boxes, or same-size random boxes (control)")
+    ap.add_argument("--mask-score", type=float, default=0.5, help="detector score cutoff for the boxes used")
     a = ap.parse_args()
 
     need = shots_per_movie(a.pairs)
@@ -135,7 +143,13 @@ def main() -> None:
 
     prepare, encode, collate = build_encoder(a.model, a.model_path, "cuda" if torch.cuda.is_available() else "cpu")
     items = [(m, s) for m in pending for s in need[m]]
-    loader = DataLoader(FrameDataset(items, a.frames, prepare), batch_size=a.batch_size, num_workers=a.workers,
+    masker = None
+    if a.mask_boxes:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from blackout import Blackout
+
+        masker = Blackout(a.mask_boxes, a.mask_mode, a.mask_score)
+    loader = DataLoader(FrameDataset(items, a.frames, prepare, masker), batch_size=a.batch_size, num_workers=a.workers,
                         shuffle=False, collate_fn=lambda b: ([x[0] for x in b], collate([x[1] for x in b])))
 
     buf: dict[str, list[np.ndarray]] = defaultdict(list)

@@ -156,11 +156,12 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-11-28, after task 7b)
+## Status and plan (updated 2026-11-28, after task 8)
 
-Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a and 7b. Last commit 815be87 (task 6 plain models).
-Uncommitted: fallback code in `train_pair_mlp.py`, `tune_fallbacks.py`, `evaluate.py` rewrite, `build_slices.py`, `make_baseline_preds.py`, `eval_report.py`,
-`eval_compare.py`, `data/pair_slices.csv`, all `_fb`/`_fbc` curves, the eval_* files, NOTES and tasks edits. Commit only when the user says so.
+Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun) and 8. Last commit 2aa5da7 (fallbacks, sliced evaluation, final report).
+Uncommitted (task 8): `detect_people.py`, `blackout.py`, `compare_boxes.py`, `eval_blackout.py`, `blackout_report.py`, `eval_det_slices.py`, `run_task8.sh`, edits to `extract_features.py`
+(`--mask-*`), `train_pair_mlp.py` (`--score-on`), `build_slices.py` (`--boxes-dir`), `.gitignore`, `results/blackout*.{md,csv}`, `results/eval_det*`, `results/task8/` (preds, leave untracked like the other preds), NOTES and tasks edits.
+Commit only when the user says so.
 
 Test results, 64 test movies, 33,268 main pairs (balanced accuracy / ROC-AUC, 5-seed ensembles). Plain (before): DINO cosine 0.673 / 0.733, histogram 0.680 / 0.742,
 zero-shot Qwen3-VL-2B 0.739 / 0.816, MLP DINO 0.727 / 0.803, CLIP 0.685 / 0.758, DINO+CLIP 0.735 / 0.813, Qwen emb. 0.734 / 0.812, place 0.703 / 0.775 (98 movies).
@@ -168,15 +169,20 @@ With the fallbacks (`_fb`, fresh pairs + noise 0.5): MLP Qwen 0.751, DINO+CLIP 0
 Qwen +0.013 [+0.007, +0.019], DINO+CLIP +0.007 [+0.000, +0.015] (AUC +0.010 clear), DINO -0.002 (tie). Verdict (d): the learned models now pass the VLM.
 Centering (`_fbc`, transductive ablation): +0.002 to +0.016 over `_fb`, on far negatives only, other-movie accuracy -0.027 to -0.052.
 Main findings (`results/eval.md`): neighbor-scene negatives are hardest; recall falls about 0.2 with shot gap and by 0.09 to 0.13 with scene length; very low when the two
-frames differ in color (Qwen 0.538, DINO 0.392 below histogram similarity 0.3); near-identical negatives explain at most 0.01; wide against close-up hurts DINO
-features but not Qwen or the VLM; people count has no clear effect. Fallbacks do not fix any of these specifically. Full files: `eval_before.md`, `eval_after.md`,
+frames differ in color (Qwen 0.538, DINO 0.392 below histogram similarity 0.3); near-identical negatives explain at most 0.01; wide against close-up is the lowest
+shot-scale cell for every model (clear with detector boxes, see Task 8 below); fallbacks do not fix any of these specifically. Full files: `eval_before.md`, `eval_after.md`,
 `eval_before_after.md`, `eval_centering.md`, `eval.md` (assembled).
 
-Plan changes decided with the user: 5 seeds instead of 3 (tell the user to update the proposal); order task 7 before, then all fallbacks alone and combined
-(screened on DINO by val AUC), then task 7 after. Shot-scale and people slices use MovieNet `img_1` boxes (27% of pairs); rerun them after task 8 with detector boxes.
+Task 8 (`results/blackout.md`): Faster R-CNN v2 boxes for all 183,305 shots (`data/boxes/`, 79% of test pairs have a person on both shots, MovieNet boxes 27%). Blacking out people costs
+a pretrained model 0.089 to 0.126 balanced accuracy and a retrained one 0.035 to 0.055 (DINO, CLIP, DINO+CLIP, plain and `_fb`), but a same-size random black-box control costs the same (person minus random AUC
+-0.001 to -0.009 for DINO-based, +0.013 CLIP): no person-specific cost at this coverage (the blackout covers a mean 55.9% of the frame on shots with a person, the control 51.0%). Qwen blackout not run.
+With detector boxes the earlier slice readings changed: wide+close is the lowest cell for every model, many-people pairs are easiest for Qwen and the VLM (`results/eval_det_slices.md`).
 
-What is next (details in `tasks.md`): task 8 detector and blackout (new GPU code, cap memory 50%, try 2 batches first); task 9 retrieval with the frozen `_fb`
-models; task 10 human check and error analysis; follow-ups (CLIP full frame, all-train-shot extraction, learning curve, Colab); write-up.
+Plan changes decided with the user: 5 seeds instead of 3 (tell the user to update the proposal); order task 7 before, then all fallbacks alone and combined
+(screened on DINO by val AUC), then task 7 after. Shot-scale and people slices in `eval.md` sections 1 to 3 use MovieNet `img_1` boxes (27% of pairs); `eval_det_slices.md` repeats them with detector boxes (79%).
+
+What is next (details in `tasks.md`): the user stops here for the human check (task 10, 100-pair labeling sheet). After that task 9 retrieval with the frozen `_fb`
+models; task 10 error analysis; follow-ups (optional: a targeted blackout, largest person only or a score cutoff of 0.8, since the current one is too heavy to isolate people), CLIP full frame, all-train-shot extraction, learning curve, Colab; write-up.
 Open questions for the user: the instructor question (scene segment vs physical place), the 100-pair human labeling, which model is the headline, whether to build the Colab fallback.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
@@ -188,6 +194,8 @@ Open questions for the user: the instructor question (scene segment vs physical 
   `pair_id,score` files `results/preds_base_*.csv`).
 - Learned models: `train_pair_mlp.py` (trainer, flags `--noise --in-drop --fresh-pairs --center` for the fallbacks), `tune_pair_mlp.py`
   (step 1 grid), `tune_fallbacks.py` (fallback screening), `check_task6.py` (verifies preds against curves, summary table, overfitting figure).
+- Task 8: `detect_people.py` (Faster R-CNN to `data/boxes/*.npz`), `compare_boxes.py` (detector vs MovieNet), `blackout.py` (masker used by `extract_features.py --mask-boxes`),
+  `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
 - Evaluation: `evaluate.py` (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
   `eval_report.py` (tables + readings file -> markdown).
 
@@ -207,6 +215,10 @@ Open questions for the user: the instructor question (scene segment vs physical 
   x.xxx5 values (0.7265 printed as 0.726 and 0.727), and I mis-quoted several that way. Check readings against the final table, and
   do not state a claim (a ranking, "every tier", "all columns") without looking at every cell it covers.
 - Ties inside a CI are not differences: with 1,000 to 2,000 pairs per slice cell the half-width is about 0.025, say "inside the noise".
+- MIOpen kernel search: any new conv model on this ROCm build stalls minutes per new input shape (Faster R-CNN: 153 s for batch 16, 1 img/s overall). Set `MIOPEN_FIND_MODE=FAST` before
+  importing torch (done in `detect_people.py`) and time a few batches before a long job.
+- `pkill -f <script name>` inside a Bash call kills that Bash call itself (its command line contains the name). Use `pgrep -f "[s]cript"` patterns or stop by task id.
+- A control can be weaker than the intervention: the random-box control covers 51.0% of the frame against 55.9% for people (overlapping boxes), so state the area of both conditions with the result.
 - Never choose from test. The "before" test slices must not decide the fallbacks, val diagnostics do.
 
 ## Source of truth
