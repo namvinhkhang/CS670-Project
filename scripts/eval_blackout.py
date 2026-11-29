@@ -4,6 +4,8 @@
 Usage:
   python3 -I scripts/eval_blackout.py --pairs data/pairs.csv --slices data/pair_slices_det.csv --dir results/task8 \
       --out results/blackout.csv [--boot 1000 --seed 0]
+  follow-up runs: --dir results/task8b --tag t8b --modes person person_shift largest largest_shift keep keep_shift \
+      --controls person:person_shift largest:largest_shift keep:keep_shift --out results/blackout_b.csv
 
 For every family and setting (names `<family>_<setting>_t8...` written by run_task8.sh) it compares five score sets on the same
 test pairs, all 5-seed mean logits:
@@ -31,7 +33,12 @@ from sklearn.metrics import roc_curve
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evaluate import auc, bal_acc, load_model  # noqa: E402
 
-VARIANTS = {"orig": "", "pre_person": "_on_person", "pre_random": "_on_random", "re_person": "_person", "re_random": "_random"}
+DEFAULT_MODES, DEFAULT_CONTROLS = ["person", "random"], ["person:random"]
+
+
+def variants(modes: list[str]) -> dict[str, str]:
+    """variant name -> file name infix: orig, pre_<mode> (trained on orig, scored on the mode), re_<mode> (retrained on it)."""
+    return {"orig": "", **{f"pre_{m}": f"_on_{m}" for m in modes}, **{f"re_{m}": f"_{m}" for m in modes}}
 
 
 def val_cutoff(score: np.ndarray, d: pd.DataFrame) -> float:
@@ -48,7 +55,13 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--tag", default="t8", help="run tag in the file names preds_<run>_<tag>[_on_<mode>|_<mode>]_<seed>.csv")
+    ap.add_argument("--modes", nargs="+", default=DEFAULT_MODES, help="blackout modes present in the files")
+    ap.add_argument("--controls", nargs="+", default=DEFAULT_CONTROLS, help="mode:control pairs for the minus rows")
+    ap.add_argument("--tol", type=float, default=1e-3,
+                    help="max |score change| allowed on unaltered pairs; Qwen bf16 embeddings move with batch composition (use 0.5)")
     a = ap.parse_args()
+    variant_map = variants(a.modes)
 
     d = pd.read_csv(a.pairs)
     s = pd.read_csv(a.slices)
@@ -63,12 +76,12 @@ def main() -> None:
     rng = np.random.default_rng(a.seed)
     resamples = [np.concatenate([by_movie[m] for m in rng.choice(movies, len(movies))]) for _ in range(a.boot)]
 
-    runs = sorted({p.name.split("_t8")[0][len("preds_"):] for p in Path(a.dir).glob("preds_*_t8_?.csv")})
+    runs = sorted({p.name.split(f"_{a.tag}_")[0][len("preds_"):] for p in Path(a.dir).glob(f"preds_*_{a.tag}_?.csv")})
     rows = []
     for run in runs:  # e.g. dino_plain, dino_clip_fb
-        sc = {v: load_model(f"{v}={a.dir}/preds_{run}_t8{suf}_?.csv", len(d))[1] for v, suf in VARIANTS.items()
-              if sorted(Path(a.dir).glob(f"preds_{run}_t8{suf}_?.csv"))}
-        if len(sc) < len(VARIANTS):
+        sc = {v: load_model(f"{v}={a.dir}/preds_{run}_{a.tag}{suf}_?.csv", len(d))[1] for v, suf in variant_map.items()
+              if sorted(Path(a.dir).glob(f"preds_{run}_{a.tag}{suf}_?.csv"))}
+        if len(sc) < len(variant_map):
             print(f"{run}: only {sorted(sc)} so far, skipped")
             continue
         cut = {v: val_cutoff(x, d) for v, x in sc.items()}
@@ -77,8 +90,8 @@ def main() -> None:
             if not m.any():
                 continue
             if sub == "none":  # nothing was altered, so pretrained scores must match orig up to float noise
-                for v in ("pre_person", "pre_random"):
-                    assert np.nanmax(np.abs(sc[v][m] - sc["orig"][m])) < 1e-3, f"{run} {v}: unaltered pairs changed"
+                for v in [v for v in sc if v.startswith("pre_")]:
+                    assert np.nanmax(np.abs(sc[v][m] - sc["orig"][m])) < a.tol, f"{run} {v}: unaltered pairs changed"
 
             def stat(idx: np.ndarray, v: str) -> dict[str, float]:
                 k = idx[smask[idx]]
@@ -99,9 +112,10 @@ def main() -> None:
                         row[f"drop_{k}"] = val - point["orig"][ref]
                         row[f"drop_{k}_lo"], row[f"drop_{k}_hi"] = np.nanpercentile(dv, [2.5, 97.5])
                 rows.append(row)
-            for kind in ("pre", "re"):  # person minus random on the same pairs and resamples: is removing people special?
-                vp, vr = f"{kind}_person", f"{kind}_random"
-                row = {"run": run, "variant": f"{kind}_person_minus_random", "subset": sub, "n_pairs": int(m.sum()), "n_pos": int(y[m].sum())}
+            for kind, ctl in ((k, c) for k in ("pre", "re") for c in a.controls):  # mode minus its control, same pairs and resamples
+                mode, control = ctl.split(":")
+                vp, vr = f"{kind}_{mode}", f"{kind}_{control}"
+                row = {"run": run, "variant": f"{kind}_{mode}_minus_{control}", "subset": sub, "n_pairs": int(m.sum()), "n_pos": int(y[m].sum())}
                 for k in ("bal", "auc"):
                     dv = np.array([b[vp][k] - b[vr][k] for b in boots])
                     row[f"drop_{k}"] = point[vp][k] - point[vr][k]

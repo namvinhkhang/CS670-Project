@@ -295,3 +295,21 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
 - Task 7b follow-up (`results/eval_det_slices.md`, `results/eval_after_det_test.csv`): shot-scale and people slices with detector boxes cover 26,280 test pairs instead of 9,151,
   half-widths drop from about ±0.017 to ±0.011. Corrections to the MovieNet-box reading: wide+close is the lowest scale cell for every model including Qwen (0.736) and the VLM
   (0.730), and pairs with many people on both shots are easiest for Qwen and the VLM (3+3 0.775 and 0.776 against 1+1 0.730 and 0.726).
+
+## Task 8b: area-matched controls, lighter blackouts, background-only, Qwen (`results/blackout_b.md`, `results/blackout_q.md`, `scripts/run_task8b.sh`)
+
+- New modes in `scripts/blackout.py`: `person_shift` (the person mask moved by a random wrap-around offset, exact same area and shape), `largest` (largest person only, 43.3% of the frame on shots
+  with a person against 55.9% for all people), `largest_shift`, `keep` (only the people kept, background black, 44.1% black) and `keep_shift`. Features in `features_<mode>/`
+  (DINO, CLIP for all; Qwen for person and person_shift), results in `results/task8b/` and `results/task8q/`.
+- Result, retrained models, ROC-AUC (mode minus its area-matched control, test): DINO and DINO+CLIP lose less when the people are removed than when the same mask is removed
+  elsewhere (person +0.018 to +0.025, largest +0.007 to +0.014); Qwen the same (+0.011 to +0.015); CLIP shows no difference (person +0.005 to +0.006, largest -0.005).
+  Keeping only people against keeping a moved region: tie for DINO (+0.004), +0.009 to +0.010 DINO+CLIP, +0.028 CLIP. So the task 8 line "no person-specific cost" is wrong for DINO-based
+  models and Qwen: the background carries more same-scene signal than the people region of equal area. Without retraining the picture is mixed (a distribution-shift effect).
+- Limits: boxes contain background, a moved mask can land on people, contrasts are uncorrected (36 for DINO and CLIP families, 2 per Qwen setting).
+- Qwen bf16 embeddings move with batch composition: on shots with no detected person the cosine to the original feature is 0.9993 mean (min 0.9952), up to 0.30 logits on the pairs'
+  scores, AUC effect under 0.001. `eval_blackout.py --tol` loosens the unaltered-pair assert for Qwen only.
+- Item 4: paired contrasts between 7b slice cells (`results/slice_contrast.csv`, section in `results/eval_det_slices.md`).
+
+## Decision (2026-11-29): the label is scene segment, not physical place
+
+- The user chose to keep "same scene" as the MovieNet scene segment (story continuity), not physical place. No relabeling by `place_tag`. The report should say that a segment can span several places and a place can recur in several scenes, and that this probably explains the hard neighbor-scene negatives and the weak place features. Not measured: how often same-place/different-scene pairs occur (the human check could count them).

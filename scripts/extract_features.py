@@ -128,7 +128,7 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="only the first N movies (sorted), for a pilot run")
     ap.add_argument("--movies", nargs="+", default=None, help="explicit movie ids")
     ap.add_argument("--mask-boxes", default=None, help="task 8: detect_people.py output dir; black out people (see --mask-mode)")
-    ap.add_argument("--mask-mode", default="person", choices=["person", "random"], help="person boxes, or same-size random boxes (control)")
+    ap.add_argument("--mask-mode", default="person", choices=["person", "random", "person_shift", "largest", "largest_shift", "keep", "keep_shift"], help="see scripts/blackout.py")
     ap.add_argument("--mask-score", type=float, default=0.5, help="detector score cutoff for the boxes used")
     a = ap.parse_args()
 

@@ -7,7 +7,7 @@ Usage:
 
 Both CSVs come from evaluate.py on the `_fb` models (same pairs, same resamples), only --slices differs (data/pair_slices.csv,
 MovieNet img_1 boxes, 27% of pairs; data/pair_slices_det.csv, detector boxes at score 0.5, 79%). Cells are balanced accuracy
-with the 95% movie-bootstrap half-width, `n` is the number of pairs in the cell. Readings file blocks: `## scale`, `## people`.
+with the 95% movie-bootstrap half-width, `n` is the number of pairs in the cell. Readings file blocks: `## scale`, `## people`, `## contrast`.
 """
 import argparse
 import re
@@ -38,10 +38,25 @@ def table(d: pd.DataFrame, slices: list[str]) -> str:
     return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head)] + rows)
 
 
+def contrast_table(c: pd.DataFrame) -> str:
+    """One row per contrast, one column per model: `diff [95% CI]`, `*` when the CI excludes 0 (movie bootstrap, 1,000 resamples)."""
+    head = ["A minus B", "n A", "n B"] + [LABEL[m] for m in MODELS]
+    rows = []
+    for (ca, cb), g in c.groupby(["a", "b"], sort=False):
+        cells = []
+        for m in MODELS:
+            r = g[g.model == m].iloc[0]
+            cells.append(f"{r.bal_diff:+.3f} [{r.bal_lo:+.3f}, {r.bal_hi:+.3f}]" + ("*" if r.bal_lo > 0 or r.bal_hi < 0 else ""))
+        name = f"{ca} minus {cb}".replace("scale_", "").replace("people_", "")
+        rows.append("| " + " | ".join([name, f"{int(g.n_a.iloc[0]):,}", f"{int(g.n_b.iloc[0]):,}"] + cells) + " |")
+    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head)] + rows)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--movienet", required=True)
     ap.add_argument("--detector", required=True)
+    ap.add_argument("--contrast", default=None, help="eval_slice_contrast.py csv, adds a table of paired cell-minus-cell differences")
     ap.add_argument("--readings", default=None)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -61,6 +76,10 @@ def main() -> None:
         if key in readings:
             out.append(readings[key] + "\n")
         out.append(f"### Same slices, MovieNet boxes (previous result)\n\n{table(mv, sl)}\n")
+    if a.contrast:
+        out.append(f"## Paired contrasts between cells (balanced accuracy, cell A minus cell B)\n\n{contrast_table(pd.read_csv(a.contrast))}\n")
+        if "contrast" in readings:
+            out.append(readings["contrast"] + "\n")
     Path(a.out).write_text("\n".join(out))
     print(f"wrote {a.out}")
 

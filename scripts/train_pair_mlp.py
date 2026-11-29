@@ -276,7 +276,8 @@ def main() -> None:
     others = {}
     for spec in a.score_on:
         tag, root = spec.split("=", 1)
-        d2 = prepare(a.pairs, Path(root), a.features, dev, a.center)
+        # extra feature sets stay on the CPU (six dino+clip sets would not fit the 50% VRAM cap) and visit the GPU one at a time
+        d2 = prepare(a.pairs, Path(root), a.features, "cpu", a.center)
         assert np.array_equal(d2.keep, d.keep), f"{tag}: other root covers different pairs"  # same shots, same pair rows
         others[tag] = d2
     for seed in a.seeds:
@@ -286,7 +287,7 @@ def main() -> None:
         train_s = time.time() - t_train
         # the model is scored on its own features and on every --score-on root, with the same pair rows
         for tag, dd in {"": d, **{f"_on_{t}": v for t, v in others.items()}}.items():
-            score = predict(model, dd.feats, dd.ia, dd.ib).cpu().numpy()
+            score = predict(model, dd.feats.to(dev), dd.ia.to(dev), dd.ib.to(dev)).cpu().numpy()
             with open(f"{a.out_dir}/preds_{a.name}{tag}_{seed}.csv", "w", newline="") as f:
                 w = csv.writer(f)
                 w.writerow(["pair_id", "score"])

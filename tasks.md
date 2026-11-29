@@ -215,6 +215,21 @@ before/after comparison. The fallback choice uses val diagnostics (`--split val`
       Test balanced accuracy drop, people blacked: pretrained -0.089 to -0.126, retrained -0.035 to -0.055. The same-size random control costs the same (pretrained -0.086 to -0.125, retrained -0.034 to -0.063):
       person minus random AUC is -0.001 to -0.009 for DINO-based models (CIs include 0 after retraining), +0.013 for CLIP. No person-specific cost at this coverage: the blackout covers a mean 55.9% of the frame (control 51.0%).
 
+### 8b. Follow-ups after task 8 (done)
+
+Asked for by the user: lighter blackouts with area-matched controls (`person_shift`, `largest`, `largest_shift`), background-only (`keep`, `keep_shift`), paired CIs for the 7b cells, then Qwen blackout.
+- [x] Item 4, paired slice contrasts: `scripts/eval_slice_contrast.py`, `results/slice_contrast.csv`, section added to `results/eval_det_slices.md`.
+- [x] Items 1 and 2: DINO and CLIP features for the five new modes (`features_<mode>/`), all training done (`results/task8b/`, 3 families x plain/fb x 5 seeds, pretrained and retrained).
+- [x] Evaluate DINO, CLIP, DINO+CLIP: `results/blackout_b.csv`, `results/blackout_b.md` (readings in `blackout_b_readings.md`), 1,000 movie resamples.
+      Result: with the area-matched control (`*_shift`, exact same mask moved) a retrained DINO or DINO+CLIP model loses LESS when people are removed than
+      when the moved mask is removed: person minus person_shift AUC +0.025 [+0.019, +0.030] DINO plain, +0.022 [+0.017, +0.027] DINO fb, +0.021 [+0.016, +0.026] and
+      +0.018 [+0.013, +0.022] DINO+CLIP; largest only +0.014 [+0.011, +0.019] and +0.013 [+0.009, +0.017] for DINO. CLIP shows none (+0.006 [+0.000, +0.012], +0.005 [-0.000, +0.010]).
+      This revises the task 8 reading "no person-specific cost" (the first control covered 5 points less area).
+- [x] Item 3, Qwen `person` and `person_shift`: `results/blackout_q.csv`, `results/blackout_q.md`. Retrained person minus person_shift AUC +0.015 [+0.010, +0.019] plain,
+      +0.011 [+0.006, +0.015] fb, same direction as DINO. Qwen bf16 embeddings are not bit-identical on unaltered shots (cosine mean 0.9993, min 0.9952), so the
+      sanity assert in `eval_blackout.py` got `--tol` (0.5 for Qwen, default 1e-3).
+- Fixed on the way: `--score-on` extra feature sets now stay on the CPU (OOM at dino+clip), the sanity line range in `blackout.md` no longer includes the minus rows.
+
 ## 9. Retrieval version
 
 - [ ] For each anchor on the test movies, rank a pool of shots from its scene and from other scenes in the movie.

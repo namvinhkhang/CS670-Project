@@ -156,11 +156,10 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-11-28, after task 8)
+## Status and plan (updated 2026-11-29, after task 8b)
 
-Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun) and 8. Last commit 2aa5da7 (fallbacks, sliced evaluation, final report).
-Uncommitted (task 8): `detect_people.py`, `blackout.py`, `compare_boxes.py`, `eval_blackout.py`, `blackout_report.py`, `eval_det_slices.py`, `run_task8.sh`, edits to `extract_features.py`
-(`--mask-*`), `train_pair_mlp.py` (`--score-on`), `build_slices.py` (`--boxes-dir`), `.gitignore`, `results/blackout*.{md,csv}`, `results/eval_det*`, `results/task8/` (preds, leave untracked like the other preds), NOTES and tasks edits.
+Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Last commit c64c133 (task 8, 7b detector slices) plus a follow-up commit with the 8b scripts and docs, if the user has asked for it (check `git log`).
+Uncommitted until then (task 8b): `run_task8b.sh`, `eval_slice_contrast.py`, new modes in `blackout.py`, `--tol` in `eval_blackout.py`, `results/blackout_b*`, `results/blackout_q*`, `results/slice_contrast.csv`, NOTES, tasks and CLAUDE edits; `results/task8b/`, `task8q/` preds stay untracked.
 Commit only when the user says so.
 
 Test results, 64 test movies, 33,268 main pairs (balanced accuracy / ROC-AUC, 5-seed ensembles). Plain (before): DINO cosine 0.673 / 0.733, histogram 0.680 / 0.742,
@@ -175,7 +174,7 @@ shot-scale cell for every model (clear with detector boxes, see Task 8 below); f
 
 Task 8 (`results/blackout.md`): Faster R-CNN v2 boxes for all 183,305 shots (`data/boxes/`, 79% of test pairs have a person on both shots, MovieNet boxes 27%). Blacking out people costs
 a pretrained model 0.089 to 0.126 balanced accuracy and a retrained one 0.035 to 0.055 (DINO, CLIP, DINO+CLIP, plain and `_fb`), but a same-size random black-box control costs the same (person minus random AUC
--0.001 to -0.009 for DINO-based, +0.013 CLIP): no person-specific cost at this coverage (the blackout covers a mean 55.9% of the frame on shots with a person, the control 51.0%). Qwen blackout not run.
+-0.001 to -0.009 for DINO-based, +0.013 CLIP): the first random control covered 5 points less area, so it was too weak. Task 8b (`results/blackout_b.md`, `blackout_q.md`) uses an exact area-matched control (same mask moved): retrained DINO, DINO+CLIP and Qwen lose LESS when people are removed than when the moved mask is removed (AUC +0.011 to +0.025), CLIP shows no difference. The background carries more same-scene signal than the people region.
 With detector boxes the earlier slice readings changed: wide+close is the lowest cell for every model, many-people pairs are easiest for Qwen and the VLM (`results/eval_det_slices.md`).
 
 Plan changes decided with the user: 5 seeds instead of 3 (tell the user to update the proposal); order task 7 before, then all fallbacks alone and combined
@@ -183,7 +182,7 @@ Plan changes decided with the user: 5 seeds instead of 3 (tell the user to updat
 
 What is next (details in `tasks.md`): the user stops here for the human check (task 10, 100-pair labeling sheet). After that task 9 retrieval with the frozen `_fb`
 models; task 10 error analysis; follow-ups (optional: a targeted blackout, largest person only or a score cutoff of 0.8, since the current one is too heavy to isolate people), CLIP full frame, all-train-shot extraction, learning curve, Colab; write-up.
-Open questions for the user: the instructor question (scene segment vs physical place), the 100-pair human labeling, which model is the headline, whether to build the Colab fallback.
+Decided 2026-11-29: the label stays scene segment (see NOTES). Open questions for the user: the 100-pair human labeling, which model is the headline, whether to build the Colab fallback.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -219,6 +218,7 @@ Open questions for the user: the instructor question (scene segment vs physical 
   importing torch (done in `detect_people.py`) and time a few batches before a long job.
 - `pkill -f <script name>` inside a Bash call kills that Bash call itself (its command line contains the name). Use `pgrep -f "[s]cript"` patterns or stop by task id.
 - A control can be weaker than the intervention: the random-box control covers 51.0% of the frame against 55.9% for people (overlapping boxes), so state the area of both conditions with the result.
+- Qwen bf16 embeddings are not bit-identical across runs of the same image (batch composition): the unaltered-pair assert in `eval_blackout.py` needs `--tol 0.5` for Qwen.
 - Never choose from test. The "before" test slices must not decide the fallbacks, val diagnostics do.
 
 ## Source of truth

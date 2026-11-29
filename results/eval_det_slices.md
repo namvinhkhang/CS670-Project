@@ -46,7 +46,7 @@ Detector boxes include background people, so "close" here means a large person b
 | 3+3 | 4,308 | 0.757 (±0.015) | 0.719 (±0.018) | 0.767 (±0.015) | 0.775 (±0.020) | 0.776 (±0.013) |
 
 Pairs with many people in both shots are easiest for Qwen and the VLM: 3+3 0.775 and 0.776 against 1+1 0.730 and 0.726 (cells of 4,308 and 4,858 pairs, half-widths about ±0.02), which the MovieNet cells (417 pairs for 3+3) could not show. This replaces the earlier "no consistent trend".
-DINO has a different weak spot, one person against a crowd: 1+3 0.710 against 1+1 0.738 and 3+3 0.757 (CLIP is flat between 1+1, 1+2 and 1+3 at 0.678 to 0.681, DINO+CLIP is 0.733 at 1+3 against 0.735 at 1+1).
+One person against a crowd is the weak cell: 1+3 is 0.710 for DINO against 1+1 0.738 and 3+3 0.757. The paired contrasts below show 1+3 is below 3+3 for every model, but below 1+1 only for DINO (CLIP is flat between 1+1, 1+2 and 1+3 at 0.678 to 0.681, DINO+CLIP is 0.733 at 1+3 against 0.735 at 1+1).
 The counts include background people, so this partly measures crowd scenes against empty ones, not only who is in front.
 
 ### Same slices, MovieNet boxes (previous result)
@@ -59,3 +59,21 @@ The counts include background people, so this partly measures crowd scenes again
 | 2+2 | 764 | 0.796 (±0.029) | 0.769 (±0.036) | 0.805 (±0.026) | 0.806 (±0.031) | 0.824 (±0.025) |
 | 2+3 | 785 | 0.766 (±0.037) | 0.744 (±0.036) | 0.768 (±0.033) | 0.801 (±0.032) | 0.782 (±0.024) |
 | 3+3 | 417 | 0.751 (±0.052) | 0.717 (±0.044) | 0.761 (±0.047) | 0.800 (±0.045) | 0.798 (±0.056) |
+
+## Paired contrasts between cells (balanced accuracy, cell A minus cell B)
+
+| A minus B | n A | n B | MLP DINO | MLP CLIP | MLP DINO+CLIP | MLP Qwen emb. | zero-shot VLM |
+|---|---|---|---|---|---|---|---|
+| wide+close minus wide+wide | 4,818 | 3,390 | -0.040 [-0.061, -0.019]* | -0.066 [-0.089, -0.046]* | -0.043 [-0.065, -0.021]* | -0.039 [-0.060, -0.018]* | -0.042 [-0.064, -0.022]* |
+| wide+close minus wide+medium | 4,818 | 5,639 | -0.041 [-0.057, -0.023]* | -0.031 [-0.049, -0.013]* | -0.029 [-0.046, -0.013]* | -0.027 [-0.045, -0.012]* | -0.035 [-0.050, -0.020]* |
+| wide+close minus medium+medium | 4,818 | 3,246 | -0.081 [-0.103, -0.057]* | -0.044 [-0.070, -0.020]* | -0.059 [-0.081, -0.036]* | -0.037 [-0.061, -0.015]* | -0.038 [-0.062, -0.016]* |
+| wide+close minus medium+close | 4,818 | 5,344 | -0.035 [-0.056, -0.014]* | -0.014 [-0.034, +0.005] | -0.021 [-0.042, -0.001]* | -0.011 [-0.030, +0.008] | -0.002 [-0.024, +0.020] |
+| wide+close minus close+close | 4,818 | 3,843 | -0.052 [-0.072, -0.034]* | -0.018 [-0.039, +0.001] | -0.032 [-0.052, -0.013]* | -0.001 [-0.021, +0.017] | -0.004 [-0.024, +0.015] |
+| diff minus same | 15,801 | 10,479 | -0.028 [-0.040, -0.017]* | -0.024 [-0.036, -0.013]* | -0.024 [-0.035, -0.013]* | -0.009 [-0.023, +0.004] | -0.012 [-0.025, +0.000] |
+| 3+3 minus 1+1 | 4,308 | 4,858 | +0.019 [-0.002, +0.042] | +0.038 [+0.013, +0.063]* | +0.032 [+0.007, +0.054]* | +0.044 [+0.023, +0.068]* | +0.050 [+0.031, +0.071]* |
+| 1+3 minus 1+1 | 5,462 | 4,858 | -0.028 [-0.043, -0.012]* | -0.003 [-0.025, +0.019] | -0.002 [-0.020, +0.016] | +0.010 [-0.007, +0.027] | +0.007 [-0.009, +0.022] |
+| 1+3 minus 3+3 | 5,462 | 4,308 | -0.047 [-0.066, -0.028]* | -0.042 [-0.064, -0.018]* | -0.034 [-0.052, -0.013]* | -0.034 [-0.059, -0.014]* | -0.043 [-0.062, -0.025]* |
+
+Paired by movie, wide+close is clearly below wide+wide (-0.040 DINO, -0.066 CLIP, -0.043 DINO+CLIP, -0.039 Qwen, -0.042 VLM), wide+medium and medium+medium for all five models (every CI excludes 0). Against medium+close and close+close only the DINO-based models are clearly lower (DINO -0.035 and -0.052, DINO+CLIP -0.021 and -0.032); CLIP, Qwen and the VLM are inside the noise there.
+So "wide+close is the lowest cell" holds as a point estimate for every model, but it is established against every other cell only for DINO and DINO+CLIP. Different against same scale is clear for DINO, CLIP and DINO+CLIP (-0.024 to -0.028) and not for Qwen (-0.009 [-0.023, +0.004]) or the VLM (-0.012 [-0.025, +0.000]).
+People: 3+3 is clearly easier than 1+1 for CLIP, DINO+CLIP, Qwen and the VLM (+0.032 to +0.050), not for DINO (+0.019 [-0.002, +0.042]); 1+3 is below 3+3 for all five models (-0.034 to -0.047), but below 1+1 only for DINO (-0.028 [-0.043, -0.012]). 45 contrasts are screened without correction, so one or two stray exclusions of 0 are expected by chance.
