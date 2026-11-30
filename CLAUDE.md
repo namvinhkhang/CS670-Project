@@ -148,8 +148,9 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
   changes the task. Otherwise pick a sensible default, write it in `results/NOTES.md`, and continue.
 - Long jobs (feature extraction): run in the background, log to a file, make them resumable.
 - Never commit raw data, frames or feature files. Use a `.gitignore` for `frames/`, `features/`, `OpenDataLab___*`.
-- Commit only when the user says so. Leave `results/preds_*.csv` (about 60 MB, regenerated in minutes), `*.log` and `*.json`
-  untracked. Commit style `feat(scope): short message` (see `git log`), trailer line as in the last commits.
+- Commit only when the user says so. `*.log` and `*.json` stay untracked. Prediction CSVs (`results/preds_*.csv`, `results/task8*/`, about 1.8 GB) are gitignored and live
+  as zstd tarballs in the private GitHub release `preds-archive`: after writing new or changed ones run `scripts/pack_preds.sh` (rebuilds and uploads only the groups whose
+  content changed, `status` shows which), on a fresh clone run `scripts/pack_preds.sh unpack`. New groups go in `GROUPS_` and `members()` in that script. Commit style `feat(scope): short message` (see `git log`), trailer line as in the last commits.
 - The user steers by rejecting a tool call and writing a reason: treat that reason as the new instruction and answer it before
   doing anything else. They authorize larger plans in words ("do before and after, try every fallback and combination"), so
   the one-task-at-a-time rule is relaxed only when they say so. Otherwise do one task, tick it, stop, wait for verification.

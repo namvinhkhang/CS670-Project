@@ -18,3 +18,14 @@ __pycache__/
 *.pyc
 /results/human_check/img/
 /results/human_check/key.csv
+
+# Generated prediction CSVs live in release tarballs (scripts/pack_preds.sh), not in git
+/results/preds_*.csv
+/results/task8/
+/results/task8b/
+/results/task8q/
+/archives/*.tar.zst
+/archives/.uploaded
+
+# Logs
+*.log
