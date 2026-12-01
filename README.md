@@ -1,0 +1,326 @@
+# Same-scene detection on MovieNet keyframes
+
+CS670 course project (UMass Amherst). Given two shots from one movie, decide whether they belong to the same scene.
+Each shot is its middle keyframe, turned into a frozen DINO, CLIP or Qwen3-VL-Embedding feature, and a small MLP on
+order-free pair features predicts P(same scene). The analysis is the main deliverable: what makes it work, and what stops it.
+
+**Where things stand:** the pipeline, baselines, learned models, sliced evaluation and the person-blackout ablation are done.
+Best learned model (Qwen embeddings, test): 0.751 balanced accuracy, 0.828 ROC-AUC, above the zero-shot Qwen3-VL-2B baseline
+(0.739 / 0.816) and far above random (0.50). Missing: the human check, retrieval, error analysis and the write-up (section 2).
+
+**Read first:** [section 2](#2-current-progress) for results, `results/eval.md` for the full sliced tables, `results/NOTES.md`
+for decisions and surprises, `tasks.md` for the task-by-task log.
+
+## Contents
+
+1. [Goals and dataset](#1-goals-and-dataset)
+2. [Current progress](#2-current-progress)
+3. [What we did and why](#3-what-we-did-and-why)
+4. [Directory guide](#4-directory-guide)
+5. [Reproducing it locally (AMD GPU, ROCm)](#5-reproducing-it-locally-amd-gpu-rocm)
+6. [Running on Google Colab (needs conversion)](#6-running-on-google-colab-needs-conversion)
+7. [Glossary of names used in files](#7-glossary-of-names-used-in-files)
+
+---
+
+## 1. Goals and dataset
+
+### Goals
+
+- **Question:** can frozen image features tell whether two shots from one movie come from the same scene? Order and time gap
+  do not matter.
+- **Label:** "same scene" means the same MovieNet scene segment (story continuity), not the same physical place. A segment can
+  span several places and one place can recur in several scenes. Decided 2026-11-29, see `results/NOTES.md`. This probably
+  explains the hard neighbor-scene negatives and why the provided place features do not help.
+- **What counts as success:** a clear gain over untrained baselines (cosine similarity, color histogram) and over a zero-shot
+  vision-language model, plus an explanation of where it fails (scene gap, scene length, color change, shot scale, people).
+- **Larger use case:** matching photos or screenshots to the same place.
+
+### Dataset: MovieNet
+
+MovieNet (Huang et al., ECCV 2020) is not in this repository. It is large, restricted, and read-only here.
+We use the annotations, the 240P keyframes (3 per shot, about 397x240, we use the middle one `img_1`), the official split and
+an optional provided place feature.
+
+| Fact | Value |
+|---|---|
+| Movies in the list / split | 1,100 (660 train / 220 val / 220 test) |
+| Movies with scene labels (the usable set) | 318 (190 train / 64 val / 64 test) |
+| Scenes in those movies | 42,281, median 4 shots per scene, 28.5% single-shot |
+| Movies with person boxes | 247 of 318 (146 / 51 / 50) |
+| Movies with non-null `place_tag` | 111 of 318 (tags are coarse, e.g. "living room") |
+| Movies with the provided place features | 98 of 318 (the zip is truncated, so only a quarter of test is covered) |
+| Near-black middle keyframes | 3.77% (148 movies start on a black shot 0), dropped from pairs |
+| Surprises | 52 movies have a scene over 200 shots (max 783). Boxes exist on all 3 keyframes per shot. |
+
+Audit tables: `results/data_audit.md`, `data/audit_movies.csv`. Example frames: `results/example_grid.png`.
+
+### Pairs (`data/pairs.csv`, 180,578 rows)
+
+- **Positive:** two different shots of one scene (scenes need at least 2 shots).
+- **Negative:** the same anchor plus a shot from another scene, in tiers: `neighbor` (scene i-1 or i+1), `far` (same movie, not adjacent),
+  `other_movie` (reference only, never trained on, never in the main score).
+- **Main set:** balanced 1:1, so chance is 50%. 164,678 pairs (82,339 positive, 82,339 negative), capped at 4 pairs per scene and 300 groups
+  per movie. Test: 33,268 main pairs (16,634 same, 8,308 neighbor, 8,326 far).
+- **Splits are by whole movie**, never by pair or scene, using the official split.
+- Median color-histogram similarity by tier: same 0.50, neighbor 0.35, far 0.30, other movie 0.21. Color alone already separates a lot,
+  which is why a color baseline is included.
+
+---
+
+## 2. Current progress
+
+All numbers: test split, 64 movies, 33,268 main pairs, balanced accuracy / ROC-AUC, 5-seed ensembles, cutoff chosen on validation
+pairs only. Sources: `results/eval.md` (assembled), `results/eval_before.md`, `results/eval_after.md`.
+
+### Results
+
+| Model | Bal. acc. | AUC | Note |
+|---|---|---|---|
+| Random | 0.499 | 0.499 | sanity |
+| Cosine similarity, DINO | 0.673 | 0.733 | cutoff tuned on val |
+| Cosine similarity, CLIP | 0.645 | 0.698 | |
+| Color histogram (HSV) | 0.680 | 0.742 | beats untrained DINO cosine |
+| Zero-shot Qwen3-VL-2B-Instruct | 0.739 | 0.816 | score = logit yes minus logit no, both frame orders |
+| MLP on DINO (plain) | 0.727 | 0.803 | |
+| MLP on CLIP (plain) | 0.685 | 0.758 | |
+| MLP on DINO+CLIP (plain) | 0.735 | 0.813 | |
+| MLP on Qwen embeddings (plain) | 0.734 | 0.812 | |
+| MLP on place features (plain) | 0.703 | 0.775 | only 98 movies, own pairs |
+| MLP DINO, `_fb` | 0.737 | 0.815 | fresh train pairs + noise 0.5 |
+| MLP CLIP, `_fb` | 0.700 | 0.773 | |
+| MLP DINO+CLIP, `_fb` | 0.746 | 0.826 | |
+| **MLP Qwen embeddings, `_fb`** | **0.751** | **0.828** | best so far |
+
+Against the zero-shot VLM (paired on identical pairs, balanced accuracy): Qwen `_fb` +0.013 [+0.007, +0.019], DINO+CLIP `_fb`
++0.007 [+0.000, +0.015], DINO `_fb` -0.002 (a tie). So the learned models now pass the VLM, narrowly. Before the fallbacks they only tied it.
+`_fbc` (per-movie centering, transductive ablation) adds +0.002 to +0.016, on far negatives only.
+
+### What we found
+
+- **Neighbor-scene negatives are the hardest tier.** Adjacent scenes often share a location and lighting.
+- **Recall falls with distance inside a scene:** about 0.2 across the gap bins, and by 0.09 to 0.13 with scene length.
+- **Color change is the biggest failure:** when the two frames differ strongly in color (histogram similarity below 0.3), recall is 0.538 for Qwen and 0.392 for DINO.
+- **Near-identical different-scene pairs explain little:** dropping them gains at most 0.01 at any cutoff of the sweep.
+- **Shot scale:** wide-against-close-up is the lowest cell for every model (with detector boxes, 79% of test pairs). Pairs with many people on both shots are easiest for Qwen and the VLM.
+- **Person blackout (task 8, 8b):** blacking out people costs a pretrained model 0.089 to 0.126 balanced accuracy and a retrained one 0.035 to 0.055.
+  With an exact area-matched control (the same mask moved elsewhere), retrained DINO, DINO+CLIP and Qwen lose *less* when people are removed than
+  when the moved mask is removed (AUC difference +0.011 to +0.025), CLIP shows no difference. So the background carries more same-scene
+  signal than the people region. This revised an earlier "no person-specific cost" reading, see `results/blackout_b.md`.
+- **The MLP overfits to movie style:** train AUC reaches 0.91 to 1.00 while val and test stay near 0.75 to 0.81. Fallbacks help a little, none fixes a specific failure mode.
+
+### Done and missing
+
+| Task | Status | Main files |
+|---|---|---|
+| 0 to 3b: setup, data audit, example grid, pairs, pilot | done | `results/data_audit.md`, `data/pairs.csv` |
+| 4: feature extraction (DINO, CLIP, Qwen, place) | done | `features/` (not in git), `scripts/extract_features.py` |
+| 5, 5b: untrained and zero-shot VLM baselines | done | `results/baselines.csv`, `results/vlm_baseline.csv` |
+| 6: learned models, tuning, fallbacks | done | `results/task6_*summary.csv`, `results/NOTES.md` |
+| 7a, 7b: evaluation, slices, before and after | done | `results/eval.md`, `results/eval_det_slices.md` |
+| 8, 8b: person blackout, area-matched controls, Qwen blackout | done | `results/blackout*.md` |
+| 9: retrieval version (recall@k, mAP) | **not started** | needs features for the pool shots (only shots in `pairs.csv` have features) |
+| 10: human check (2 annotators, 100 pairs) | **sheets built, waiting for labels** | `results/human_check/sheet_a.html`, `sheet_b.html` |
+| 10: error analysis (50 wrong predictions, categories) | not started | |
+| 11: follow-ups (CLIP full frame, lower resolution, 3 keyframes, all-train-shot extraction, learning curve) | optional, not started | `tasks.md` |
+| 12: final figures, numbers for the proposal | not started | |
+
+### Next steps
+
+1. **Human check.** Two people each open one sheet (`sheet_a.html`, `sheet_b.html`: the same 100 test pairs, same order), label every item
+   Same / Different / Can't tell, click "Download labels_x.csv" and send both files back. Do not compare answers before downloading.
+   Then write the scoring script: each person against the key, Cohen's kappa between the two, can't-tell rate, and the models on the same 100 pairs.
+2. **Retrieval (task 9)** with the frozen `_fb` models.
+3. **Error analysis (task 10)** on the best model.
+4. **Write-up:** final figures, and update the proposal with the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes).
+
+### Open questions
+
+- Which model is the headline (Qwen `_fb` is best, DINO+CLIP `_fb` is nearly as good and cheaper)?
+- Whether to build the Colab fallback (section 6).
+- Not run on purpose: Qwen blackout for `largest` and `keep` (the DINO results already show the direction), a blackout with a 0.8 detector cutoff.
+
+---
+
+## 3. What we did and why
+
+The order follows `tasks.md`. Each line says what was done and the reason. Details, timings and failed attempts are in `results/NOTES.md`.
+
+**Pairs and splits**
+- *Pairs from scene boundaries, balanced 1:1, capped per scene and per movie.* Long scenes would otherwise dominate (12.3M within-scene pairs uncapped), and balance makes chance exactly 50%.
+- *Neighbor / far / other-movie tiers.* Neighbor scenes are the hard, realistic negatives. Other-movie pairs are an easy reference and are never trained on.
+- *Split by whole movie with the official split.* Shots of one movie look alike, so a pair-level split would leak.
+- *Scene segment as the label.* It matches the annotation and the data. Place tags could not be the label for the whole set: they exist for only 111 of 318 movies and are coarse categories, so one tag can cover different physical places.
+
+**Features and baselines**
+- *Frozen features, small MLP.* This isolates what the features already encode and keeps training to seconds per run. Features: DINO ViT-B/16, CLIP ViT-B/16, Qwen3-VL-Embedding-2B (instructor request), and the provided place features (optional, 98 movies).
+- *Cosine and color-histogram baselines.* The histogram baseline (0.680) matches untrained DINO, so a learned model has to clearly beat it to show it adds anything beyond color.
+- *Zero-shot Qwen3-VL-2B baseline (instructor request).* The strongest non-trained comparison. Both frame orders averaged because order changes the score (the two orders correlate at 0.842).
+- *Near-identical different-scene pairs flagged with color histograms, as a sweep (0.60 to 0.95).* Color is not the feature under test, and one cutoff chosen on test would be cherry-picking.
+
+**Learned models**
+- *Order-free pair features `[f(a)*f(b), |f(a)-f(b)|]`, standardized with train statistics.* Symmetric by construction (checked exactly). Without standardization the net stalls.
+- *Hyperparameters tuned on validation only, then frozen* (hidden 256, dropout 0.5, lr 1e-4, wd 0.1, 20 epochs). The grid is flat (val AUC spread 0.0009), so the choice barely matters. Test was never used for any choice.
+- *5 seeds instead of the proposal's 3,* chosen with the user because early stopping makes single runs seed dependent. Reported as a 5-seed ensemble, CIs by resampling movies (1,000 resamples).
+- *Fallbacks for overfitting (`_fb`, `_fbc`):* the MLP memorizes train movies, so we tried feature noise, fresh train pairs each epoch, and per-movie centering, screened on DINO by validation AUC. `_fb` (fresh pairs + noise) is the final setting. `_fbc` also centers per movie using unlabeled test-movie shots, so it is transductive and reported only as an ablation.
+
+**Evaluation**
+- *Sliced evaluation:* tier, gap inside the scene, scene length, color similarity, near-identical negatives, shot scale, people count. The aim is to show *where* it fails, not only the overall number.
+- *Shot scale from person boxes (largest box share of the frame, cut at train terciles).* MovieNet boxes cover only 27% of pairs, so we ran a Faster R-CNN detector on every shot to cover 79%. Two earlier readings changed because of it.
+- *Paired contrasts with movie-level bootstrap* between slice cells, because separate CIs of cells that hold different pairs say nothing about the gap.
+
+**Person blackout ablation**
+- *Do people carry the signal?* Remove people from every frame, re-extract, and compare a pretrained and a retrained model, each against a control that removes a region of the same area.
+- *First control was too weak* (5 points less area), so we added exact area-matched controls (the same mask moved), a largest-person-only mode, and a keep-only-people mode. That changed the conclusion for DINO-based models and Qwen.
+
+**Engineering choices forced by the hardware** (see section 5): the movienet interpreter only, a 50% GPU memory cap, Qwen's Conv3d patch embedding run as a linear layer, `MIOPEN_FIND_MODE=FAST` for the detector.
+
+---
+
+## 4. Directory guide
+
+```
+README.md          this file
+CLAUDE.md          instructions for the Claude Code assistant used on this project (rules, lessons); useful background, not required reading
+tasks.md           the task list, ticked as done, with results under each item
+list.v1.txt        the 1,100 movie ids (bare imdb ids)
+scripts/           all code, every script takes its paths as arguments (docstrings have the usage)
+data/              pairs.csv and the per-pair tables (histogram similarity, slice facts), audit table, pilot data
+results/           tables, figures and notes
+archives/          MANIFEST.txt (hashes of the prediction tarballs, which live in a GitHub release)
+```
+
+Not in git (ignored, see `.gitignore`): `frames/`, `annotation.v1/`, `place_feature/`, the MovieNet zips and JSON files, `features*/`,
+`data/boxes/`, logs, the raw prediction CSVs, and `results/human_check/key.csv`.
+
+### `scripts/` by stage
+
+| Stage | Scripts |
+|---|---|
+| Data and pairs | `build_pairs.py`, `check_pairs.py`, `audit.py`, `pair_hist.py`, `pair_grid.py`, `example_grid.py`, `build_slices.py`, `extract_place_features.py`, `count_annotations.py` |
+| Features | `extract_features.py` (dino, clip, qwen, with optional blackout masks), `check_features.py`, `run_task4.sh` |
+| Baselines | `baselines.py`, `vlm_baseline.py` (+ `run_task5b.sh`), `make_baseline_preds.py` |
+| Learned models | `train_pair_mlp.py`, `tune_pair_mlp.py`, `tune_fallbacks.py`, `check_task6.py` |
+| Evaluation | `evaluate.py`, `eval_report.py`, `eval_compare.py`, `eval_slice_contrast.py`, `eval_det_slices.py` |
+| Person blackout | `detect_people.py`, `compare_boxes.py`, `blackout.py`, `eval_blackout.py`, `blackout_report.py`, `run_task8.sh`, `run_task8b.sh` |
+| Human check | `make_human_sheet.py` |
+| Housekeeping | `pack_preds.sh` (pack and upload prediction CSVs, see below), `test_qwen_embed.py`, `test_qwen_instruct.py` (smoke tests) |
+
+### `results/` by purpose
+
+| Looking for | Open |
+|---|---|
+| Final sliced results, with a reading under every table | `eval.md` (built from `eval_before.md`, `eval_after.md`, `eval_before_after.md`, `eval_centering.md`) |
+| Slices with detector boxes and paired contrasts | `eval_det_slices.md`, `slice_contrast.csv` |
+| Person blackout | `blackout.md` (task 8), `blackout_b.md` (area-matched, largest, keep), `blackout_q.md` (Qwen), each with `*_readings.md` |
+| Baselines and tuning | `baselines.csv`, `vlm_baseline.csv`, `tuning_dino.csv`, `tuning_fallbacks_dino*.csv`, `task6_*summary.csv` |
+| Decisions, timings, surprises | `NOTES.md` |
+| Data audit and example images | `data_audit.md`, `example_grid.png`, `pairs_grid_*.png` |
+| Human labeling sheets | `human_check/sheet_a.html`, `sheet_b.html`, images in `human_check/img/` |
+| Raw per-pair predictions | not in git: `preds_*.csv`, `task8*/` (restore with `scripts/pack_preds.sh unpack`) |
+
+### Prediction files
+
+The raw prediction CSVs (about 1.8 GB) are gitignored. They live as zstd tarballs in the private GitHub release `preds-archive`.
+`scripts/pack_preds.sh` rebuilds and uploads only the groups whose content changed (`status` shows which). On a fresh clone run
+`scripts/pack_preds.sh unpack` (needs the `gh` CLI logged in with access to the repo).
+
+---
+
+## 5. Reproducing it locally (AMD GPU, ROCm)
+
+This repository was developed on **Arch Linux (Omarchy), an AMD RX 9070 XT (RDNA4, gfx1201, 16 GB) with ROCm**, a conda environment
+`movienet` (Python 3.12) and PyTorch from AMD's pip index. It is a local setup, and several choices come from it.
+
+- **Install PyTorch with pip inside the env from AMD's index** `https://repo.amd.com/rocm/whl/gfx120X-all/` (the wheels bundle ROCm; the exact pip flags used are not recorded).
+  Never install torch from the default index or with `conda install` (that pulls a CUDA build). Other packages: `transformers>=4.57`, `qwen-vl-utils>=0.0.14`, `accelerate`,
+  `safetensors`, `huggingface_hub`, `numpy`, `scipy`, `pandas`, `scikit-learn`, `matplotlib`, `pillow`, `tqdm`.
+- **Always run Python with the full interpreter path and `-I`:** `/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/...`. The system `python3` on this machine
+  (Python 3.14, system ROCm 7.2.4) segfaulted in `libhsa-runtime64` and froze the whole PC. Check first with
+  `.../python -I -c "import torch;print(torch.__version__)"` (expects `2.11.0+rocm7.13.0`).
+- **GPU memory is capped at 50%** (`torch.cuda.set_per_process_memory_fraction(0.5)` in the GPU scripts) because a full card crashed the GPU twice.
+- **Models are loaded offline** from `/home/jerry/models/` (`dino-vitb16`, `clip-vit-base-patch16`, `Qwen3-VL-2B-Instruct`, `Qwen3-VL-Embedding-2B`, `fasterrcnn`)
+  with `HF_HUB_OFFLINE=1`. The shell wrappers hard-code these paths.
+- **Two ROCm workarounds in the code:** Qwen3-VL's Conv3d patch embedding crashes MIOpen at batch 32, so it runs as the equivalent linear layer
+  (`extract_features.py`, `vlm_baseline.py`). The detector sets `MIOPEN_FIND_MODE=FAST`, otherwise every new input shape costs minutes of kernel search.
+- **Long jobs are resumable.** Never start one with `&` or `nohup` inside a wrapper that detaches it, run it in the foreground of a background job and wait.
+
+### Order to rerun everything (needs the MovieNet data in the project root)
+
+```bash
+PY=/home/jerry/miniconda3/envs/movienet/bin/python
+# 1. pairs and per-pair tables
+$PY -I scripts/build_pairs.py --ann annotation.v1/annotation --frames frames --list list.v1.txt \
+    --split-json movie1K.split.v1.json --drop-dark --out data/pairs.csv
+$PY -I scripts/pair_hist.py ...        # color histograms and near-identical flags (see the script docstring)
+$PY -I scripts/build_slices.py ...     # gap, scene length, box share, people count
+# 2. frozen features (dino, clip, qwen, place), about 10 + 10 + 60 minutes on the RX 9070 XT
+scripts/run_task4.sh
+# 3. baselines
+$PY -I scripts/baselines.py --pairs data/pairs.csv --hist data/pair_hist.csv --features-root features --out results/baselines.csv
+scripts/run_task5b.sh                  # zero-shot VLM, about 41 minutes
+# 4. learned models, 5 seeds (plain, then --epochs 100 --noise 0.5 --fresh-pairs for _fb)
+$PY -I scripts/train_pair_mlp.py --pairs data/pairs.csv --features-root features --features dino --name dino \
+    --seeds 0 1 2 3 4 --hidden 256 --dropout 0.5 --lr 1e-4 --wd 0.1 --epochs 20 --out-dir results
+# 5. evaluation with slices and bootstrap CIs
+$PY -I scripts/evaluate.py --pairs data/pairs.csv --hist data/pair_hist.csv --slices data/pair_slices.csv \
+    --models "dino=results/preds_dino_?.csv" --out results/eval_test.csv --split test
+# 6. person blackout
+scripts/run_task8.sh ; scripts/run_task8b.sh
+```
+
+The scripts print their exact arguments in their docstrings, and `tasks.md` records the commands and timings that were actually used.
+Steps 2 and 6 need the keyframes (`frames/`, a 174 GB archive), which is why they are not practical off this machine.
+
+---
+
+## 6. Running on Google Colab (needs conversion)
+
+**Not tested on Colab.** This repo was built for a local AMD ROCm machine, and several pieces assume it. Colab gives an NVIDIA (CUDA) GPU
+and a fresh Linux VM, so the following must change. The Python code uses the device name `cuda`, which is the same on both backends, so the
+model code itself should run unchanged.
+
+| What | Local (this repo) | On Colab |
+|---|---|---|
+| PyTorch | ROCm wheel from the AMD index | Use Colab's preinstalled CUDA torch. Do **not** install the AMD index. |
+| Interpreter | `/home/jerry/miniconda3/envs/movienet/bin/python -I` | Plain `python -I` (set `PY=python` for the shell wrappers, they read it). Install the extra packages with `pip`. |
+| Model paths | `/home/jerry/models/...`, offline | Pass Hugging Face ids to `--model-path` / `--model`: `facebook/dino-vitb16`, `openai/clip-vit-base-patch16`, `Qwen/Qwen3-VL-2B-Instruct`, `Qwen/Qwen3-VL-Embedding-2B`. Unset `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE`. The shell wrappers hard-code the local paths and need editing. |
+| Detector weights | local file passed as `--weights` | Let torchvision download the pretrained Faster R-CNN v2 weights, or upload the file. |
+| ROCm workarounds | Conv3d-as-linear in Qwen, `MIOPEN_FIND_MODE=FAST` | `MIOPEN_FIND_MODE` does nothing on CUDA. The Conv3d replacement is mathematically equivalent, so leaving it on is safe, but it should be unnecessary. |
+| GPU memory cap | `VRAM_FRACTION = 0.5` (about 8 GiB of 16) | Fine on a 15 GB card. Raise the constant on a bigger GPU. |
+| Qwen precision | bf16 | A T4 has no native bf16, so Qwen runs will be slow or need `float16`. Prefer an L4 or A100. |
+| Data | all on local disk | See below. |
+
+**What is realistic on Colab.** Training and evaluation, which only need `data/pairs.csv` (in git) and the cached features. They are not in git and total
+about 2.8 GB (dino 540 MB, clip 361 MB, qwen 1.5 GB, place 399 MB), so upload them to Google Drive and mount it. Check the MovieNet license before
+sharing derived features. MLP training is cheap (about 0.6 s per epoch locally, 20 s per run). Prediction CSVs come from the `preds-archive` release
+(`scripts/pack_preds.sh unpack`, needs a GitHub token for the private repo).
+
+**What is not realistic.** Feature extraction, the VLM baseline and the blackout re-extraction need the keyframes, a 174 GB archive
+(`frames/`), and Colab's disk is far too small for it. Only the middle keyframe of each pair shot is needed (183,305 images), but we have not measured how
+big that subset is, so extraction on Colab would need that subset built first.
+
+**Minimal Colab flow (untested):** clone the repo, `pip install transformers qwen-vl-utils accelerate scikit-learn pandas`, mount Drive, copy `features/` into the project
+root, run `python -I scripts/train_pair_mlp.py --pairs data/pairs.csv --features-root features --features dino --name dino --seeds 0 1 2 3 4 ...`, then
+`python -I scripts/evaluate.py ...`.
+
+---
+
+## 7. Glossary of names used in files
+
+| Name | Meaning |
+|---|---|
+| plain | the frozen task 6 setting: 20 epochs, fixed train pairs |
+| `_fb` | fallback setting: 100 epochs, fresh train pairs each epoch, feature noise 0.5. The final models. |
+| `_fbc` | `_fb` plus per-movie feature centering. Transductive (uses unlabeled test-movie shots), ablation only. |
+| `dino_clip` | the concat model: DINO and CLIP features together |
+| `qwen` | Qwen3-VL-Embedding-2B image features (2048-d) |
+| `place` | the provided MovieNet place features (2048-d), 98 movies |
+| tier | the negative type: `neighbor`, `far`, `other_movie` |
+| main | the balanced main pair set (`main=1` in `pairs.csv`), excludes `other_movie` |
+| pretrained (`pre_*`) | a model trained on original frames, scored on altered (blacked-out) frames |
+| retrained (`re_*`) | a model trained and scored on altered frames |
+| `person`, `largest`, `keep` | blackout modes: all people black, only the largest person black, only people kept |
+| `*_shift`, `random` | blackout controls: the same mask moved by a random offset (exact area), or random boxes of the same sizes (a little less area) |
+| `t8`, `t8b`, `t8q` | run tags of the blackout experiments (task 8, 8b DINO and CLIP, 8b Qwen) |
+| seed ensemble | the mean logit over 5 seeds, the unit every result table reports |
