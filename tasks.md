@@ -240,7 +240,7 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
 
 - [ ] Make a sheet of 100 test pairs with images for the user to label same or different, plus a "can't tell" option.
       Compute human accuracy and the ambiguity rate once the user returns it.
-      Sheet built (not yet labeled): `results/human_check/sheet.html` (open in a browser, buttons Same / Different / Can't tell, "Download labels.csv"), `scripts/make_human_sheet.py`.
+      Two sheets built (not yet labeled), the SAME 100 items in the same order for two independent annotators: `results/human_check/sheet_a.html` and `sheet_b.html` (open in a browser, buttons Same / Different / Can't tell, "Download labels_a.csv" / "labels_b.csv"; progress is kept per browser under a separate key each), images in `results/human_check/img/` (tracked, so a clone works), `scripts/make_human_sheet.py`. Scoring should report each annotator against the key, Cohen's kappa between the two, and the can't-tell rate.
       100 test pairs from 53 movies (50 same-scene, 25 neighbor, 25 far, at most 3 per movie, seed 0), shuffled. Answer key `results/human_check/key.csv` (hidden from the user). Scoring script still to write when labels.csv comes back.
 - [ ] Read 50 wrong predictions from the best model. Sort each one: close-up without background, returning place,
       unrelated shots in one scene label, scene label in doubt, true miss. Save `results/error_analysis.md` with
