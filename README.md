@@ -17,8 +17,8 @@ for decisions and surprises, `tasks.md` for the task-by-task log.
 2. [Current progress](#2-current-progress)
 3. [What we did and why](#3-what-we-did-and-why)
 4. [Directory guide](#4-directory-guide)
-5. [Reproducing it locally (AMD GPU, ROCm)](#5-reproducing-it-locally-amd-gpu-rocm)
-6. [Running on Google Colab (needs conversion)](#6-running-on-google-colab-needs-conversion)
+5. [Google Colab](#5-google-colab)
+6. [Further analysis: why it works and where it fails](#6-further-analysis-why-it-works-and-where-it-fails)
 7. [Glossary of names used in files](#7-glossary-of-names-used-in-files)
 
 ---
@@ -132,12 +132,13 @@ Against the zero-shot VLM (paired on identical pairs, balanced accuracy): Qwen `
    Then write the scoring script: each person against the key, Cohen's kappa between the two, can't-tell rate, and the models on the same 100 pairs.
 2. **Retrieval (task 9)** with the frozen `_fb` models.
 3. **Error analysis (task 10)** on the best model.
-4. **Write-up:** final figures, and update the proposal with the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes).
+4. **Further analysis** of why it works and where it fails (section 6), starting with the three cheap CPU-only ones (A1, B1, C1).
+5. **Write-up:** final figures, and update the proposal with the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes).
 
 ### Open questions
 
 - Which model is the headline (Qwen `_fb` is best, DINO+CLIP `_fb` is nearly as good and cheaper)?
-- Whether to build the Colab fallback (section 6).
+- Whether to build the optional Colab fallback (see section 5).
 - Not run on purpose: Qwen blackout for `largest` and `keep` (the DINO results already show the direction), a blackout with a 0.8 detector cutoff.
 
 ---
@@ -173,7 +174,7 @@ The order follows `tasks.md`. Each line says what was done and the reason. Detai
 - *Do people carry the signal?* Remove people from every frame, re-extract, and compare a pretrained and a retrained model, each against a control that removes a region of the same area.
 - *First control was too weak* (5 points less area), so we added exact area-matched controls (the same mask moved), a largest-person-only mode, and a keep-only-people mode. That changed the conclusion for DINO-based models and Qwen.
 
-**Engineering choices forced by the hardware** (see section 5): the movienet interpreter only, a 50% GPU memory cap, Qwen's Conv3d patch embedding run as a linear layer, `MIOPEN_FIND_MODE=FAST` for the detector.
+**Engineering choices forced by the hardware** (details in `CLAUDE.md` and `results/NOTES.md`): the movienet interpreter only, a 50% GPU memory cap, Qwen's Conv3d patch embedding run as a linear layer, `MIOPEN_FIND_MODE=FAST` for the detector.
 
 ---
 
@@ -227,82 +228,64 @@ The raw prediction CSVs (about 1.8 GB) are gitignored. They live as zstd tarball
 
 ---
 
-## 5. Reproducing it locally (AMD GPU, ROCm)
+## 5. Google Colab
 
-This repository was developed on **Arch Linux (Omarchy), an AMD RX 9070 XT (RDNA4, gfx1201, 16 GB) with ROCm**, a conda environment
-`movienet` (Python 3.12) and PyTorch from AMD's pip index. It is a local setup, and several choices come from it.
-
-- **Install PyTorch with pip inside the env from AMD's index** `https://repo.amd.com/rocm/whl/gfx120X-all/` (the wheels bundle ROCm; the exact pip flags used are not recorded).
-  Never install torch from the default index or with `conda install` (that pulls a CUDA build). Other packages: `transformers>=4.57`, `qwen-vl-utils>=0.0.14`, `accelerate`,
-  `safetensors`, `huggingface_hub`, `numpy`, `scipy`, `pandas`, `scikit-learn`, `matplotlib`, `pillow`, `tqdm`.
-- **Always run Python with the full interpreter path and `-I`:** `/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/...`. The system `python3` on this machine
-  (Python 3.14, system ROCm 7.2.4) segfaulted in `libhsa-runtime64` and froze the whole PC. Check first with
-  `.../python -I -c "import torch;print(torch.__version__)"` (expects `2.11.0+rocm7.13.0`).
-- **GPU memory is capped at 50%** (`torch.cuda.set_per_process_memory_fraction(0.5)` in the GPU scripts) because a full card crashed the GPU twice.
-- **Models are loaded offline** from `/home/jerry/models/` (`dino-vitb16`, `clip-vit-base-patch16`, `Qwen3-VL-2B-Instruct`, `Qwen3-VL-Embedding-2B`, `fasterrcnn`)
-  with `HF_HUB_OFFLINE=1`. The shell wrappers hard-code these paths.
-- **Two ROCm workarounds in the code:** Qwen3-VL's Conv3d patch embedding crashes MIOpen at batch 32, so it runs as the equivalent linear layer
-  (`extract_features.py`, `vlm_baseline.py`). The detector sets `MIOPEN_FIND_MODE=FAST`, otherwise every new input shape costs minutes of kernel search.
-- **Long jobs are resumable.** Never start one with `&` or `nohup` inside a wrapper that detaches it, run it in the foreground of a background job and wait.
-
-### Order to rerun everything (needs the MovieNet data in the project root)
-
-```bash
-PY=/home/jerry/miniconda3/envs/movienet/bin/python
-# 1. pairs and per-pair tables
-$PY -I scripts/build_pairs.py --ann annotation.v1/annotation --frames frames --list list.v1.txt \
-    --split-json movie1K.split.v1.json --drop-dark --out data/pairs.csv
-$PY -I scripts/pair_hist.py ...        # color histograms and near-identical flags (see the script docstring)
-$PY -I scripts/build_slices.py ...     # gap, scene length, box share, people count
-# 2. frozen features (dino, clip, qwen, place), about 10 + 10 + 60 minutes on the RX 9070 XT
-scripts/run_task4.sh
-# 3. baselines
-$PY -I scripts/baselines.py --pairs data/pairs.csv --hist data/pair_hist.csv --features-root features --out results/baselines.csv
-scripts/run_task5b.sh                  # zero-shot VLM, about 41 minutes
-# 4. learned models, 5 seeds (plain, then --epochs 100 --noise 0.5 --fresh-pairs for _fb)
-$PY -I scripts/train_pair_mlp.py --pairs data/pairs.csv --features-root features --features dino --name dino \
-    --seeds 0 1 2 3 4 --hidden 256 --dropout 0.5 --lr 1e-4 --wd 0.1 --epochs 20 --out-dir results
-# 5. evaluation with slices and bootstrap CIs
-$PY -I scripts/evaluate.py --pairs data/pairs.csv --hist data/pair_hist.csv --slices data/pair_slices.csv \
-    --models "dino=results/preds_dino_?.csv" --out results/eval_test.csv --split test
-# 6. person blackout
-scripts/run_task8.sh ; scripts/run_task8b.sh
-```
-
-The scripts print their exact arguments in their docstrings, and `tasks.md` records the commands and timings that were actually used.
-Steps 2 and 6 need the keyframes (`frames/`, a 174 GB archive), which is why they are not practical off this machine.
+Google Colab is not plausible for running everything here because of the size of the dataset: the keyframes alone are a 174 GB archive (`frames/`), and the cached features add about 2.8 GB. Feature extraction, the VLM baseline and the blackout re-extraction all read those frames.
 
 ---
 
-## 6. Running on Google Colab (needs conversion)
+## 6. Further analysis: why it works and where it fails
 
-**Not tested on Colab.** This repo was built for a local AMD ROCm machine, and several pieces assume it. Colab gives an NVIDIA (CUDA) GPU
-and a fresh Linux VM, so the following must change. The Python code uses the device name `cuda`, which is the same on both backends, so the
-model code itself should run unchanged.
+Nothing in this section is done yet. The current results say *what* is hard (`results/eval.md`: negative tier, shot gap, scene length,
+color similarity, shot scale, people count, near-identical negatives, before and after the fallbacks, centering, blackout). These analyses
+ask *why*. Items marked **CPU** use only the existing predictions and cached features and take minutes. Items marked **GPU** need a re-extraction.
+Choices must use validation, test numbers are descriptive only, and we should say which analyses were planned in advance because many contrasts are read without correction.
 
-| What | Local (this repo) | On Colab |
-|---|---|---|
-| PyTorch | ROCm wheel from the AMD index | Use Colab's preinstalled CUDA torch. Do **not** install the AMD index. |
-| Interpreter | `/home/jerry/miniconda3/envs/movienet/bin/python -I` | Plain `python -I` (set `PY=python` for the shell wrappers, they read it). Install the extra packages with `pip`. |
-| Model paths | `/home/jerry/models/...`, offline | Pass Hugging Face ids to `--model-path` / `--model`: `facebook/dino-vitb16`, `openai/clip-vit-base-patch16`, `Qwen/Qwen3-VL-2B-Instruct`, `Qwen/Qwen3-VL-Embedding-2B`. Unset `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE`. The shell wrappers hard-code the local paths and need editing. |
-| Detector weights | local file passed as `--weights` | Let torchvision download the pretrained Faster R-CNN v2 weights, or upload the file. |
-| ROCm workarounds | Conv3d-as-linear in Qwen, `MIOPEN_FIND_MODE=FAST` | `MIOPEN_FIND_MODE` does nothing on CUDA. The Conv3d replacement is mathematically equivalent, so leaving it on is safe, but it should be unnecessary. |
-| GPU memory cap | `VRAM_FRACTION = 0.5` (about 8 GiB of 16) | Fine on a 15 GB card. Raise the constant on a bigger GPU. |
-| Qwen precision | bf16 | A T4 has no native bf16, so Qwen runs will be slow or need `float16`. Prefer an L4 or A100. |
-| Data | all on local disk | See below. |
+**Already known, so not repeated:** the MLP is close to linear in the pair features (logistic regression floor 0.7995 against 0.8031 val AUC for DINO,
+`results/tuning_dino.csv`); centering lowers the shot-to-movie-mean cosine from 0.58 to 0.03; scenes over 200 shots hold only 0.3% of positives (244), so
+they are not a major label-noise source.
 
-**What is realistic on Colab.** Training and evaluation, which only need `data/pairs.csv` (in git) and the cached features. They are not in git and total
-about 2.8 GB (dino 540 MB, clip 361 MB, qwen 1.5 GB, place 399 MB), so upload them to Google Drive and mount it. Check the MovieNet license before
-sharing derived features. MLP training is cheap (about 0.6 s per epoch locally, 20 s per run). Prediction CSVs come from the `preds-archive` release
-(`scripts/pack_preds.sh unpack`, needs a GitHub token for the private repo).
+### A. What the MLP learns
 
-**What is not realistic.** Feature extraction, the VLM baseline and the blackout re-extraction need the keyframes, a 174 GB archive
-(`frames/`), and Colab's disk is far too small for it. Only the middle keyframe of each pair shot is needed (183,305 images), but we have not measured how
-big that subset is, so extraction on Colab would need that subset built first.
+| # | Question | Analysis | Cost | What the outcome would mean |
+|---|---|---|---|---|
+| A1 | Does the MLP add anything beyond cosine and color? | Logistic regression on only the per-pair numbers available at prediction time (cosine of each family, histogram similarity) against the MLP, same pairs | CPU | If the MLP clearly wins, it uses information beyond similarity and color. If it ties, most of the learned gain over cosine (DINO 0.727 against 0.673) is a reweighting of similarity. |
+| A2 | Which input channel does it use? | Train with only the product `f(a)*f(b)` and only `abs(f(a)-f(b))` | CPU | Product alone suggests "both shots share this feature", difference alone suggests "they differ in this feature". |
+| A3 | How much of each feature family is the movie, the scene, the shot? | Variance decomposition of the features into movie, scene within movie, and shot | CPU | A large movie share explains the overfitting to movie style, why fresh pairs and centering help, and may explain why families differ. |
+| A4 | Why is CLIP weaker than DINO even untrained (0.645 against 0.673)? | Within-scene against between-scene cosine distributions per tier, with an effect size (d-prime) per family | CPU | Shows whether the gap is separation quality or something else such as the crop (see C3). |
 
-**Minimal Colab flow (untested):** clone the repo, `pip install transformers qwen-vl-utils accelerate scikit-learn pandas`, mount Drive, copy `features/` into the project
-root, run `python -I scripts/train_pair_mlp.py --pairs data/pairs.csv --features-root features --features dino --name dino --seeds 0 1 2 3 4 ...`, then
-`python -I scripts/evaluate.py ...`.
+### B. Why pairs fail
+
+| # | Question | Analysis | Cost | What the outcome would mean |
+|---|---|---|---|---|
+| B1 | Is part of the error a cross-movie scale problem? | Pooled AUC against the mean AUC within each movie, plus the spread of per-movie accuracy | CPU | Within-movie AUC much higher than pooled means the single global cutoff and score scale loses accuracy, which is what centering partly fixes. |
+| B2 | Which kinds of movies are hard? | Per-movie accuracy against movie properties: color variance, black-and-white, scene count, mean scene length, people share, fraction of dark shots (`data/audit_movies.csv`, `data/pair_slices*.csv`) | CPU | Names the movie types the model fails on. Genre and year are only usable if the MovieNet metadata has them (not checked). |
+| B3 | How much of the hard-negative problem is "same place, different scene"? | On the 25 test movies with `place_tag`, split negatives into same-tag and different-tag and report accuracy on each, and positives with different tags | CPU | Quantifies the scene-versus-place mismatch directly. Caveat: only 25 test movies and the tags are coarse (one tag can cover different physical places). |
+| B4 | Are the features color-bound? Recall drops to 0.392 (DINO) and 0.538 (Qwen) when color similarity is below 0.3 | Re-extract DINO and CLIP on grayscale or histogram-equalized frames, recompute recall by color-similarity bin | GPU, about 10 min per family | If recall in the low-color bin rises, the failure is lighting and grading, not the scene. If not, color is not the cause. |
+
+### C. Models and the ceiling
+
+| # | Question | Analysis | Cost | What the outcome would mean |
+|---|---|---|---|---|
+| C1 | Do the zero-shot VLM and the MLP fail on the same pairs? | Error overlap and McNemar on identical pairs, then a small combiner fitted on validation and applied to test | CPU | Different errors mean an ensemble should help. Overlapping errors point to label ambiguity. |
+| C2 | What is the human ceiling? | When both label files are back: each annotator against the key, Cohen's kappa, can't-tell rate, model accuracy on pairs where the annotators agree against pairs where they do not, and the models on the same 100 pairs | needs the labels | Tells us whether the plateau near 0.75 is label noise. |
+| C3 | Does CLIP's center crop hurt? | Rerun CLIP on the full frame (CLIP crops about 40% of a wide frame's width, DINO squashes the full frame) | GPU, about 10 min | Separates CLIP's semantics from the crop. Already listed in `tasks.md` item 11. |
+| C4 | Would more training movies help? | Learning curve: train on 25%, 50%, 100% of the train movies, plus an extraction of all train shots for the fresh-pair fallback | CPU for the curve (features exist), GPU for all shots | A flat curve means a ceiling, a rising one means data is the limit. Both are in `tasks.md` item 11. |
+
+### D. Blackout follow-ups
+
+| # | Question | Analysis | Cost | What the outcome would mean |
+|---|---|---|---|---|
+| D1 | Is the background signal just color? | The color-histogram baseline on background-only against people-only frames (detector boxes exist in `data/boxes/`) | CPU, reads the frames | If the background histogram alone recovers most of the accuracy, the signal is background color and place, not semantics. |
+| D2 | Does the background carry the movie's look or the place? | Same-movie against other-movie scores on the masked features (the `other_movie` tier is already in `pairs.csv`) | CPU | Separates movie style from place. |
+| D3 | Which regions carry the signal, beyond "people"? | Mask by region type (sky, floor, walls) with a segmentation model | GPU, heavy, optional | Names what the background is made of. Only worth it if D1 and D2 are inconclusive. |
+
+### Suggested order
+
+1. **A1, B1 and C1 first.** All CPU, minutes each, and together they say whether the next effort should go into calibration, features, or accepting a label-noise ceiling.
+2. **B3, A3, B2, D1** next, still CPU.
+3. **B4, C3** (about 10 minutes of GPU each) and the learning curve (C4).
+4. **C2** as soon as the two label files come back.
 
 ---
 
