@@ -16,7 +16,6 @@ OpenDataLab___*
 /.cache/
 __pycache__/
 *.pyc
-/results/human_check/img/
 /results/human_check/key.csv
 
 # Generated prediction CSVs live in release tarballs (scripts/pack_preds.sh), not in git
