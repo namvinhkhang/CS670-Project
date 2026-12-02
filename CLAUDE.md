@@ -183,7 +183,7 @@ Plan changes decided with the user: 5 seeds instead of 3 (tell the user to updat
 
 What is next (details in `tasks.md`): the user stops here for the human check (task 10, 100-pair labeling sheet). After that task 9 retrieval with the frozen `_fb`
 models; task 10 error analysis; follow-ups (optional: a targeted blackout, largest person only or a score cutoff of 0.8, since the current one is too heavy to isolate people), CLIP full frame, all-train-shot extraction, learning curve, Colab; write-up.
-Decided 2026-11-29: the label stays scene segment (see NOTES). Open questions for the user: the 100-pair human labeling, which model is the headline, whether to build the Colab fallback.
+Decided 2026-11-29: the label stays scene segment (see NOTES). Open questions for the user: whether to build the Colab fallback.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 

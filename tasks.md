@@ -238,13 +238,14 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
 
 ## 10. Human check and error analysis
 
-- [ ] Make a sheet of 100 test pairs with images for the user to label same or different, plus a "can't tell" option.
+- [x] Make a sheet of 100 test pairs with images for the user to label same or different, plus a "can't tell" option.
       Compute human accuracy and the ambiguity rate once the user returns it.
       Two sheets built (not yet labeled), the SAME 100 items in the same order for two independent annotators: `results/human_check/sheet_a.html` and `sheet_b.html` (open in a browser, buttons Same / Different / Can't tell, "Download labels_a.csv" / "labels_b.csv"; progress is kept per browser under a separate key each), images in `results/human_check/img/` (tracked, so a clone works), `scripts/make_human_sheet.py`. Scoring should report each annotator against the key, Cohen's kappa between the two, and the can't-tell rate.
-      100 test pairs from 53 movies (50 same-scene, 25 neighbor, 25 far, at most 3 per movie, seed 0), shuffled. Answer key `results/human_check/key.csv` (hidden from the user). Scoring script still to write when labels.csv comes back.
-- [ ] Read 50 wrong predictions from the best model. Sort each one: close-up without background, returning place,
+      100 test pairs from 53 movies (50 same-scene, 25 neighbor, 25 far, at most 3 per movie, seed 0), shuffled. Answer key `results/human_check/key.csv` (hidden from the user). Scored 2026-12-02 with `scripts/score_human_check.py` -> `results/human_check/scores.md`. Annotator A: 0.750 on answered items (0.660 strict, can't tell 0.12), B: 0.793 (0.650 strict, 0.18). Both answered 75 items, kappa 0.757 on those (0.527 on 3 answers). On the same 75 items: A 0.747, B 0.813, MLP Qwen `_fb` 0.760, DINO+CLIP `_fb` 0.747, zero-shot VLM 0.707. Human accuracy on same-scene pairs is the lowest cell (A 0.689, B 0.721). 75 items give a CI of about +-0.10, so models and humans tie.
+- [x] Read 50 wrong predictions from the best model. Sort each one: close-up without background, returning place,
       unrelated shots in one scene label, scene label in doubt, true miss. Save `results/error_analysis.md` with
       the counts and 2 or 3 example images per category.
+      Done 2026-12-02 (`scripts/error_sample.py`, `error_report.py`, `results/error_analysis.md`, sheets and `categories.csv` in `results/error_analysis/`): model MLP Qwen `_fb`, random sample of errors (seed 0, max 3 per movie), one rater. Close-up with no place in view 23 of 50, unrelated content in one scene 9, returning place 7, label in doubt 5, true miss 6.
 
 ## 11. Follow-ups if time allows
 - [ ] CLIP uses a center crop and drops about 40% of a wide frame's width (DINO squashes the full frame instead). Rerun CLIP on the full frame to see whether the cropped sides matter.
@@ -267,8 +268,8 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
 ## Needs the user
 
 - [ ] Ask the instructor: does "setting" mean the same scene segment or the same physical place? (current assumption: scene segment)
-- [ ] The 100-pair human labeling (task 10).
+- [x] The 100-pair human labeling (task 10). Done, both sheets returned.
 - [x] Confirm 5 seeds instead of 3 for task 6: the user said use 5.
 - [ ] Optional: name one headline near-identical cutoff for the write-up. Task 7 reports the whole sweep, so this is not blocking.
 - [ ] Review and commit the task 7a files, the fallback code and the fallback results (nothing after commit 815be87 is committed yet).
-- [ ] Choose the headline model for the write-up after 7b (the plain best is MLP DINO+CLIP or Qwen, tied with the VLM).
+- [x] Choose the headline model for the write-up after 7b. Decided 2026-12-02: val AUC rule, see NOTES (Qwen `_fb` headline, DINO+CLIP `_fb` a tie).

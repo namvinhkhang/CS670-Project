@@ -313,3 +313,18 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
 ## Decision (2026-11-29): the label is scene segment, not physical place
 
 - The user chose to keep "same scene" as the MovieNet scene segment (story continuity), not physical place. No relabeling by `place_tag`. The report should say that a segment can span several places and a place can recur in several scenes, and that this probably explains the hard neighbor-scene negatives and the weak place features. Not measured: how often same-place/different-scene pairs occur (the human check could count them).
+
+## Task 10: human check and error analysis (2026-12-02, `results/human_check/scores.md`, `results/error_analysis.md`)
+
+- Human check, 100 test pairs (50 same, 25 neighbor, 25 far), two annotators, same items. Accuracy on answered items: A 0.750, B 0.793; with can't tell counted wrong: 0.660, 0.650. Can't tell: A 12, B 18, both 5.
+  Kappa 0.757 on the 75 items both answered (raw agreement 0.880), 0.527 on three answers. Same 75 items: A 0.747, B 0.813, MLP Qwen `_fb` 0.760, DINO+CLIP `_fb` 0.747, VLM 0.707. Humans and models tie within about +-0.10.
+  Same-scene pairs are the hardest tier for the humans too (A 0.689, B 0.721 against 0.810 to 0.895 on neighbor and far answered items).
+- Error analysis: 50 random errors of MLP Qwen `_fb` (val cutoff -0.077), one rater, sorted by eye. Close-up or no place in view 23, unrelated content inside one scene label 9, returning place 7, label in doubt 5, true miss 6.
+  "Best model" was first taken as the highest learned test balanced accuracy from 7b (Qwen `_fb`, 0.751), which broke the never-choose-from-test rule. It was checked afterwards on val (`results/eval_after_val.csv`): Qwen 0.7506 / 0.8292 (balanced accuracy / AUC), DINO+CLIP 0.7483 / 0.8285, DINO 0.7387 / 0.8166. Qwen is first on val but the lead over DINO+CLIP is a tie (0.0023, 0.0007).
+- Limits: one rater and 50 items for the categories, 100 items for the human check. The two numbers are descriptive, not tested.
+
+## Decision (2026-12-02): headline model rule
+
+- Headline model = highest val AUC among the learned `_fb` models, decided on val, not test. Tie-break: if the gap is under about 0.005 val AUC, take the simpler or cheaper model.
+- Applied: Qwen `_fb` (val AUC 0.8292) is the headline, DINO+CLIP `_fb` (0.8285) is a tie by this rule and is reported next to it. By the tie-break DINO+CLIP is the cheaper model, so say both in the write-up and do not claim Qwen is better.
+- All finalists stay in the test tables (`results/eval.md`), the headline is only a label. The task 10 error sample used Qwen `_fb`, chosen before this rule, and the model choice is the same under it.
