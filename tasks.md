@@ -310,6 +310,9 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
       Read the metadata zip with `python -I` (untrusted data), no pickle involved.
 - [ ] B3, same place but different scene. On the 25 test movies with `place_tag`: split neighbor and far negatives into same tag and different tag, report accuracy for each, and positives whose two shots have different tags.
       Caveat to state: tags are coarse (one tag can cover different physical places), only 25 test movies.
+      Cast (folded in 2026-12-02 after the recheck and G1): per shot the set of named MovieNet `pid`s over all 3 keyframes (drop None and `others`; 838 of 1,726 boxes lack a pid in tt0047396, so report coverage).
+      Split negatives into shares a character / named people but none shared / unknown, and positives the same way; false-same and missed-same rates per split for all 17 models, within fixed
+      histogram-similarity bins (bins fixed before looking, e.g. quintiles of val pairs) so cast is not color again. No frames read, 247 movies with boxes.
 - [ ] B4, GPU, color-bound features. Needs a re-extraction of DINO and CLIP on grayscale (or histogram-equalized) frames of the test pairs, GPU cap 0.5, a few batches first, then recompute recall by color-similarity bin
       (about 10 min per family, `extract_features.py` with a new mask or transform mode like `blackout.py`). Not answerable from existing files.
 
@@ -324,8 +327,11 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
 ### D. Blackout follow-ups
 - [ ] D1, is the background signal just color? HSV histogram similarity (same code as `pair_hist.py`) computed on the background only (person boxes from `data/boxes/` blacked, or set to the mean color) against people only,
       then the same threshold rule (cutoff on val), balanced accuracy and AUC on test. Reads the frames, so run it per movie, resumable. If background-only histograms recover most of the accuracy the signal is color and place.
+      Costume and lighting (folded in 2026-12-02): the person-region histogram similarity doubles as the costume cue. In the same frame pass add brightness and contrast per frame (mean and sd of V) as the lighting cue.
+      Then, like G1 (`false_same_color.py`), compare each cue on the errors against correct calls for all 17 models, within the same histogram-similarity bins, because lighting overlaps with color.
 - [ ] D2, movie look or place? Using the masked features already extracted (`features_<mode>/`) and the `other_movie` tier (main=0) of `pairs.csv`: same-movie against other-movie score separation and balanced accuracy
       for plain, person-blacked and moved-mask conditions. Separates movie style from place.
+      Style (folded in 2026-12-02): this is the style test. Inside one movie the overall look (grading, film stock, aspect) is mostly constant, so it cannot separate scenes of one movie; what varies per scene is covered by color (G1) and lighting (D1).
 - [ ] D3, GPU, heavy, optional: mask by region type with a segmentation model. Only if D1 and D2 are inconclusive.
 
 ### F. Boundary AP as a secondary, literature-facing metric (proposed 2026-12-02, not decided)
