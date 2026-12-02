@@ -439,3 +439,16 @@ Whole-repo audit. Checked and correct: splits (no movie crosses splits, other-mo
 - VLM val coverage: 4,443 val pairs (4,000 subsample + 443 from the 2k run), not all val pairs; same cutoff either way.
 - Shot-scale terciles are pair-weighted (an anchor counts twice): 0.291, 0.490 against unique-shot 0.299, 0.496 (MovieNet boxes), 0.314, 0.523 against 0.323, 0.528 (detector). Kept as is, wording corrected.
 - Code: one `val_cutoff` and one `md` in `evaluate.py` (were copied in 8 and 5 scripts, outputs verified byte-identical after the merge), trainer defaults now the frozen setting, per-run `preds_*.json` and `results/task9/` (weights) added to `pack_preds.sh` as groups `runinfo` and `task9`.
+
+## Task 12: write-up inputs (2026-12-02, `scripts/make_figures.py`, `scripts/proposal_numbers.py`)
+
+- Figures in `report/figures/` (all drawn from the generated CSVs, no model rerun): `fig_tier.png` (balanced accuracy by negative tier, CIs by movie bootstrap), `fig_slices.png` (recall by gap, scene length and color similarity, balanced accuracy by detector shot scale),
+  `fig_blackout.png` (change in balanced accuracy, pretrained and retrained, each mode against its moved-mask control, `_fb` models, Qwen only for person), `fig_errors.png` (blind-recheck categories, errors against controls with Wilson CIs), `fig_examples.png` (copy of the task 2 grid).
+  The error figure uses the recheck, not the first-pass shares (CLAUDE.md: first-pass shares superseded). Cells read off the figure match `recheck/scores.md` (16/40 vs 2/23, 9/50 vs 4/26).
+- In `fig_slices.png` the histogram baseline has recall 0.000 below color similarity 0.3 by construction: its cutoff on val is 0.414, so every pair under 0.3 is called different. Do not read that point as a finding about histograms.
+- `results/proposal_numbers.md`: movie, scene and pair counts per split and tier, the final accuracy table (before and after fallbacks, paired differences against the VLM), retrieval point values, blackout drops, and the plan-change list. Generated, rerun the script after any result changes.
+  Counts checked against the audit (318 movies 190/64/64, 164,678 main pairs, 183,305 shots, 27.5% vs 79.0% of test pairs with boxes on both shots).
+- Not done: the proposal doc was not read or edited (no link in the repo, and the Claude Docs connector needs the doc id). The user has to paste the numbers into it, or give the link and say which placeholders exist.
+- Final report `report/report.md` (2026-12-02, Obsidian markdown: YAML front matter, callout, mermaid, MathJax, `%%` comments hidden in reading view). About 4,100 words of body text plus 5 figures and 3 tables. `scripts/check_task12.py` passes; a planted number and a broken link were both caught.
+  Claims were checked against every cell they cover, and six were corrected before the final version (fallback gain range, color recall above 0.7 includes CLIP 0.903, near-identical gain is larger for the histogram, wide+close is only marginally lowest for Qwen and the VLM, pretrained blackout range 0.037 to 0.126, MLP vs cosine stated per family).
+  Open for the user: author list, bibliographic details of [9], [11], [12].

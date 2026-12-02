@@ -274,10 +274,13 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
 
 ## 12. Write-up inputs
 
-- [ ] Produce final figures: example grid, accuracy by tier, accuracy by slice, blackout drop, error categories.
-- [ ] List the numbers that replace the placeholders in the proposal (movie counts, pair counts, accuracies) in
+- [x] Produce final figures: example grid, accuracy by tier, accuracy by slice, blackout drop, error categories.
+      Done 2026-12-02: `scripts/make_figures.py` -> `report/figures/fig_{examples,tier,slices,blackout,errors}.png`, all read from the generated CSVs (error figure uses the blind recheck). Histogram recall 0 under color similarity 0.3 is by construction (val cutoff 0.414).
+- [x] List the numbers that replace the placeholders in the proposal (movie counts, pair counts, accuracies) in
       `results/NOTES.md` so the proposal doc can be updated. Include the plan changes: 5 seeds instead of 3, the VLM and Qwen embedding
       baselines, the fallbacks (b changes the training data, c is transductive), boxes on all 3 keyframes, the person-box coverage of 27%.
+      Done 2026-12-02: `scripts/proposal_numbers.py` -> `results/proposal_numbers.md` (generated tables plus the plan-change list), short entry in NOTES. The proposal doc itself was not read or edited (no link available), the user pastes the numbers in.
+- [x] Final report (asked for 2026-12-02): `report/report.md` (Obsidian markdown, conference structure, figures in `report/figures/`), checked by `scripts/check_task12.py` (helpers, proposal_numbers reproducible, cross-file cells, every 3-4 decimal number in the report found in a generated results file, image links).
 
 ## 13. Further analysis (README section 6), answerable now
 

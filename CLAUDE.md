@@ -196,7 +196,7 @@ Scene-weighted retrieval (`results/retrieval_scene.md`): DINO+CLIP `_fb` mAP 0.2
 Label target confirmed by the user 2026-12-02: same scene segment (not same physical place), no instructor question needed.
 Uncommitted: all task 9 files.
 
-What is next (details in `tasks.md`): the core tasks are done. Open: follow-ups in task 11 (targeted blackout, CLIP full frame, all-train-shot extraction, learning curve, optional Colab), task 12 write-up inputs (final figures, numbers for the proposal).
+Task 12 done 2026-12-02 (figures + proposal numbers, uncommitted). What is next (details in `tasks.md`): the core tasks are done. Open: follow-ups in task 11 (targeted blackout, CLIP full frame, all-train-shot extraction, learning curve, optional Colab), task 12 write-up inputs (final figures, numbers for the proposal).
 Open question for the user: whether to build the Colab fallback.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
@@ -211,6 +211,7 @@ Open question for the user: whether to build the Colab fallback.
 - Task 8: `detect_people.py` (Faster R-CNN to `data/boxes/*.npz`), `compare_boxes.py` (detector vs MovieNet), `blackout.py` (masker used by `extract_features.py --mask-boxes`),
   `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
 - Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
+- Task 12: `make_figures.py` (report figures to `report/figures/`), `proposal_numbers.py` (`results/proposal_numbers.md`, generated, rerun after result changes), `check_task12.py --root . --report report/report.md` (run after editing the report: every number must trace to a results file). The report is `report/report.md`.
 - Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn; run after touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
   `eval_report.py` (tables + readings file -> markdown).

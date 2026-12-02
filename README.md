@@ -123,7 +123,7 @@ Against the zero-shot VLM (paired on identical pairs, balanced accuracy): Qwen `
 | 10: human check (2 annotators, 100 pairs) | **sheets built, waiting for labels** | `results/human_check/sheet_a.html`, `sheet_b.html` |
 | 10: error analysis (50 wrong predictions, categories) | not started | |
 | 11: follow-ups (CLIP full frame, lower resolution, 3 keyframes, all-train-shot extraction, learning curve) | optional, not started | `tasks.md` |
-| 12: final figures, numbers for the proposal | not started | |
+| 12: final figures, numbers for the proposal | done | `report/figures/`, `results/proposal_numbers.md` |
 
 ### Next steps
 
