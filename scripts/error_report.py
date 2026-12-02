@@ -17,6 +17,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from error_sample import render  # noqa: E402
+from evaluate import md  # noqa: E402
 
 CATS = {
     "close_up": "close-up or detail with no place in view (hands, objects, faces on blank background, blurred or near-black frames)",
@@ -25,12 +26,6 @@ CATS = {
     "unrelated_in_scene": "missed same: one scene label covers frames of different places or subjects (establishing shot, insert, cutaway)",
     "true_miss": "none of the above: the frames show what a person would use, and the model is still wrong",
 }
-
-
-def md(df: pd.DataFrame) -> str:
-    head = "| " + " | ".join([df.index.name or ""] + [str(c) for c in df.columns]) + " |"
-    rows = ["| " + " | ".join([str(i)] + [str(v) for v in r]) + " |" for i, r in zip(df.index, df.to_numpy())]
-    return "\n".join([head, "|" + "---|" * (df.shape[1] + 1)] + rows)
 
 
 def main() -> None:

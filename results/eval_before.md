@@ -19,7 +19,7 @@ Positives against all negatives, against neighbor-scene negatives, against far n
 
 The best trained models are MLPs on DINO+CLIP (0.735) and Qwen (0.734), DINO alone reaches 0.727, against 0.673 for DINO cosine, 0.680 for the histogram and 0.739 for the zero-shot VLM.
 Neighbor-scene negatives are the hardest tier for every model (MLP DINO 0.701 neighbor, 0.752 far, 0.813 other-movie), likely because neighbor scenes often share place, cast and lighting.
-The CLIP MLP (0.685) is no better than the plain histogram (0.680), and the place MLP (0.703, on its own 98 movies) is below DINO.
+The CLIP MLP (0.685) is no better than the plain histogram (0.680). The place MLP (0.703, on its own 98 movies) is below DINO, but it trained on 3.4 times fewer pairs: a DINO MLP trained on the same 60 movies ties it (DINO minus place -0.002 [-0.011, +0.010], `eval_place_data_plain_test.csv`).
 
 ## Overall and negative tier, ROC-AUC
 

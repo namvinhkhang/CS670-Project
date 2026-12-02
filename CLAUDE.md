@@ -48,7 +48,8 @@ Annotation JSON keys: `imdb_id`, `cast`, `scene`, `story`, `cinematic_style`.
   share of the frame is `box area / (w * h)` of THAT resolution, no rescaling to 240P needed. Boxes exist on ALL THREE keyframes of a
   shot (`img_idx` 0, 1, 2), not on one, so use `img_idx == 1` to describe exactly the frame the models see. A shot without an
   `img_1` box means unknown, not "no person". Only 27% of main pairs (test 9,151) have `img_1` boxes on both shots. Person boxes
-  are large (median share 0.39 to 0.42), so shot scale is cut at terciles of the TRAIN shots (0.291, 0.490), not at fixed values.
+  are large (median share 0.39 to 0.42), so shot scale is cut at terciles of the TRAIN pair rows (0.291, 0.490; pair-weighted, an anchor counts twice,
+  unique-shot terciles 0.299, 0.496), not at fixed values.
 - `story`: coarser segments with descriptions. Optional, not used by default.
 - `cinematic_style`: shot-scale labels, almost never present for scene-labeled movies (14 of 318).
 
@@ -157,7 +158,11 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-02, after tasks 9 and 10)
+## Status and plan (updated 2026-12-02, after tasks 9 and 10 and the audit)
+
+Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
+same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
+CLIP 8b blackout rows confounded by its center crop; color-lure AUCs follow rho. Uncommitted until the user says so.
 
 Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Last commit c64c133 (task 8, 7b detector slices) plus a follow-up commit with the 8b scripts and docs, if the user has asked for it (check `git log`).
 Uncommitted until then (task 8b): `run_task8b.sh`, `eval_slice_contrast.py`, new modes in `blackout.py`, `--tol` in `eval_blackout.py`, `results/blackout_b*`, `results/blackout_q*`, `results/slice_contrast.csv`, NOTES, tasks and CLAUDE edits; `results/task8b/`, `task8q/` preds stay untracked.
@@ -175,7 +180,7 @@ shot-scale cell for every model (clear with detector boxes, see Task 8 below); f
 
 Task 8 (`results/blackout.md`): Faster R-CNN v2 boxes for all 183,305 shots (`data/boxes/`, 79% of test pairs have a person on both shots, MovieNet boxes 27%). Blacking out people costs
 a pretrained model 0.089 to 0.126 balanced accuracy and a retrained one 0.035 to 0.055 (DINO, CLIP, DINO+CLIP, plain and `_fb`), but a same-size random black-box control costs the same (person minus random AUC
--0.001 to -0.009 for DINO-based, +0.013 CLIP): the first random control covered 5 points less area, so it was too weak. Task 8b (`results/blackout_b.md`, `blackout_q.md`) uses an exact area-matched control (same mask moved): retrained DINO, DINO+CLIP and Qwen lose LESS when people are removed than when the moved mask is removed (AUC +0.011 to +0.025), CLIP shows no difference. The background carries more same-scene signal than the people region.
+-0.001 to -0.009 for DINO-based, +0.013 CLIP): the first random control covered 5 points less area, so it was too weak. Task 8b (`results/blackout_b.md`, `blackout_q.md`) uses an exact area-matched control (same mask moved): retrained DINO, DINO+CLIP and Qwen lose LESS when people are removed than when the moved mask is removed (AUC +0.011 to +0.025), CLIP shows no difference. Audit: CLIP's center crop makes its controls unequal (inside the crop person hides 0.683 vs shift 0.560), so CLIP's keep advantage is a crop artifact and its person rows are conservative (`results/clip_crop_area.csv`). The background carries more same-scene signal than the people region.
 With detector boxes the earlier slice readings changed: wide+close is the lowest cell for every model, many-people pairs are easiest for Qwen and the VLM (`results/eval_det_slices.md`).
 
 Plan changes decided with the user: 5 seeds instead of 3 (tell the user to update the proposal); order task 7 before, then all fallbacks alone and combined
@@ -183,7 +188,7 @@ Plan changes decided with the user: 5 seeds instead of 3 (tell the user to updat
 
 Task 10 (done 2026-12-02): human check on 100 test pairs, two annotators, accuracy on answered items A 0.750, B 0.793, same 75 items as the models: A 0.747, B 0.813, Qwen `_fb` 0.760, DINO+CLIP `_fb` 0.747, VLM 0.707 (a tie at that sample size), kappa 0.757 (`results/human_check/scores.md`).
 Error analysis of 50 random Qwen `_fb` errors, one rater: close-up or no place in view 23, unrelated content in one scene label 9, returning place 7, true miss 6, label in doubt 5 (`results/error_analysis.md`).
-Blind recheck (2026-12-02, `results/error_analysis/recheck/scores.md`) supersedes that split: no-place frames are as common among correct controls (4/26 = 0.154) as among errors (9/50 = 0.180), rater scene answer opposite to the label 16/40 errors against 2/23 controls (missed-same errors 12/18), first-pass agreement 23/50 (kappa 0.331). Do not quote the first-pass category shares. Place against scene (recheck): scene answer follows place answer 46/54, place answer matches the label 47/63; errors sit where place and scene come apart. Color lure (`results/false_same_color.md`, all 17 models): every model's false-same errors are more color-similar than its correct negatives, strongest for DINO and DINO cosine (neighbor AUC 0.704 to 0.717), weakest for CLIP and Qwen (0.623 to 0.645), histogram baseline right on 0.41 to 0.66 of them.
+Blind recheck (2026-12-02, `results/error_analysis/recheck/scores.md`) supersedes that split: no-place frames are as common among correct controls (4/26 = 0.154) as among errors (9/50 = 0.180), rater scene answer opposite to the label 16/40 errors against 2/23 controls (missed-same errors 12/18), first-pass agreement 23/50 (kappa 0.331). Do not quote the first-pass category shares. Place against scene (recheck): scene answer follows place answer 46/54, place answer matches the label 47/63; errors sit where place and scene come apart. Color lure (`results/false_same_color.md`, all 17 models): every model's false-same errors are more color-similar than its correct negatives (neighbor AUC 0.623 to 0.717), but that and the DINO-highest order follow from score-color correlation (rho); informative are the VLM (DINO-level AUC at low rho) and the histogram baseline being right on 0.41 to 0.66 of the errors.
 Headline model rule (2026-12-02): highest val AUC on pairs, tie within 0.005 goes to the simpler model: Qwen `_fb` with DINO+CLIP `_fb` tied (see NOTES).
 Task 9 (done 2026-12-02, `results/retrieval.md`): whole-movie pool, 6,400 anchors on 64 test movies. DINO+CLIP `_fb` mAP 0.338 / hit@1 0.748, DINO 0.319 / 0.740, Qwen 0.311 / 0.690, CLIP 0.244 / 0.655, cosine DINO 0.275 / 0.734, random 0.039 / 0.037, temporal reference 0.836 / 0.940.
 `_fb` weights now exist (`results/task9/model_*.pt`, gitignored), pool features in `features_pool/` (105,420 test shots, DINO, CLIP, Qwen).
@@ -206,7 +211,8 @@ Open question for the user: whether to build the Colab fallback.
 - Task 8: `detect_people.py` (Faster R-CNN to `data/boxes/*.npz`), `compare_boxes.py` (detector vs MovieNet), `blackout.py` (masker used by `extract_features.py --mask-boxes`),
   `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
 - Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
-- Evaluation: `evaluate.py` (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
+- Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn; run after touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
+- Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
   `eval_report.py` (tables + readings file -> markdown).
 
 ## Lessons (bugs and mistakes already hit, do not repeat)
@@ -219,7 +225,8 @@ Open question for the user: whether to build the Colab fallback.
   (details in NOTES, task 4). Qwen embeddings are bf16, re-normalize in fp32.
 - Annotation assumptions that were wrong: boxes are on all 3 keyframes (use `img_idx == 1`), each box has its own `resolution`, list
   index equals `scene_a` in pairs.csv, `list.v1.txt` has bare ids.
-- `results/vlm_scores.csv` has 37,711 rows: all test and val pairs plus 2,500 rows left from the first 2k subsample run. It was never
+- `results/vlm_scores.csv` has 37,711 rows: all 33,268 test pairs and only 4,443 val pairs (the 4,000-pair val subsample plus 443 left from the
+  first 2k run), NOT all val pairs; `evaluate.py` fits the VLM cutoff on the 4,443 (same -3.5625 as on the 4,000). It was never
   scored on `other_movie` pairs (those cells are empty).
 - Numbers quoted in prose must come from the generated table cell, not from a rounded pivot: pandas `round(3)` and `:.3f` disagree on
   x.xxx5 values (0.7265 printed as 0.726 and 0.727), and I mis-quoted several that way. Check readings against the final table, and

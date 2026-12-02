@@ -3,7 +3,7 @@
 
 Usage:
   python3 -I scripts/train_pair_mlp.py --pairs data/pairs.csv --features-root features --features dino --name dino \
-      --seeds 0 1 2 3 4 --out-dir results [--hidden 256 --dropout 0.1 --lr 1e-3 --wd 1e-2 --epochs 30 --batch-size 256
+      --seeds 0 1 2 3 4 --out-dir results [--hidden 256 --dropout 0.5 --lr 1e-4 --wd 0.1 --epochs 20 --batch-size 256
       --noise 0.5 --in-drop 0.2 --fresh-pairs --center]   (the last four are the task 6 fallbacks (a), (b), (c))
 (writes <out-dir>/preds_<name>_<seed>.csv, with --save-model also model_<name>_<seed>.pt, curves_<name>_<seed>.csv and preds_<name>_<seed>.json for every seed;
  --hidden 0 is a logistic regression on the same standardized pair features.)
@@ -254,11 +254,11 @@ def main() -> None:
     ap.add_argument("--features", nargs="+", required=True, help="one or more families, concatenated after normalization")
     ap.add_argument("--name", required=True, help="model name used in output file names, e.g. dino or dino_clip")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
-    ap.add_argument("--hidden", type=int, default=256)
-    ap.add_argument("--dropout", type=float, default=0.1)
-    ap.add_argument("--lr", type=float, default=1e-3)
-    ap.add_argument("--wd", type=float, default=1e-2)
-    ap.add_argument("--epochs", type=int, default=30)
+    ap.add_argument("--hidden", type=int, default=256)  # defaults = the frozen task 6 setting
+    ap.add_argument("--dropout", type=float, default=0.5)
+    ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--wd", type=float, default=0.1)
+    ap.add_argument("--epochs", type=int, default=20)
     ap.add_argument("--batch-size", type=int, default=256)
     ap.add_argument("--noise", type=float, default=0.0, help="fallback (a): Gaussian noise (std) on the standardized pair features, train only")
     ap.add_argument("--in-drop", type=float, default=0.0, help="fallback (a): dropout rate on the standardized pair features, train only")

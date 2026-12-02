@@ -67,7 +67,7 @@ def main() -> None:
         readings = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
     out = ["# Shot scale and people count with detector boxes (test, `_fb` models)\n",
            "Balanced accuracy, `_fb` fallback models (5-seed ensembles) and the zero-shot VLM, test pairs, cutoff from val. Shot scale = largest "
-           "person box share of the frame cut at terciles of the train shots. The detector rows use Faster R-CNN boxes (score >= 0.5) and cover "
+           "person box share of the frame cut at terciles of the train shots as they occur in train pairs. The detector rows use Faster R-CNN boxes (score >= 0.5) and cover "
            "every pair whose two shots both have a detected person (79% of test pairs); the MovieNet rows use the annotated `img_1` boxes (27%). "
            "Detector boxes include background people, so a shot's scale and people count are not the same quantities as in the MovieNet rows. "
            "Terciles are recomputed for each box source from its own train shots.\n"]

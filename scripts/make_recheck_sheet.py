@@ -24,10 +24,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import roc_curve
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evaluate import load_model  # noqa: E402  (python -I drops the script dir from sys.path)
+from evaluate import load_model, val_cutoff  # noqa: E402  (python -I drops the script dir from sys.path)
 
 SEED, PER_MOVIE = 1, 3  # seed differs from the error sample (0) so controls are not tied to it
 
@@ -111,8 +110,7 @@ def main() -> None:
     errs = pd.read_csv(a.sample)
     _, sc = load_model(f"m={a.model}", len(d))
     v = ((d.split == "val") & (d.main == 1)).to_numpy() & ~np.isnan(sc)
-    fpr, tpr, thr = roc_curve(d.label[v], sc[v])
-    cut = float(thr[np.argmax(tpr - fpr)])
+    cut = val_cutoff(sc[v], d.label.to_numpy()[v])
     test_main = ((d.split == "test") & (d.main == 1)).to_numpy() & ~np.isnan(sc)
     pred_same = sc >= cut
     wrong = pred_same != (d.label == 1).to_numpy()

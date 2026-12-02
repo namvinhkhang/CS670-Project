@@ -33,7 +33,7 @@ Positives against all negatives, against neighbor-scene negatives, against far n
 
 With fresh training pairs and feature noise the trained models improve: MLP Qwen 0.751, DINO+CLIP 0.746, DINO 0.737, against 0.739 for the zero-shot VLM; DINO cosine and the histogram stay at 0.673 and 0.680.
 Neighbor-scene negatives are still the hardest tier for every model (MLP Qwen 0.724 neighbor, 0.779 far, 0.853 other-movie), and the neighbor to far gap is about the same as before.
-The CLIP MLP (0.700) is now above the histogram (0.680) but still about 0.04 below MLP DINO, and the place MLP (0.704, on its own 98 movies) is below DINO.
+The CLIP MLP (0.700) is now above the histogram (0.680) but still about 0.04 below MLP DINO. The place MLP (0.704, on its own 98 movies) is below DINO, but a DINO `_fb` trained on the same 60 movies leads it by only +0.012 [-0.001, +0.027] (`eval_place_data_fb_test.csv`), so the gap is partly training data, not a clear feature difference.
 
 ## 1. Overall and negative tier, ROC-AUC
 
@@ -132,7 +132,7 @@ Even Qwen still misses 46% of same-scene pairs below 0.3; the histogram row is c
 
 ## 1. Shot scale of the two shots, balanced accuracy
 
-Largest person box share of the frame on img_1, cut at terciles of the train shots. Only pairs with boxes on both shots (about 27%), `boxes_both` is the reference for that subset.
+Largest person box share of the frame on img_1, cut at terciles of the train shots as they occur in train pairs (an anchor counts twice; unique-shot terciles differ by under 0.01). Only pairs with boxes on both shots (about 27%), `boxes_both` is the reference for that subset.
 
 | model | boxes_both (n=9151) | scale_wide+wide (n=1050) | scale_wide+medium (n=1844) | scale_wide+close (n=1685) | scale_medium+medium (n=1168) | scale_medium+close (n=1982) | scale_close+close (n=1422) | scale_same (n=3640) | scale_diff (n=5511) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -192,6 +192,8 @@ Difference in balanced accuracy and AUC on identical pairs, both models scored o
 After the fallbacks MLP DINO is level with the zero-shot VLM (-0.002, CI -0.010 to +0.005), DINO+CLIP is +0.007 above it (the CI starts at 0.000, borderline) and Qwen +0.013 (CI +0.007 to +0.019).
 By AUC both beat the VLM with CIs clear of 0 (DINO+CLIP +0.010, Qwen +0.012), so the learned models now pass the zero-shot VLM, narrowly for DINO+CLIP.
 Concat still adds +0.010 over DINO alone and Qwen +0.015, CLIP is 0.037 below DINO, and every MLP stays 0.057 to 0.064 above the plain histogram and cosine baselines.
+The place rows compare against a DINO MLP trained on 3.4 times more pairs (190 movies against 60); trained on the same 60 movies, DINO minus place is +0.012 [-0.001, +0.027] (`_fb`) and -0.002 [-0.011, +0.010] (plain), inside the noise (`eval_place_data_*_test.csv`).
+Disclosure: the fallbacks were started after a TEST comparison with the VLM (NOTES, task 6). On val no plain model clearly beat the VLM either (DINO+CLIP AUC +0.008 [-0.002, +0.018], Qwen -0.001 [-0.012, +0.011], `eval_before_val_vs_vlm.csv`), so a val-based trigger gives the same decision.
 
 # Part 2. Before vs after the fallbacks
 

@@ -28,10 +28,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import roc_curve
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evaluate import auc, bal_acc, load_model  # noqa: E402
+from evaluate import auc, bal_acc, load_model, val_cutoff  # noqa: E402
 
 DEFAULT_MODES, DEFAULT_CONTROLS = ["person", "random"], ["person:random"]
 
@@ -39,12 +38,6 @@ DEFAULT_MODES, DEFAULT_CONTROLS = ["person", "random"], ["person:random"]
 def variants(modes: list[str]) -> dict[str, str]:
     """variant name -> file name infix: orig, pre_<mode> (trained on orig, scored on the mode), re_<mode> (retrained on it)."""
     return {"orig": "", **{f"pre_{m}": f"_on_{m}" for m in modes}, **{f"re_{m}": f"_{m}" for m in modes}}
-
-
-def val_cutoff(score: np.ndarray, d: pd.DataFrame) -> float:
-    v = ((d.split == "val") & (d.main == 1)).to_numpy() & ~np.isnan(score)
-    fpr, tpr, thr = roc_curve(d.label.to_numpy()[v], score[v])
-    return float(thr[np.argmax(tpr - fpr)])
 
 
 def main() -> None:
@@ -84,7 +77,8 @@ def main() -> None:
         if len(sc) < len(variant_map):
             print(f"{run}: only {sorted(sc)} so far, skipped")
             continue
-        cut = {v: val_cutoff(x, d) for v, x in sc.items()}
+        val = ((d.split == "val") & (d.main == 1)).to_numpy()
+        cut = {v: val_cutoff(x[val & ~np.isnan(x)], y[val & ~np.isnan(x)]) for v, x in sc.items()}
         for sub, smask in subsets.items():
             m = test & smask
             if not m.any():

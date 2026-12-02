@@ -16,7 +16,8 @@ Slices (all on main pairs of the split unless noted):
   two-sided, reported as balanced accuracy and ROC-AUC: all, neighbor, far (all positives against that tier's negatives),
     other_movie (reference, main=0), ni_<cutoff> (minus the near-identical different-scene pairs, every cutoff of the sweep),
     boxes_both (both shots have img_1 person boxes), scale_<a>+<b> (shot scale of the two shots, from the largest person box
-    share of the frame cut at terciles of the TRAIN shots: wide, medium, close), people_<a>+<b> (people count 1, 2, 3+);
+    share of the frame cut at terciles of the TRAIN shots as they occur in train main pairs, so an anchor shot counts
+    twice: wide, medium, close), people_<a>+<b> (people count 1, 2, 3+);
   positive-only, reported as recall (share of same-scene pairs called same): gap_* (shots between the two frames inside the
     scene), len_* (shots in the scene), sim_* (HSV histogram similarity of the pair).
 95% CIs: resample the split's MOVIES with replacement (--boot times, all models and slices on the same resamples, --boot 0 = no
@@ -42,6 +43,20 @@ def auc(score: np.ndarray, y: np.ndarray) -> float:
     if n1 == 0 or n0 == 0:
         return float("nan")
     return float((rankdata(score)[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
+def val_cutoff(score: np.ndarray, label: np.ndarray) -> float:
+    """The project's one cutoff rule: max balanced accuracy (max TPR - FPR) on the given pairs, predict same when score >= it.
+    Callers pass VAL main pairs only, so nothing is picked on test."""
+    fpr, tpr, thr = roc_curve(label, score)
+    return float(thr[np.argmax(tpr - fpr)])
+
+
+def md(df: pd.DataFrame) -> str:
+    """Markdown table from a frame (the env has no tabulate)."""
+    head = "| " + " | ".join([df.index.name or ""] + [str(c) for c in df.columns]) + " |"
+    rows = ["| " + " | ".join([str(i)] + [str(v) for v in r]) + " |" for i, r in zip(df.index, df.to_numpy())]
+    return "\n".join([head, "|" + "---|" * (df.shape[1] + 1)] + rows)
 
 
 def bal_acc(score: np.ndarray, y: np.ndarray, cut: float) -> float:
@@ -111,7 +126,9 @@ def build_slices(d: pd.DataFrame, split: str) -> dict[str, tuple[np.ndarray, str
         bins = pd.cut(d[col], edges, right=(name != "sim"), labels=labels)  # gap/len are integers: (a, b]; sim: [a, b)
         for lb in labels:
             sl[f"{name}_{lb}"] = (pos & (bins == lb).to_numpy(), "pos")
-    # shot scale and people count: boxes on img_1 of both shots; scale terciles come from the TRAIN shots (no labels, no test)
+    # shot scale and people count: boxes on img_1 of both shots; scale terciles come from the TRAIN pair rows (no labels, no test).
+    # Pair-weighted (an anchor counts twice). Unique-shot terciles differ by under 0.01 (MovieNet boxes 0.299, 0.496 against 0.291, 0.490),
+    # kept as is so the reported cells stay reproducible (audit 2026-12-02).
     tr = d[(d.split == "train") & (d.main == 1)]
     cuts = tuple(pd.concat([tr.share_a, tr.share_b]).dropna().quantile([1 / 3, 2 / 3]))
     both = d.share_a.notna() & d.share_b.notna()
@@ -124,7 +141,7 @@ def build_slices(d: pd.DataFrame, split: str) -> dict[str, tuple[np.ndarray, str
     first, second = scale.str.split("+").str[0], scale.str.split("+").str[1]
     sl["scale_same"] = (base & ((first == second) & scale.notna()).to_numpy(), "two")
     sl["scale_diff"] = (base & ((first != second) & scale.notna()).to_numpy(), "two")
-    print(f"shot-scale terciles of train shots (largest person box share): {cuts[0]:.3f}, {cuts[1]:.3f}")
+    print(f"shot-scale terciles of train pair shots (largest person box share): {cuts[0]:.3f}, {cuts[1]:.3f}")
     return sl
 
 
@@ -157,8 +174,7 @@ def main() -> None:
     cuts = {}
     for nm, sc in models.items():  # cutoff on val main pairs only
         v = ((d.split == "val") & (d.main == 1)).to_numpy() & ~np.isnan(sc)
-        fpr, tpr, thr = roc_curve(label[v], sc[v])
-        cuts[nm] = float(thr[np.argmax(tpr - fpr)])
+        cuts[nm] = val_cutoff(sc[v], label[v])
 
     def metrics(nm: str, mask: np.ndarray, kind: str, idx: np.ndarray | None = None) -> dict[str, float]:
         m = mask if idx is None else idx[mask[idx]]

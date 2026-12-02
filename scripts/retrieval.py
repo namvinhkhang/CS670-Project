@@ -25,6 +25,7 @@ import pandas as pd
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evaluate import md  # noqa: E402
 from train_pair_mlp import PairMLP, VRAM_FRACTION  # noqa: E402  (python -I drops the script dir from sys.path)
 
 FAMILIES = ("dino", "clip", "qwen")
@@ -85,12 +86,6 @@ def anchor_metrics(score: np.ndarray, anchor: int, relevant: np.ndarray) -> tupl
     ranks = np.flatnonzero(hits) + 1
     ap = float((np.arange(1, len(ranks) + 1) / ranks).mean())  # precision at the r-th relevant shot = r / its rank
     return (ap, *(float(hits[:k].any()) for k in (1, 5, 10)))
-
-
-def md(df: pd.DataFrame) -> str:
-    head = "| " + " | ".join([df.index.name or ""] + [str(c) for c in df.columns]) + " |"
-    rows = ["| " + " | ".join([str(i)] + [str(v) for v in r]) + " |" for i, r in zip(df.index, df.to_numpy())]
-    return "\n".join([head, "|" + "---|" * (df.shape[1] + 1)] + rows)
 
 
 def main() -> None:

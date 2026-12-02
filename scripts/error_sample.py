@@ -16,10 +16,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw
-from sklearn.metrics import roc_curve
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evaluate import load_model  # noqa: E402
+from evaluate import load_model, val_cutoff  # noqa: E402
 
 PER_SHEET, COLS = 8, 2
 
@@ -63,8 +62,7 @@ def main() -> None:
     d = pd.read_csv(a.pairs)
     _, sc = load_model(f"m={a.model}", len(d))
     v = ((d.split == "val") & (d.main == 1)).to_numpy() & ~np.isnan(sc)
-    fpr, tpr, thr = roc_curve(d.label[v], sc[v])
-    cut = float(thr[np.argmax(tpr - fpr)])
+    cut = val_cutoff(sc[v], d.label.to_numpy()[v])
 
     s = sample_errors(d, sc, cut, a.n, a.per_movie, a.seed)
     sl = pd.read_csv(a.slices).set_index("pair_id")

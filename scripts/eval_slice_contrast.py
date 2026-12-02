@@ -19,10 +19,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import roc_curve
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evaluate import auc, bal_acc, build_slices, load_model  # noqa: E402
+from evaluate import auc, bal_acc, build_slices, load_model, val_cutoff  # noqa: E402
 
 CONTRASTS = ([("scale_wide+close", c) for c in ("scale_wide+wide", "scale_wide+medium", "scale_medium+medium", "scale_medium+close",
                                               "scale_close+close")]
@@ -50,8 +49,7 @@ def main() -> None:
     cuts = {}
     for nm, sc in models.items():  # cutoff on val main pairs only
         v = ((d.split == "val") & (d.main == 1)).to_numpy() & ~np.isnan(sc)
-        fpr, tpr, thr = roc_curve(label[v], sc[v])
-        cuts[nm] = float(thr[np.argmax(tpr - fpr)])
+        cuts[nm] = val_cutoff(sc[v], label[v])
     cells = sorted({c for pair in CONTRASTS for c in pair})
 
     def cell_metrics(nm: str, cell: str, idx: np.ndarray) -> tuple[float, float]:

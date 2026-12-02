@@ -341,11 +341,18 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
       Caveat: consecutive shots are mostly same-scene pairs (in the sample movie tt0047396, 122 boundaries over 791 consecutive pairs), so AP depends on a rare class and on how the scorer treats very similar adjacent shots. Count the boundary share on the test movies before quoting it.
 
 ### G. Follow-up from the task 10 recheck (2026-12-02)
-- [x] G1, false-same color lure: `scripts/false_same_color.py` -> `results/false_same_color.md`. False-same errors have somewhat higher color similarity than correct negatives (AUC 0.645 neighbor, 0.606 far), the histogram baseline gets 0.507 and 0.631 of them right, 6 of 20 sampled different-place errors are above its cutoff. Color is a part, not the main cause. Extended to all 17 models (`--models`, `false_same_color.csv`, readings in `false_same_color_readings.md`): the lure holds for every model, strongest for DINO and DINO cosine (neighbor 0.704 to 0.717), weakest for CLIP and Qwen (0.623 to 0.645), VLM 0.693, fallbacks do not change it.
+- [x] G1, false-same color lure: `scripts/false_same_color.py` -> `results/false_same_color.md`. False-same errors have somewhat higher color similarity than correct negatives (AUC 0.645 neighbor, 0.606 far), the histogram baseline gets 0.507 and 0.631 of them right, 6 of 20 sampled different-place errors are above its cutoff. Color is a part, not the main cause. Extended to all 17 models (`--models`, `false_same_color.csv`, readings in `false_same_color_readings.md`): AUC above 0.5 for every model, highest for DINO and DINO cosine (neighbor 0.704 to 0.717), lowest for CLIP and Qwen (0.623 to 0.645), VLM 0.693. Audit: the above-0.5 AUCs and that order follow from score-color correlation (rho), only the VLM (DINO-level AUC at rho 0.267) and the `hist right` shares are informative.
 - [ ] G2, redo the retrieval human review with controls (top-1 failures, true top-1 hits, random far shots), because the "person-judged hit@1 about 0.87" figure has no control. Optional, about 15 minutes of the user's time, otherwise label the 0.87 uncontrolled in the write-up.
 
 ### E. Related work check (2026-12-02)
 - [x] Done 2026-12-02 (CAT not readable, see NOTES section "Related work, read in full"). Read the papers in full and record in `results/NOTES.md` which of our findings agree or differ: Baraldi et al. 2015 (Siamese shot pairs), ShotCoL, ScN, BaSSL, CAT, MovieNet, REFRAMED (MovieNet over-segmentation claim), ComicScene154, scene bias in action recognition (Choi 2019, Zhou 2025).
+
+### H. Audit 2026-12-02
+- [x] Whole-repo audit and all fixes (details in NOTES, "Audit 2026-12-02"). `scripts/selfcheck.py` (sampler rules, headline cells) passes.
+      CLIP blackout controls not area-matched inside CLIP's crop (person 0.683 vs shift 0.560 black, `results/clip_crop_area.csv`): CLIP's keep advantage is a crop artifact, the person rows are conservative; caveat in `blackout_b.md`, full-frame CLIP rerun in task 11 would settle it.
+      Place vs DINO at equal training data: tie (plain -0.002 [-0.011, +0.010], `_fb` +0.012 [-0.001, +0.027] DINO minus place, `eval_place_data_*_test.csv`).
+      Fallback trigger was read on test; val gives the same decision (DINO+CLIP AUC +0.008 [-0.002, +0.018] vs VLM, `eval_before_val_vs_vlm.csv`), disclosed in `eval.md`.
+      Color-lure readings reworded, helpers merged, trainer defaults = frozen setting, run records and task 9 weights added to `pack_preds.sh`.
 
 ## Needs the user
 

@@ -15,10 +15,14 @@ bal_acc = (TPR + TNR) / 2 and equals accuracy on the balanced `all` rows. auc = 
 """
 import argparse
 import csv
+import sys
 from pathlib import Path
 
 import numpy as np
-from sklearn.metrics import roc_auc_score, roc_curve
+from sklearn.metrics import roc_auc_score
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I drops the script dir from sys.path
+from evaluate import val_cutoff  # noqa: E402,F401  (also used by vlm_baseline.py as bl.val_cutoff)
 
 
 def cosine_scores(rows: list[dict], feat_dir: Path) -> np.ndarray:
@@ -44,12 +48,6 @@ def cosine_scores(rows: list[dict], feat_dir: Path) -> np.ndarray:
             continue
         out[i] = ea[0][ea[1][int(na[5:9])]] @ eb[0][eb[1][int(nb[5:9])]]
     return out
-
-
-def val_cutoff(score: np.ndarray, label: np.ndarray) -> float:
-    """Cutoff maximizing balanced accuracy (TPR + 1 - FPR) / 2 on the given pairs; predict same when score >= cutoff."""
-    fpr, tpr, thr = roc_curve(label, score)
-    return float(thr[np.argmax(tpr - fpr)])
 
 
 def metrics(score: np.ndarray, label: np.ndarray, cutoff: float) -> tuple[float, float]:

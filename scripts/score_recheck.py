@@ -15,12 +15,16 @@ Rules (same as make_recheck_sheet.py), applied to errors only:
   label 1 (model said different): diff_place -> unrelated_in_scene; same_place -> true_miss
 """
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy.stats import fisher_exact
 from sklearn.metrics import cohen_kappa_score
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I drops the script dir from sys.path
+from evaluate import md  # noqa: E402
 
 SCENE, PLACE = {"same", "different", "cant_tell"}, {"no_place", "same_place", "diff_place"}
 ORDER = ["close_up", "returning_place", "label_doubt", "unrelated_in_scene", "true_miss"]
@@ -55,12 +59,6 @@ def share(k: int, n: int) -> str:
 def fisher_p(a: tuple[int, int], b: tuple[int, int]) -> str:
     """Two-sided Fisher p for (hits, n) in two groups."""
     return f"{fisher_exact([[a[0], a[1] - a[0]], [b[0], b[1] - b[0]]])[1]:.3f}"
-
-
-def md(df: pd.DataFrame) -> str:
-    head = "| " + " | ".join([df.index.name or ""] + [str(c) for c in df.columns]) + " |"
-    rows = ["| " + " | ".join([str(i)] + [str(v) for v in r]) + " |" for i, r in zip(df.index, df.to_numpy())]
-    return "\n".join([head, "|" + "---|" * (df.shape[1] + 1)] + rows)
 
 
 def main() -> None:

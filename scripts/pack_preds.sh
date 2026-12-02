@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keep the bulky generated CSVs (prediction files, curves of the task 8 runs) out of git: pack them into tarballs and
+# Keep the bulky generated files (prediction CSVs, curves of the task 8 runs, per-run settings, task 9 model weights) out of git: pack them into tarballs and
 # upload those as assets of one GitHub release. Only groups whose content changed are rebuilt and re-uploaded.
 #
 # Usage: scripts/pack_preds.sh [status|pack|upload|unpack] ...   (default: pack upload)
@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=archives
 TAG=preds-archive
-GROUPS_=(preds_plain preds_fb preds_fbc preds_base task8 task8b task8q)
+GROUPS_=(preds_plain preds_fb preds_fbc preds_base task8 task8b task8q runinfo task9)
 mkdir -p "$OUT"
 
 # files of a group, relative to the project root, sorted
@@ -23,6 +23,8 @@ members() {
     preds_fbc)   find results -maxdepth 1 -name 'preds_*_fbc_[0-9]*.csv' ;;
     preds_base)  find results -maxdepth 1 -name 'preds_base_*.csv' ;;
     task8|task8b|task8q) find "results/$1" -name '*.csv' ;;
+    runinfo)     find results -name 'preds_*.json' -not -path 'results/task9/*' ;;  # settings and best epoch of every run (*.json is gitignored)
+    task9)       find results/task9 -type f ;;  # _fb weights (model_*.pt), preds, curves and run settings used by retrieval
   esac | LC_ALL=C sort
 }
 # hash of the group's content: changes when a file is added, removed or edited

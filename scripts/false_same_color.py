@@ -7,7 +7,7 @@ Usage:
       --out results/false_same_color.md
 
 Each model is name=glob (several seed files are averaged as one logit, as in evaluate.py). The VLM and place models cover fewer pairs
-(VLM: all test pairs, 4,000 val pairs; place: 98 movies), so each model is scored on the test pairs it has; the histogram cutoff uses all val pairs.
+(VLM: all test pairs, 4,443 val pairs; place: 98 movies), so each model is scored on the test pairs it has; the histogram cutoff uses all val pairs.
 
 Model cutoff and histogram cutoff are both the max balanced accuracy on VAL main pairs (same rule as evaluate.py), applied to test.
 Per tier, false same (negative called same) against true negative, and missed same (positive called different) against true positive:
@@ -23,18 +23,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import rankdata, spearmanr
-from sklearn.metrics import roc_curve
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evaluate import load_model  # noqa: E402  (python -I drops the script dir from sys.path)
+from evaluate import load_model, md, val_cutoff  # noqa: E402  (python -I drops the script dir from sys.path)
 
 BOOT, SEED = 1000, 0
-
-
-def val_cutoff(score: np.ndarray, label: np.ndarray) -> float:
-    """Cutoff with the highest balanced accuracy (max TPR - FPR) on the given pairs."""
-    fpr, tpr, thr = roc_curve(label, score)
-    return float(thr[np.argmax(tpr - fpr)])
 
 
 def auc(pos: np.ndarray, neg: np.ndarray) -> float:
@@ -57,12 +50,6 @@ def boot_auc(h: np.ndarray, grp: np.ndarray, movie: np.ndarray, rng: np.random.G
         vals.append(auc(h[idx][g == 1], h[idx][g == 0]))
     lo, hi = np.percentile(vals, [2.5, 97.5])
     return est, float(lo), float(hi)
-
-
-def md(df: pd.DataFrame) -> str:
-    head = "| " + " | ".join([df.index.name or ""] + [str(c) for c in df.columns]) + " |"
-    rows = ["| " + " | ".join([str(i)] + [str(v) for v in r]) + " |" for i, r in zip(df.index, df.to_numpy())]
-    return "\n".join([head, "|" + "---|" * (df.shape[1] + 1)] + rows)
 
 
 def main() -> None:

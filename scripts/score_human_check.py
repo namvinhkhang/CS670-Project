@@ -18,10 +18,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import cohen_kappa_score, roc_curve
+from sklearn.metrics import cohen_kappa_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from evaluate import load_model  # noqa: E402  (python -I drops the script dir from sys.path)
+from evaluate import load_model, md, val_cutoff  # noqa: E402  (python -I drops the script dir from sys.path)
 
 ANS = {"same": 1, "different": 0}
 
@@ -35,13 +35,6 @@ def acc_rows(pred: pd.Series, key: pd.DataFrame) -> dict[str, float]:
         out[f"{name}_answered"] = float(right.sum() / ok.sum()) if ok.sum() else float("nan")
         out[f"{name}_strict"] = float(right.sum() / m.sum())
     return out
-
-
-def md(df: pd.DataFrame) -> str:
-    """Markdown table from a frame of strings (the env has no tabulate)."""
-    head = "| " + " | ".join([df.index.name or ""] + list(df.columns)) + " |"
-    rows = ["| " + " | ".join([str(i)] + [str(v) for v in r]) + " |" for i, r in zip(df.index, df.to_numpy())]
-    return "\n".join([head, "|" + "---|" * (df.shape[1] + 1)] + rows)
 
 
 def main() -> None:
@@ -74,8 +67,7 @@ def main() -> None:
     for spec in a.models:
         nm, sc = load_model(spec, len(d))
         v = ((d.split == "val") & (d.main == 1)).to_numpy() & ~np.isnan(sc)
-        fpr, tpr, thr = roc_curve(d.label[v], sc[v])
-        cutoffs[nm] = float(thr[np.argmax(tpr - fpr)])
+        cutoffs[nm] = val_cutoff(sc[v], d.label.to_numpy()[v])
         p = pd.Series((sc[key.pair_id.to_numpy()] >= cutoffs[nm]).astype(float), index=key.index)
         assert (d.label.to_numpy()[key.pair_id.to_numpy()] == key.label.to_numpy()).all(), "key labels differ from pairs.csv"
         r = acc_rows(p, key)

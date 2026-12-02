@@ -1,0 +1,8 @@
+mode,n_shots,black_full_frame,black_in_clip_crop
+person,33021,0.5591,0.6834
+random,33021,0.5099,0.6765
+person_shift,33021,0.5591,0.5596
+largest,33021,0.4331,0.5774
+largest_shift,33021,0.4331,0.4330
+keep,33021,0.4409,0.3166
+keep_shift,33021,0.4409,0.4404

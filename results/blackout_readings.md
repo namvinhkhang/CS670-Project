@@ -9,7 +9,7 @@ Applying the ORIGINAL model's cutoff to altered frames is worse still (`drop_bal
 
 ## specific
 Person minus random is small everywhere. Pretrained DINO and DINO+CLIP are 0.003 to 0.009 AUC worse on people (DINO fallback -0.009 [-0.013, -0.006], DINO+CLIP fallback -0.005 [-0.008, -0.002]), but the random control covers less area (mean 51.0% against 55.9%), which can account for a gap of that size.
-After retraining, DINO and DINO+CLIP show no difference (-0.001 to -0.002, every CI includes 0). CLIP goes the other way: blacking out people hurts less than random boxes (+0.013 [+0.007, +0.019] plain and fallback). That CLIP result is not explained here.
+After retraining, DINO and DINO+CLIP show no difference (-0.001 to -0.002, every CI includes 0). CLIP goes the other way: blacking out people hurts less than random boxes (+0.013 [+0.007, +0.019] plain and fallback). That CLIP result is not explained here; it is not the center crop, since inside CLIP's crop the random boxes black out about as much as the people (67.6% against 68.3%, `results/clip_crop_area.csv`).
 So at this coverage there is no measurable person-specific cost for DINO-based features: removing people is about as harmful as removing the same amount of picture anywhere.
 
 ## subsets_one

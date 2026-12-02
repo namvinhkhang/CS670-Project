@@ -4,13 +4,12 @@ Histogram similarity cutoff 0.414 (max balanced accuracy on all val main pairs).
 
 ## Readings
 
-- Every model's false-same errors have higher color similarity than its correct negatives, and every CI is above 0.5: neighbor AUC 0.623 (clip_fbc) to 0.717 (dino_fb), far 0.580 (qwen) to 0.696 (dino_fb).
-  Missed-same errors have lower color similarity than correct positives for every model: AUC 0.222 (dino_cos) to 0.329 (clip_fbc). The color lure works in both directions for all models.
-- The lure is strongest for DINO features and weakest for CLIP and Qwen. Neighbor: dino_fb 0.717, dino_cos 0.714, dino 0.704 against clip 0.632, qwen 0.641, qwen_fb 0.645. The order follows rho (dino_cos 0.410, DINO MLPs 0.333 to 0.371, CLIP and Qwen 0.198 to 0.237).
-  The VLM breaks that order: its neighbor AUC 0.693 is at the DINO level (far 0.646) although its rho is only 0.267, so its false-same errors lean on color more than its overall score does.
+- Read with the caveat at the end: every model's score correlates with color (rho 0.198 to 0.410), and false-same errors are by definition the negatives it scored highest, so AUCs above 0.5 are expected and are not a separate finding. Measured: neighbor AUC 0.623 (clip_fbc) to 0.717 (dino_fb), far 0.580 (qwen) to 0.696 (dino_fb); missed-same errors 0.222 (dino_cos) to 0.329 (clip_fbc), the mirror image.
+- The AUC is highest for DINO features and lowest for CLIP and Qwen. Neighbor: dino_fb 0.717, dino_cos 0.714, dino 0.704 against clip 0.632, qwen 0.641, qwen_fb 0.645. That order is the order of rho (dino_cos 0.410, DINO MLPs 0.333 to 0.371, CLIP and Qwen 0.198 to 0.237), so it restates how much each score tracks color.
+  The informative cell is the VLM, which breaks that order: its neighbor AUC 0.693 is at the DINO level (far 0.646) although its rho is only 0.267, so its false-same errors lean on color more than its overall score does.
 - The histogram baseline gets 0.410 (dino_cos) to 0.531 (clip_fbc) of the neighbor false-same errors right, and 0.522 (dino_fb) to 0.657 (qwen) of the far ones. So roughly half the false-same errors of any model are pairs that color alone rejects. For CLIP and Qwen it is over half in both tiers, which means their errors are less color-driven than DINO's.
 - Fallbacks and centering do not change the color lure: dino 0.704, dino_fb 0.717, dino_fbc 0.696 on neighbor, with overlapping CIs. The same holds for the other families. These are not paired tests.
-- Caveat: model score and color similarity correlate (rho 0.198 to 0.410), so errors with higher color similarity are partly expected by construction. The cross-model order (higher rho, stronger lure) is the reading, not the AUC above 0.5 itself. Place covers 18 test movies only.
+- Caveat: model score and color similarity correlate (rho 0.198 to 0.410), so errors with higher color similarity are expected by construction, and the cross-model order follows rho. Neither is evidence of a color lure beyond that correlation; the VLM row and the `hist right` shares are. Place covers 18 test movies only.
 
 ## false same, neighbor
 
