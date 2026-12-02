@@ -335,7 +335,7 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
       Caveat: consecutive shots are mostly same-scene pairs (in the sample movie tt0047396, 122 boundaries over 791 consecutive pairs), so AP depends on a rare class and on how the scorer treats very similar adjacent shots. Count the boundary share on the test movies before quoting it.
 
 ### G. Follow-up from the task 10 recheck (2026-12-02)
-- [x] G1, false-same color lure: `scripts/false_same_color.py` -> `results/false_same_color.md`. False-same errors have somewhat higher color similarity than correct negatives (AUC 0.645 neighbor, 0.606 far), the histogram baseline gets 0.507 and 0.631 of them right, 6 of 20 sampled different-place errors are above its cutoff. Color is a part, not the main cause.
+- [x] G1, false-same color lure: `scripts/false_same_color.py` -> `results/false_same_color.md`. False-same errors have somewhat higher color similarity than correct negatives (AUC 0.645 neighbor, 0.606 far), the histogram baseline gets 0.507 and 0.631 of them right, 6 of 20 sampled different-place errors are above its cutoff. Color is a part, not the main cause. Extended to all 17 models (`--models`, `false_same_color.csv`, readings in `false_same_color_readings.md`): the lure holds for every model, strongest for DINO and DINO cosine (neighbor 0.704 to 0.717), weakest for CLIP and Qwen (0.623 to 0.645), VLM 0.693, fallbacks do not change it.
 - [ ] G2, redo the retrieval human review with controls (top-1 failures, true top-1 hits, random far shots), because the "person-judged hit@1 about 0.87" figure has no control. Optional, about 15 minutes of the user's time, otherwise label the 0.87 uncontrolled in the write-up.
 
 ### E. Related work check (2026-12-02)

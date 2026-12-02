@@ -337,6 +337,8 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
 - Color lure check (`results/false_same_color.md`, test, qwen `_fb`): false-same errors have higher histogram similarity than correct negatives, AUC 0.645 [0.627, 0.665] (neighbor, 2,481 errors) and 0.606 [0.585, 0.629] (far, 1,561), Spearman of model score with histogram similarity on negatives 0.233.
   The histogram baseline gets 0.507 (neighbor) and 0.631 (far) of the false-same errors right, and only 6 of the 20 sampled errors the rater called different places are above the histogram cutoff (median 0.310). Missed-same errors have LOWER color similarity than correct positives (AUC 0.301 [0.285, 0.317]), as in the color slice.
   My chat guess that false-same errors fit a color shortcut was only partly right: color is a weak lure, most false-same errors on different places are not explained by it. Style, light, costume and cast are untested.
+  All 17 models (plain, `_fb`, `_fbc` of five families, DINO cosine, VLM; `results/false_same_color.md`, `.csv`): every false-same CI is above 0.5 (neighbor 0.623 clip_fbc to 0.717 dino_fb, far 0.580 qwen to 0.696 dino_fb), every missed-same AUC below (0.222 dino_cos to 0.329 clip_fbc).
+  The lure is strongest for DINO (and DINO cosine) and weakest for CLIP and Qwen, following rho (0.333 to 0.410 against 0.198 to 0.237). The VLM is at the DINO level on neighbor (0.693) with rho 0.267. Fallbacks and centering do not change it (dino 0.704, dino_fb 0.717, dino_fbc 0.696, overlapping CIs). The histogram baseline is right on 0.410 to 0.531 (neighbor) and 0.522 to 0.657 (far) of any model's false-same errors.
 
 ## Decision (2026-12-02): headline model rule
 
