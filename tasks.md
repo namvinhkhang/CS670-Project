@@ -253,6 +253,14 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
       the counts and 2 or 3 example images per category.
       Done 2026-12-02 (`scripts/error_sample.py`, `error_report.py`, `results/error_analysis.md`, sheets and `categories.csv` in `results/error_analysis/`): model MLP Qwen `_fb`, random sample of errors (seed 0, max 3 per movie), one rater. Close-up with no place in view 23 of 50, unrelated content in one scene 9, returning place 7, label in doubt 5, true miss 6.
 
+- [x] Task 10 recheck, blind. DONE 2026-12-02 (`scripts/score_recheck.py`, `results/error_analysis/recheck/scores.md`, `derived_categories.csv`, section in `results/error_analysis.md`). Result: close-ups are NOT over-represented among errors (no place: errors 9/50 = 0.180, controls 4/26 = 0.154), rater scene answer opposite to the label on 16/40 = 0.400 of answered errors against 2/23 = 0.087 of controls (p = 0.009, all in missed-same errors, 12/18), derived categories agree with the first pass on 23/50 (kappa 0.331), true_miss 27 of 50. Sheet BUILT 2026-12-02 (`scripts/make_recheck_sheet.py`): `results/error_analysis/recheck/sheet_recheck.html` (open in a browser, "Download labels_recheck.csv" when done, save it in that folder),
+      76 items = the 50 sampled errors of `qwen_fb` plus 26 correct controls (same tier mix, half as many, <= 3 per movie), shuffled, 47 movies. The old `sheet_*.jpg` print `truth=`, so they were not reused.
+      Do NOT open `key_recheck.csv` (item, pair_id, kind error|control, orig_item, label, tier) before labeling. Per item two truth-free answers: scene (same / different / can't tell) and place (no place / same place / different places).
+      Written after the labels arrived: `scripts/score_recheck.py`. Categories are derived from the answers plus the key, rules in the docstring of `make_recheck_sheet.py`
+      (no place -> close_up; model said same: different places -> true_miss, same place -> label_doubt if rater said same scene and tier neighbor, else returning_place; model said different: different places -> unrelated_in_scene, same place -> true_miss).
+      Score: Cohen's kappa of derived categories against `categories.csv`, the share of items where the rater's scene answer differs from the key on errors against on controls (the label-doubt rate, my by-eye count was 5 of 50 and I undercounted in the retrieval review),
+      can't-tell rate, and a corrected category table in `results/error_analysis.md`. Controls exist so the rater cannot assume every item is an error. About 25 minutes of the user's time.
+
 ## 11. Follow-ups if time allows
 - [ ] CLIP uses a center crop and drops about 40% of a wide frame's width (DINO squashes the full frame instead). Rerun CLIP on the full frame to see whether the cropped sides matter.
 
@@ -270,6 +278,68 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
 - [ ] List the numbers that replace the placeholders in the proposal (movie counts, pair counts, accuracies) in
       `results/NOTES.md` so the proposal doc can be updated. Include the plan changes: 5 seeds instead of 3, the VLM and Qwen embedding
       baselines, the fallbacks (b changes the training data, c is transductive), boxes on all 3 keyframes, the person-box coverage of 27%.
+
+## 13. Further analysis (README section 6), answerable now
+
+Source: README section 6 (A to D). Listed 2026-12-02, none run yet. Rules for all of them: the movienet interpreter with `-I` (full path), one script per item taking paths as arguments,
+fixed seeds, bootstrap CIs by movie (reuse `evaluate.py` helpers), choices by val only, test numbers are descriptive, readings quote generated table cells, write results to
+`results/further_<id>.md` (+ csv) and a short line in `results/NOTES.md`. Say which analyses were planned in advance (all of these were) because many contrasts are read without correction.
+Inputs that already exist: `data/pairs.csv` (pair_id = row number), `data/pair_hist.csv` (histogram similarity), `data/pair_slices_det.csv` (gap, scene length, box share, people),
+`data/audit_movies.csv`, `features/{dino,clip,qwen,place}/`, `results/preds_*_{0..4}.csv` (plain), `_fb_`, `_fbc_`, `results/preds_base_*.csv` (cosine, histogram, VLM), `data/boxes/`, `meta.v1.zip`.
+Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibration, features or label noise). Then B3, A3, B2, D1, D2, C4.
+
+### A. What the MLP learns
+- [ ] A1, does the MLP add anything beyond cosine and color? Per pair, build a small table: cosine of DINO, CLIP, Qwen, histogram similarity (`pair_hist.csv`). Fit logistic regression on
+      train pairs, pick C on val, score test with the same AUC and balanced accuracy rule, paired difference against the MLP `_fb` of the same family (`evaluate.py`, identical pairs).
+      Reading: MLP clearly higher means it uses more than similarity and color, a tie means the learned gain over cosine is a reweighting.
+- [ ] A2, which input channel? Add a flag to `train_pair_mlp.py` (`--channels product|diff|both`, default both) that keeps only `f(a)*f(b)` or only `|f(a)-f(b)|` in `PairMLP.pair_features`,
+      standardize as before, frozen hyperparameters, 5 seeds, plain and `_fb`, DINO first. A small training run, same cost as the task 6 grid cell. Compare val AUC, then test.
+- [ ] A3, movie / scene / shot variance share. Per family, on all cached shots of the 318 movies: total variance per dimension split into between-movie (movie means), between-scene within movie
+      (scene means minus movie mean), and residual (shot). Report shares per family, and the same on the unit-normalized features. Needs the shot to scene map (annotations or `pairs.csv` scene ids).
+      Reading: a large movie share explains the overfit to movie style and why fresh pairs and centering help.
+- [ ] A4, why is CLIP weaker than DINO untrained? From the cosine of each family, within-scene against between-scene distributions per tier (neighbor, far), d-prime and AUC per family and tier with movie bootstrap.
+      Reading: separation quality, or something else (the crop, see C3).
+
+### B. Why pairs fail
+- [ ] B1, cross-movie scale problem. For each model (cosine, MLP plain and `_fb`, VLM): pooled test AUC against the mean of per-movie AUCs (movies with both classes), plus the spread of per-movie balanced accuracy
+      at the global cutoff and the gain if each movie had its own best cutoff chosen on its own val-like half (descriptive only, label it as an oracle bound).
+      Reading: within-movie AUC much higher than pooled means the single cutoff and score scale lose accuracy, which centering partly fixes.
+- [ ] B2, which movies are hard. Per test movie (and val for choosing nothing): balanced accuracy and AUC of the headline model against movie properties: color variance, black and white, scene count, mean scene length,
+      people share, fraction of dark shots (`audit_movies.csv`, `pair_slices_det.csv`), and from `meta.v1.zip` (`meta/<imdb_id>.json`) genres, runtime, rating, year parsed from the title (311 of 318).
+      Spearman correlations with movie bootstrap CIs, and per-genre cells for the big genres only (Drama 193, Thriller 119, Action 90 of 318 movies, the test set has 64 movies so cells are small).
+      Read the metadata zip with `python -I` (untrusted data), no pickle involved.
+- [ ] B3, same place but different scene. On the 25 test movies with `place_tag`: split neighbor and far negatives into same tag and different tag, report accuracy for each, and positives whose two shots have different tags.
+      Caveat to state: tags are coarse (one tag can cover different physical places), only 25 test movies.
+- [ ] B4, GPU, color-bound features. Needs a re-extraction of DINO and CLIP on grayscale (or histogram-equalized) frames of the test pairs, GPU cap 0.5, a few batches first, then recompute recall by color-similarity bin
+      (about 10 min per family, `extract_features.py` with a new mask or transform mode like `blackout.py`). Not answerable from existing files.
+
+### C. Models and the ceiling
+- [ ] C1, do the VLM and the MLP fail on the same pairs? On the shared test pairs (the VLM scored all test pairs): 2x2 table of correct and wrong at each model's val cutoff, McNemar test, overlap share of errors,
+      then a combiner (logistic regression on the two scores, fitted on val pairs, applied to test) with a paired difference against the better single model. Different errors mean an ensemble helps, overlapping errors mean label ambiguity.
+- [x] C2, human ceiling. Done in task 10 (`results/human_check/scores.md`): humans 0.750 and 0.793, models 0.747 to 0.760 on the same 75 items, a tie. Still open from it: model accuracy on items where the annotators agree against where they differ (small cells).
+- [ ] C3, GPU, CLIP center crop (also item 11). Rerun CLIP on the full frame (squash like DINO), retrain, compare with the crop version.
+- [ ] C4, learning curve. Retrain the frozen MLP (plain and `_fb`) on 25%, 50% and 100% of the 190 train movies (nested subsets chosen by seed), 5 seeds, score val and test.
+      A flat curve means a ceiling, a rising one means data is the limit. The all-train-shot extraction (item 11) is only needed for the `_fb` fresh-pair gain with more shots.
+
+### D. Blackout follow-ups
+- [ ] D1, is the background signal just color? HSV histogram similarity (same code as `pair_hist.py`) computed on the background only (person boxes from `data/boxes/` blacked, or set to the mean color) against people only,
+      then the same threshold rule (cutoff on val), balanced accuracy and AUC on test. Reads the frames, so run it per movie, resumable. If background-only histograms recover most of the accuracy the signal is color and place.
+- [ ] D2, movie look or place? Using the masked features already extracted (`features_<mode>/`) and the `other_movie` tier (main=0) of `pairs.csv`: same-movie against other-movie score separation and balanced accuracy
+      for plain, person-blacked and moved-mask conditions. Separates movie style from place.
+- [ ] D3, GPU, heavy, optional: mask by region type with a segmentation model. Only if D1 and D2 are inconclusive.
+
+### F. Boundary AP as a secondary, literature-facing metric (proposed 2026-12-02, not decided)
+- [ ] F1, boundary AP from the pair scorer. For each test movie take every pair of consecutive labeled shots (i, i+1), score it with the `_fb` models (and cosine and histogram baselines), boundary score = minus the same-scene score,
+      ground truth = a scene boundary between i and i+1. Mean over movies of per-movie AP (the MovieNet definition, MovieNet supplement C.5), plus mIoU if cheap. Features for all 105,420 test shots and the `_fb` weights already exist (`features_pool/`, `results/task9/model_*.pt`), so no extraction is needed.
+      Label it clearly: no temporal context, frozen features, adjacent-shot pairs only, so it is NOT comparable with MS-LSTM 0.465, ShotCoL 53.4 or BaSSL 57.4 (they use context windows, trained boundary heads and pretraining). Use it as a reference row next to the temporal reference of task 9, never as a headline or to pick a model.
+      Caveat: consecutive shots are mostly same-scene pairs (in the sample movie tt0047396, 122 boundaries over 791 consecutive pairs), so AP depends on a rare class and on how the scorer treats very similar adjacent shots. Count the boundary share on the test movies before quoting it.
+
+### G. Follow-up from the task 10 recheck (2026-12-02)
+- [x] G1, false-same color lure: `scripts/false_same_color.py` -> `results/false_same_color.md`. False-same errors have somewhat higher color similarity than correct negatives (AUC 0.645 neighbor, 0.606 far), the histogram baseline gets 0.507 and 0.631 of them right, 6 of 20 sampled different-place errors are above its cutoff. Color is a part, not the main cause.
+- [ ] G2, redo the retrieval human review with controls (top-1 failures, true top-1 hits, random far shots), because the "person-judged hit@1 about 0.87" figure has no control. Optional, about 15 minutes of the user's time, otherwise label the 0.87 uncontrolled in the write-up.
+
+### E. Related work check (2026-12-02)
+- [x] Done 2026-12-02 (CAT not readable, see NOTES section "Related work, read in full"). Read the papers in full and record in `results/NOTES.md` which of our findings agree or differ: Baraldi et al. 2015 (Siamese shot pairs), ShotCoL, ScN, BaSSL, CAT, MovieNet, REFRAMED (MovieNet over-segmentation claim), ComicScene154, scene bias in action recognition (Choi 2019, Zhou 2025).
 
 ## Needs the user
 

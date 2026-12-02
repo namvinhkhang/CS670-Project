@@ -1,0 +1,563 @@
+<!doctype html><meta charset="utf-8"><title>Same scene? Second look</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:900px;margin:0 auto;padding:16px;background:#fafafa;color:#222}
+.item{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px;margin:14px 0}
+.imgs{display:flex;gap:8px}.imgs img{width:49%;border-radius:4px}
+.q{margin-top:6px}.q label{margin-right:16px;cursor:pointer}.bar{position:sticky;top:0;background:#fafafa;padding:8px 0;border-bottom:1px solid #ddd}
+button{font-size:16px;padding:6px 12px}
+</style>
+<h2>Same scene? Second look</h2>
+<p>Each item shows two frames from one movie. A <b>scene</b> is one continuous stretch of the story in one place and time. Answer both questions
+with your first impression. Do not search for the movie.</p>
+<ol><li><b>Scene:</b> could both frames come from one scene? Same / Different / Can't tell.</li>
+<li><b>Place:</b> <i>No place</i> if at least one frame shows no place (close-up, a hand or object, a face on a blank background, blurred or near-black);
+<i>Same place</i> if both show a place and it looks like the same place or set (even if it may be a different scene);
+<i>Different places</i> if both show a place and the places or sets differ.</li></ol>
+<div class="bar"><span id="count"></span> <button onclick="save()">Download labels_recheck.csv</button></div>
+<div class="item"><b>Item 1</b><div class="imgs"><img src="img/item_001_a.jpg"><img src="img/item_001_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s1" value="same"> Same</label>
+<label><input type="radio" name="s1" value="different"> Different</label>
+<label><input type="radio" name="s1" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p1" value="no_place"> No place</label>
+<label><input type="radio" name="p1" value="same_place"> Same place</label>
+<label><input type="radio" name="p1" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 2</b><div class="imgs"><img src="img/item_002_a.jpg"><img src="img/item_002_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s2" value="same"> Same</label>
+<label><input type="radio" name="s2" value="different"> Different</label>
+<label><input type="radio" name="s2" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p2" value="no_place"> No place</label>
+<label><input type="radio" name="p2" value="same_place"> Same place</label>
+<label><input type="radio" name="p2" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 3</b><div class="imgs"><img src="img/item_003_a.jpg"><img src="img/item_003_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s3" value="same"> Same</label>
+<label><input type="radio" name="s3" value="different"> Different</label>
+<label><input type="radio" name="s3" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p3" value="no_place"> No place</label>
+<label><input type="radio" name="p3" value="same_place"> Same place</label>
+<label><input type="radio" name="p3" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 4</b><div class="imgs"><img src="img/item_004_a.jpg"><img src="img/item_004_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s4" value="same"> Same</label>
+<label><input type="radio" name="s4" value="different"> Different</label>
+<label><input type="radio" name="s4" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p4" value="no_place"> No place</label>
+<label><input type="radio" name="p4" value="same_place"> Same place</label>
+<label><input type="radio" name="p4" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 5</b><div class="imgs"><img src="img/item_005_a.jpg"><img src="img/item_005_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s5" value="same"> Same</label>
+<label><input type="radio" name="s5" value="different"> Different</label>
+<label><input type="radio" name="s5" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p5" value="no_place"> No place</label>
+<label><input type="radio" name="p5" value="same_place"> Same place</label>
+<label><input type="radio" name="p5" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 6</b><div class="imgs"><img src="img/item_006_a.jpg"><img src="img/item_006_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s6" value="same"> Same</label>
+<label><input type="radio" name="s6" value="different"> Different</label>
+<label><input type="radio" name="s6" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p6" value="no_place"> No place</label>
+<label><input type="radio" name="p6" value="same_place"> Same place</label>
+<label><input type="radio" name="p6" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 7</b><div class="imgs"><img src="img/item_007_a.jpg"><img src="img/item_007_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s7" value="same"> Same</label>
+<label><input type="radio" name="s7" value="different"> Different</label>
+<label><input type="radio" name="s7" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p7" value="no_place"> No place</label>
+<label><input type="radio" name="p7" value="same_place"> Same place</label>
+<label><input type="radio" name="p7" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 8</b><div class="imgs"><img src="img/item_008_a.jpg"><img src="img/item_008_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s8" value="same"> Same</label>
+<label><input type="radio" name="s8" value="different"> Different</label>
+<label><input type="radio" name="s8" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p8" value="no_place"> No place</label>
+<label><input type="radio" name="p8" value="same_place"> Same place</label>
+<label><input type="radio" name="p8" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 9</b><div class="imgs"><img src="img/item_009_a.jpg"><img src="img/item_009_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s9" value="same"> Same</label>
+<label><input type="radio" name="s9" value="different"> Different</label>
+<label><input type="radio" name="s9" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p9" value="no_place"> No place</label>
+<label><input type="radio" name="p9" value="same_place"> Same place</label>
+<label><input type="radio" name="p9" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 10</b><div class="imgs"><img src="img/item_010_a.jpg"><img src="img/item_010_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s10" value="same"> Same</label>
+<label><input type="radio" name="s10" value="different"> Different</label>
+<label><input type="radio" name="s10" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p10" value="no_place"> No place</label>
+<label><input type="radio" name="p10" value="same_place"> Same place</label>
+<label><input type="radio" name="p10" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 11</b><div class="imgs"><img src="img/item_011_a.jpg"><img src="img/item_011_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s11" value="same"> Same</label>
+<label><input type="radio" name="s11" value="different"> Different</label>
+<label><input type="radio" name="s11" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p11" value="no_place"> No place</label>
+<label><input type="radio" name="p11" value="same_place"> Same place</label>
+<label><input type="radio" name="p11" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 12</b><div class="imgs"><img src="img/item_012_a.jpg"><img src="img/item_012_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s12" value="same"> Same</label>
+<label><input type="radio" name="s12" value="different"> Different</label>
+<label><input type="radio" name="s12" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p12" value="no_place"> No place</label>
+<label><input type="radio" name="p12" value="same_place"> Same place</label>
+<label><input type="radio" name="p12" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 13</b><div class="imgs"><img src="img/item_013_a.jpg"><img src="img/item_013_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s13" value="same"> Same</label>
+<label><input type="radio" name="s13" value="different"> Different</label>
+<label><input type="radio" name="s13" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p13" value="no_place"> No place</label>
+<label><input type="radio" name="p13" value="same_place"> Same place</label>
+<label><input type="radio" name="p13" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 14</b><div class="imgs"><img src="img/item_014_a.jpg"><img src="img/item_014_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s14" value="same"> Same</label>
+<label><input type="radio" name="s14" value="different"> Different</label>
+<label><input type="radio" name="s14" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p14" value="no_place"> No place</label>
+<label><input type="radio" name="p14" value="same_place"> Same place</label>
+<label><input type="radio" name="p14" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 15</b><div class="imgs"><img src="img/item_015_a.jpg"><img src="img/item_015_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s15" value="same"> Same</label>
+<label><input type="radio" name="s15" value="different"> Different</label>
+<label><input type="radio" name="s15" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p15" value="no_place"> No place</label>
+<label><input type="radio" name="p15" value="same_place"> Same place</label>
+<label><input type="radio" name="p15" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 16</b><div class="imgs"><img src="img/item_016_a.jpg"><img src="img/item_016_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s16" value="same"> Same</label>
+<label><input type="radio" name="s16" value="different"> Different</label>
+<label><input type="radio" name="s16" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p16" value="no_place"> No place</label>
+<label><input type="radio" name="p16" value="same_place"> Same place</label>
+<label><input type="radio" name="p16" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 17</b><div class="imgs"><img src="img/item_017_a.jpg"><img src="img/item_017_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s17" value="same"> Same</label>
+<label><input type="radio" name="s17" value="different"> Different</label>
+<label><input type="radio" name="s17" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p17" value="no_place"> No place</label>
+<label><input type="radio" name="p17" value="same_place"> Same place</label>
+<label><input type="radio" name="p17" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 18</b><div class="imgs"><img src="img/item_018_a.jpg"><img src="img/item_018_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s18" value="same"> Same</label>
+<label><input type="radio" name="s18" value="different"> Different</label>
+<label><input type="radio" name="s18" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p18" value="no_place"> No place</label>
+<label><input type="radio" name="p18" value="same_place"> Same place</label>
+<label><input type="radio" name="p18" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 19</b><div class="imgs"><img src="img/item_019_a.jpg"><img src="img/item_019_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s19" value="same"> Same</label>
+<label><input type="radio" name="s19" value="different"> Different</label>
+<label><input type="radio" name="s19" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p19" value="no_place"> No place</label>
+<label><input type="radio" name="p19" value="same_place"> Same place</label>
+<label><input type="radio" name="p19" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 20</b><div class="imgs"><img src="img/item_020_a.jpg"><img src="img/item_020_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s20" value="same"> Same</label>
+<label><input type="radio" name="s20" value="different"> Different</label>
+<label><input type="radio" name="s20" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p20" value="no_place"> No place</label>
+<label><input type="radio" name="p20" value="same_place"> Same place</label>
+<label><input type="radio" name="p20" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 21</b><div class="imgs"><img src="img/item_021_a.jpg"><img src="img/item_021_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s21" value="same"> Same</label>
+<label><input type="radio" name="s21" value="different"> Different</label>
+<label><input type="radio" name="s21" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p21" value="no_place"> No place</label>
+<label><input type="radio" name="p21" value="same_place"> Same place</label>
+<label><input type="radio" name="p21" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 22</b><div class="imgs"><img src="img/item_022_a.jpg"><img src="img/item_022_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s22" value="same"> Same</label>
+<label><input type="radio" name="s22" value="different"> Different</label>
+<label><input type="radio" name="s22" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p22" value="no_place"> No place</label>
+<label><input type="radio" name="p22" value="same_place"> Same place</label>
+<label><input type="radio" name="p22" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 23</b><div class="imgs"><img src="img/item_023_a.jpg"><img src="img/item_023_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s23" value="same"> Same</label>
+<label><input type="radio" name="s23" value="different"> Different</label>
+<label><input type="radio" name="s23" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p23" value="no_place"> No place</label>
+<label><input type="radio" name="p23" value="same_place"> Same place</label>
+<label><input type="radio" name="p23" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 24</b><div class="imgs"><img src="img/item_024_a.jpg"><img src="img/item_024_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s24" value="same"> Same</label>
+<label><input type="radio" name="s24" value="different"> Different</label>
+<label><input type="radio" name="s24" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p24" value="no_place"> No place</label>
+<label><input type="radio" name="p24" value="same_place"> Same place</label>
+<label><input type="radio" name="p24" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 25</b><div class="imgs"><img src="img/item_025_a.jpg"><img src="img/item_025_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s25" value="same"> Same</label>
+<label><input type="radio" name="s25" value="different"> Different</label>
+<label><input type="radio" name="s25" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p25" value="no_place"> No place</label>
+<label><input type="radio" name="p25" value="same_place"> Same place</label>
+<label><input type="radio" name="p25" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 26</b><div class="imgs"><img src="img/item_026_a.jpg"><img src="img/item_026_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s26" value="same"> Same</label>
+<label><input type="radio" name="s26" value="different"> Different</label>
+<label><input type="radio" name="s26" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p26" value="no_place"> No place</label>
+<label><input type="radio" name="p26" value="same_place"> Same place</label>
+<label><input type="radio" name="p26" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 27</b><div class="imgs"><img src="img/item_027_a.jpg"><img src="img/item_027_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s27" value="same"> Same</label>
+<label><input type="radio" name="s27" value="different"> Different</label>
+<label><input type="radio" name="s27" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p27" value="no_place"> No place</label>
+<label><input type="radio" name="p27" value="same_place"> Same place</label>
+<label><input type="radio" name="p27" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 28</b><div class="imgs"><img src="img/item_028_a.jpg"><img src="img/item_028_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s28" value="same"> Same</label>
+<label><input type="radio" name="s28" value="different"> Different</label>
+<label><input type="radio" name="s28" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p28" value="no_place"> No place</label>
+<label><input type="radio" name="p28" value="same_place"> Same place</label>
+<label><input type="radio" name="p28" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 29</b><div class="imgs"><img src="img/item_029_a.jpg"><img src="img/item_029_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s29" value="same"> Same</label>
+<label><input type="radio" name="s29" value="different"> Different</label>
+<label><input type="radio" name="s29" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p29" value="no_place"> No place</label>
+<label><input type="radio" name="p29" value="same_place"> Same place</label>
+<label><input type="radio" name="p29" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 30</b><div class="imgs"><img src="img/item_030_a.jpg"><img src="img/item_030_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s30" value="same"> Same</label>
+<label><input type="radio" name="s30" value="different"> Different</label>
+<label><input type="radio" name="s30" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p30" value="no_place"> No place</label>
+<label><input type="radio" name="p30" value="same_place"> Same place</label>
+<label><input type="radio" name="p30" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 31</b><div class="imgs"><img src="img/item_031_a.jpg"><img src="img/item_031_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s31" value="same"> Same</label>
+<label><input type="radio" name="s31" value="different"> Different</label>
+<label><input type="radio" name="s31" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p31" value="no_place"> No place</label>
+<label><input type="radio" name="p31" value="same_place"> Same place</label>
+<label><input type="radio" name="p31" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 32</b><div class="imgs"><img src="img/item_032_a.jpg"><img src="img/item_032_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s32" value="same"> Same</label>
+<label><input type="radio" name="s32" value="different"> Different</label>
+<label><input type="radio" name="s32" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p32" value="no_place"> No place</label>
+<label><input type="radio" name="p32" value="same_place"> Same place</label>
+<label><input type="radio" name="p32" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 33</b><div class="imgs"><img src="img/item_033_a.jpg"><img src="img/item_033_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s33" value="same"> Same</label>
+<label><input type="radio" name="s33" value="different"> Different</label>
+<label><input type="radio" name="s33" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p33" value="no_place"> No place</label>
+<label><input type="radio" name="p33" value="same_place"> Same place</label>
+<label><input type="radio" name="p33" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 34</b><div class="imgs"><img src="img/item_034_a.jpg"><img src="img/item_034_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s34" value="same"> Same</label>
+<label><input type="radio" name="s34" value="different"> Different</label>
+<label><input type="radio" name="s34" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p34" value="no_place"> No place</label>
+<label><input type="radio" name="p34" value="same_place"> Same place</label>
+<label><input type="radio" name="p34" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 35</b><div class="imgs"><img src="img/item_035_a.jpg"><img src="img/item_035_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s35" value="same"> Same</label>
+<label><input type="radio" name="s35" value="different"> Different</label>
+<label><input type="radio" name="s35" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p35" value="no_place"> No place</label>
+<label><input type="radio" name="p35" value="same_place"> Same place</label>
+<label><input type="radio" name="p35" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 36</b><div class="imgs"><img src="img/item_036_a.jpg"><img src="img/item_036_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s36" value="same"> Same</label>
+<label><input type="radio" name="s36" value="different"> Different</label>
+<label><input type="radio" name="s36" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p36" value="no_place"> No place</label>
+<label><input type="radio" name="p36" value="same_place"> Same place</label>
+<label><input type="radio" name="p36" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 37</b><div class="imgs"><img src="img/item_037_a.jpg"><img src="img/item_037_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s37" value="same"> Same</label>
+<label><input type="radio" name="s37" value="different"> Different</label>
+<label><input type="radio" name="s37" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p37" value="no_place"> No place</label>
+<label><input type="radio" name="p37" value="same_place"> Same place</label>
+<label><input type="radio" name="p37" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 38</b><div class="imgs"><img src="img/item_038_a.jpg"><img src="img/item_038_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s38" value="same"> Same</label>
+<label><input type="radio" name="s38" value="different"> Different</label>
+<label><input type="radio" name="s38" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p38" value="no_place"> No place</label>
+<label><input type="radio" name="p38" value="same_place"> Same place</label>
+<label><input type="radio" name="p38" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 39</b><div class="imgs"><img src="img/item_039_a.jpg"><img src="img/item_039_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s39" value="same"> Same</label>
+<label><input type="radio" name="s39" value="different"> Different</label>
+<label><input type="radio" name="s39" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p39" value="no_place"> No place</label>
+<label><input type="radio" name="p39" value="same_place"> Same place</label>
+<label><input type="radio" name="p39" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 40</b><div class="imgs"><img src="img/item_040_a.jpg"><img src="img/item_040_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s40" value="same"> Same</label>
+<label><input type="radio" name="s40" value="different"> Different</label>
+<label><input type="radio" name="s40" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p40" value="no_place"> No place</label>
+<label><input type="radio" name="p40" value="same_place"> Same place</label>
+<label><input type="radio" name="p40" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 41</b><div class="imgs"><img src="img/item_041_a.jpg"><img src="img/item_041_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s41" value="same"> Same</label>
+<label><input type="radio" name="s41" value="different"> Different</label>
+<label><input type="radio" name="s41" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p41" value="no_place"> No place</label>
+<label><input type="radio" name="p41" value="same_place"> Same place</label>
+<label><input type="radio" name="p41" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 42</b><div class="imgs"><img src="img/item_042_a.jpg"><img src="img/item_042_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s42" value="same"> Same</label>
+<label><input type="radio" name="s42" value="different"> Different</label>
+<label><input type="radio" name="s42" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p42" value="no_place"> No place</label>
+<label><input type="radio" name="p42" value="same_place"> Same place</label>
+<label><input type="radio" name="p42" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 43</b><div class="imgs"><img src="img/item_043_a.jpg"><img src="img/item_043_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s43" value="same"> Same</label>
+<label><input type="radio" name="s43" value="different"> Different</label>
+<label><input type="radio" name="s43" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p43" value="no_place"> No place</label>
+<label><input type="radio" name="p43" value="same_place"> Same place</label>
+<label><input type="radio" name="p43" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 44</b><div class="imgs"><img src="img/item_044_a.jpg"><img src="img/item_044_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s44" value="same"> Same</label>
+<label><input type="radio" name="s44" value="different"> Different</label>
+<label><input type="radio" name="s44" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p44" value="no_place"> No place</label>
+<label><input type="radio" name="p44" value="same_place"> Same place</label>
+<label><input type="radio" name="p44" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 45</b><div class="imgs"><img src="img/item_045_a.jpg"><img src="img/item_045_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s45" value="same"> Same</label>
+<label><input type="radio" name="s45" value="different"> Different</label>
+<label><input type="radio" name="s45" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p45" value="no_place"> No place</label>
+<label><input type="radio" name="p45" value="same_place"> Same place</label>
+<label><input type="radio" name="p45" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 46</b><div class="imgs"><img src="img/item_046_a.jpg"><img src="img/item_046_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s46" value="same"> Same</label>
+<label><input type="radio" name="s46" value="different"> Different</label>
+<label><input type="radio" name="s46" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p46" value="no_place"> No place</label>
+<label><input type="radio" name="p46" value="same_place"> Same place</label>
+<label><input type="radio" name="p46" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 47</b><div class="imgs"><img src="img/item_047_a.jpg"><img src="img/item_047_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s47" value="same"> Same</label>
+<label><input type="radio" name="s47" value="different"> Different</label>
+<label><input type="radio" name="s47" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p47" value="no_place"> No place</label>
+<label><input type="radio" name="p47" value="same_place"> Same place</label>
+<label><input type="radio" name="p47" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 48</b><div class="imgs"><img src="img/item_048_a.jpg"><img src="img/item_048_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s48" value="same"> Same</label>
+<label><input type="radio" name="s48" value="different"> Different</label>
+<label><input type="radio" name="s48" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p48" value="no_place"> No place</label>
+<label><input type="radio" name="p48" value="same_place"> Same place</label>
+<label><input type="radio" name="p48" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 49</b><div class="imgs"><img src="img/item_049_a.jpg"><img src="img/item_049_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s49" value="same"> Same</label>
+<label><input type="radio" name="s49" value="different"> Different</label>
+<label><input type="radio" name="s49" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p49" value="no_place"> No place</label>
+<label><input type="radio" name="p49" value="same_place"> Same place</label>
+<label><input type="radio" name="p49" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 50</b><div class="imgs"><img src="img/item_050_a.jpg"><img src="img/item_050_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s50" value="same"> Same</label>
+<label><input type="radio" name="s50" value="different"> Different</label>
+<label><input type="radio" name="s50" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p50" value="no_place"> No place</label>
+<label><input type="radio" name="p50" value="same_place"> Same place</label>
+<label><input type="radio" name="p50" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 51</b><div class="imgs"><img src="img/item_051_a.jpg"><img src="img/item_051_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s51" value="same"> Same</label>
+<label><input type="radio" name="s51" value="different"> Different</label>
+<label><input type="radio" name="s51" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p51" value="no_place"> No place</label>
+<label><input type="radio" name="p51" value="same_place"> Same place</label>
+<label><input type="radio" name="p51" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 52</b><div class="imgs"><img src="img/item_052_a.jpg"><img src="img/item_052_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s52" value="same"> Same</label>
+<label><input type="radio" name="s52" value="different"> Different</label>
+<label><input type="radio" name="s52" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p52" value="no_place"> No place</label>
+<label><input type="radio" name="p52" value="same_place"> Same place</label>
+<label><input type="radio" name="p52" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 53</b><div class="imgs"><img src="img/item_053_a.jpg"><img src="img/item_053_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s53" value="same"> Same</label>
+<label><input type="radio" name="s53" value="different"> Different</label>
+<label><input type="radio" name="s53" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p53" value="no_place"> No place</label>
+<label><input type="radio" name="p53" value="same_place"> Same place</label>
+<label><input type="radio" name="p53" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 54</b><div class="imgs"><img src="img/item_054_a.jpg"><img src="img/item_054_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s54" value="same"> Same</label>
+<label><input type="radio" name="s54" value="different"> Different</label>
+<label><input type="radio" name="s54" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p54" value="no_place"> No place</label>
+<label><input type="radio" name="p54" value="same_place"> Same place</label>
+<label><input type="radio" name="p54" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 55</b><div class="imgs"><img src="img/item_055_a.jpg"><img src="img/item_055_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s55" value="same"> Same</label>
+<label><input type="radio" name="s55" value="different"> Different</label>
+<label><input type="radio" name="s55" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p55" value="no_place"> No place</label>
+<label><input type="radio" name="p55" value="same_place"> Same place</label>
+<label><input type="radio" name="p55" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 56</b><div class="imgs"><img src="img/item_056_a.jpg"><img src="img/item_056_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s56" value="same"> Same</label>
+<label><input type="radio" name="s56" value="different"> Different</label>
+<label><input type="radio" name="s56" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p56" value="no_place"> No place</label>
+<label><input type="radio" name="p56" value="same_place"> Same place</label>
+<label><input type="radio" name="p56" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 57</b><div class="imgs"><img src="img/item_057_a.jpg"><img src="img/item_057_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s57" value="same"> Same</label>
+<label><input type="radio" name="s57" value="different"> Different</label>
+<label><input type="radio" name="s57" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p57" value="no_place"> No place</label>
+<label><input type="radio" name="p57" value="same_place"> Same place</label>
+<label><input type="radio" name="p57" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 58</b><div class="imgs"><img src="img/item_058_a.jpg"><img src="img/item_058_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s58" value="same"> Same</label>
+<label><input type="radio" name="s58" value="different"> Different</label>
+<label><input type="radio" name="s58" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p58" value="no_place"> No place</label>
+<label><input type="radio" name="p58" value="same_place"> Same place</label>
+<label><input type="radio" name="p58" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 59</b><div class="imgs"><img src="img/item_059_a.jpg"><img src="img/item_059_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s59" value="same"> Same</label>
+<label><input type="radio" name="s59" value="different"> Different</label>
+<label><input type="radio" name="s59" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p59" value="no_place"> No place</label>
+<label><input type="radio" name="p59" value="same_place"> Same place</label>
+<label><input type="radio" name="p59" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 60</b><div class="imgs"><img src="img/item_060_a.jpg"><img src="img/item_060_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s60" value="same"> Same</label>
+<label><input type="radio" name="s60" value="different"> Different</label>
+<label><input type="radio" name="s60" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p60" value="no_place"> No place</label>
+<label><input type="radio" name="p60" value="same_place"> Same place</label>
+<label><input type="radio" name="p60" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 61</b><div class="imgs"><img src="img/item_061_a.jpg"><img src="img/item_061_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s61" value="same"> Same</label>
+<label><input type="radio" name="s61" value="different"> Different</label>
+<label><input type="radio" name="s61" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p61" value="no_place"> No place</label>
+<label><input type="radio" name="p61" value="same_place"> Same place</label>
+<label><input type="radio" name="p61" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 62</b><div class="imgs"><img src="img/item_062_a.jpg"><img src="img/item_062_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s62" value="same"> Same</label>
+<label><input type="radio" name="s62" value="different"> Different</label>
+<label><input type="radio" name="s62" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p62" value="no_place"> No place</label>
+<label><input type="radio" name="p62" value="same_place"> Same place</label>
+<label><input type="radio" name="p62" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 63</b><div class="imgs"><img src="img/item_063_a.jpg"><img src="img/item_063_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s63" value="same"> Same</label>
+<label><input type="radio" name="s63" value="different"> Different</label>
+<label><input type="radio" name="s63" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p63" value="no_place"> No place</label>
+<label><input type="radio" name="p63" value="same_place"> Same place</label>
+<label><input type="radio" name="p63" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 64</b><div class="imgs"><img src="img/item_064_a.jpg"><img src="img/item_064_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s64" value="same"> Same</label>
+<label><input type="radio" name="s64" value="different"> Different</label>
+<label><input type="radio" name="s64" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p64" value="no_place"> No place</label>
+<label><input type="radio" name="p64" value="same_place"> Same place</label>
+<label><input type="radio" name="p64" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 65</b><div class="imgs"><img src="img/item_065_a.jpg"><img src="img/item_065_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s65" value="same"> Same</label>
+<label><input type="radio" name="s65" value="different"> Different</label>
+<label><input type="radio" name="s65" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p65" value="no_place"> No place</label>
+<label><input type="radio" name="p65" value="same_place"> Same place</label>
+<label><input type="radio" name="p65" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 66</b><div class="imgs"><img src="img/item_066_a.jpg"><img src="img/item_066_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s66" value="same"> Same</label>
+<label><input type="radio" name="s66" value="different"> Different</label>
+<label><input type="radio" name="s66" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p66" value="no_place"> No place</label>
+<label><input type="radio" name="p66" value="same_place"> Same place</label>
+<label><input type="radio" name="p66" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 67</b><div class="imgs"><img src="img/item_067_a.jpg"><img src="img/item_067_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s67" value="same"> Same</label>
+<label><input type="radio" name="s67" value="different"> Different</label>
+<label><input type="radio" name="s67" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p67" value="no_place"> No place</label>
+<label><input type="radio" name="p67" value="same_place"> Same place</label>
+<label><input type="radio" name="p67" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 68</b><div class="imgs"><img src="img/item_068_a.jpg"><img src="img/item_068_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s68" value="same"> Same</label>
+<label><input type="radio" name="s68" value="different"> Different</label>
+<label><input type="radio" name="s68" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p68" value="no_place"> No place</label>
+<label><input type="radio" name="p68" value="same_place"> Same place</label>
+<label><input type="radio" name="p68" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 69</b><div class="imgs"><img src="img/item_069_a.jpg"><img src="img/item_069_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s69" value="same"> Same</label>
+<label><input type="radio" name="s69" value="different"> Different</label>
+<label><input type="radio" name="s69" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p69" value="no_place"> No place</label>
+<label><input type="radio" name="p69" value="same_place"> Same place</label>
+<label><input type="radio" name="p69" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 70</b><div class="imgs"><img src="img/item_070_a.jpg"><img src="img/item_070_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s70" value="same"> Same</label>
+<label><input type="radio" name="s70" value="different"> Different</label>
+<label><input type="radio" name="s70" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p70" value="no_place"> No place</label>
+<label><input type="radio" name="p70" value="same_place"> Same place</label>
+<label><input type="radio" name="p70" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 71</b><div class="imgs"><img src="img/item_071_a.jpg"><img src="img/item_071_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s71" value="same"> Same</label>
+<label><input type="radio" name="s71" value="different"> Different</label>
+<label><input type="radio" name="s71" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p71" value="no_place"> No place</label>
+<label><input type="radio" name="p71" value="same_place"> Same place</label>
+<label><input type="radio" name="p71" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 72</b><div class="imgs"><img src="img/item_072_a.jpg"><img src="img/item_072_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s72" value="same"> Same</label>
+<label><input type="radio" name="s72" value="different"> Different</label>
+<label><input type="radio" name="s72" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p72" value="no_place"> No place</label>
+<label><input type="radio" name="p72" value="same_place"> Same place</label>
+<label><input type="radio" name="p72" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 73</b><div class="imgs"><img src="img/item_073_a.jpg"><img src="img/item_073_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s73" value="same"> Same</label>
+<label><input type="radio" name="s73" value="different"> Different</label>
+<label><input type="radio" name="s73" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p73" value="no_place"> No place</label>
+<label><input type="radio" name="p73" value="same_place"> Same place</label>
+<label><input type="radio" name="p73" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 74</b><div class="imgs"><img src="img/item_074_a.jpg"><img src="img/item_074_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s74" value="same"> Same</label>
+<label><input type="radio" name="s74" value="different"> Different</label>
+<label><input type="radio" name="s74" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p74" value="no_place"> No place</label>
+<label><input type="radio" name="p74" value="same_place"> Same place</label>
+<label><input type="radio" name="p74" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 75</b><div class="imgs"><img src="img/item_075_a.jpg"><img src="img/item_075_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s75" value="same"> Same</label>
+<label><input type="radio" name="s75" value="different"> Different</label>
+<label><input type="radio" name="s75" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p75" value="no_place"> No place</label>
+<label><input type="radio" name="p75" value="same_place"> Same place</label>
+<label><input type="radio" name="p75" value="diff_place"> Different places</label></div></div>
+<div class="item"><b>Item 76</b><div class="imgs"><img src="img/item_076_a.jpg"><img src="img/item_076_b.jpg"></div>
+<div class="q">Scene: <label><input type="radio" name="s76" value="same"> Same</label>
+<label><input type="radio" name="s76" value="different"> Different</label>
+<label><input type="radio" name="s76" value="cant_tell"> Can't tell</label></div>
+<div class="q">Place: <label><input type="radio" name="p76" value="no_place"> No place</label>
+<label><input type="radio" name="p76" value="same_place"> Same place</label>
+<label><input type="radio" name="p76" value="diff_place"> Different places</label></div></div>
+<script>
+const N=76, KEY="recheck_labels";
+const st=JSON.parse(localStorage.getItem(KEY)||"{}");
+function upd(){document.getElementById("count").textContent=Object.keys(st).filter(k=>k.startsWith("s")&&st["p"+k.slice(1)]).length+" / "+N+" complete  ";}
+document.querySelectorAll("input[type=radio]").forEach(r=>{
+  if(st[r.name]===r.value)r.checked=true;
+  r.onchange=()=>{st[r.name]=r.value;localStorage.setItem(KEY,JSON.stringify(st));upd();};
+});
+function save(){
+  let rows=["item,scene,place"];for(let i=1;i<=N;i++)rows.push(i+","+(st["s"+i]||"")+","+(st["p"+i]||""));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")+"\n"],{type:"text/csv"}));
+  a.download="labels_recheck.csv";a.click();
+}
+upd();
+</script>
