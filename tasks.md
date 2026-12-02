@@ -232,9 +232,15 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
 
 ## 9. Retrieval version
 
-- [ ] For each anchor on the test movies, rank a pool of shots from its scene and from other scenes in the movie.
+- [x] For each anchor on the test movies, rank a pool of shots from its scene and from other scenes in the movie.
       Report recall@k and mAP for DINO, CLIP, concat and the thresholded-similarity baseline. Use the frozen final models (7b), and
       note it needs scores for pools of shots that may lack features (features exist only for shots in pairs.csv): extract the pool shots first.
+      Done 2026-12-02 (`scripts/run_task9.sh`, `build_retrieval_pool.py`, `retrieval.py`, `results/retrieval.md`, per-anchor `results/retrieval.csv`). Pool = all 105,420 labeled shots of the 64 test movies (features extracted into `features_pool/`),
+      anchors = up to 100 per movie from scenes with 2+ shots (6,400), pool per anchor = the rest of the movie (median 1,541 shots). The `_fb` models were retrained with `--save-model` (identical to the old preds, max logit difference 0.000).
+      mAP / hit@1: DINO+CLIP `_fb` 0.338 / 0.748, DINO `_fb` 0.319 / 0.740, Qwen `_fb` 0.311 / 0.690, CLIP `_fb` 0.244 / 0.655; cosine DINO 0.275 / 0.734, CLIP 0.206 / 0.638, Qwen 0.254 / 0.695; random 0.039 / 0.037; temporal reference (not a model) 0.836 / 0.940.
+      Qwen `_fb` is clearly below DINO+CLIP `_fb` here (mAP -0.027, hit@1 -0.058), the reverse of the pair task. VLM and histogram baselines not run (reasons in the file).
+      Failure analysis (`scripts/retrieval_failures.py`, `results/retrieval_failures/`): hit@1 fails on 0.252 of anchors, 85.2% with a far-scene shot on top (adjacent scene 14.8%); by eye 14 of 40 recurring element, 9 lookalike, 8 label in doubt, 5 no place, 4 scene made of unrelated shots. Human review done (one annotator, all 40 blind): same 19, different 11, unsure 10; 6 of my 8 label-in-doubt calls confirmed, 13 of my other 32 also called same. Person-judged hit@1 roughly 0.87 (0.83 to 0.91) against 0.748 by the labels, top-1 only.
+      Scene-weighted rerun done (`results/retrieval_scene.md`, 5,201 anchors): DINO+CLIP `_fb` mAP 0.282 / hit@1 0.539, DINO 0.263 / 0.521, Qwen 0.264 / 0.499, CLIP 0.202 / 0.456, cosine DINO 0.229 / 0.516, random 0.015 / 0.010. Same order as the shot-weighted table, lower numbers. Color near-duplicates (>= 0.80) are 0.063 of failures (`dup_check.md`).
 
 ## 10. Human check and error analysis
 
@@ -267,7 +273,8 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
 
 ## Needs the user
 
-- [ ] Ask the instructor: does "setting" mean the same scene segment or the same physical place? (current assumption: scene segment)
+- [x] Ask the instructor: does "setting" mean the same scene segment or the same physical place? Settled by the user 2026-12-02: same scene segment. No question sent, see NOTES.
+      Evidence now (2026-12-02): an annotator called 19 of 40 retrieval failures the same scene, including 3 over 1,000 shots away, consistent with a place reading. MovieNet has no place identity label (place_tag is a type, 0.324 of scenes; story segments do not explain the calls), see NOTES.
 - [x] The 100-pair human labeling (task 10). Done, both sheets returned.
 - [x] Confirm 5 seeds instead of 3 for task 6: the user said use 5.
 - [ ] Optional: name one headline near-identical cutoff for the write-up. Task 7 reports the whole sweep, so this is not blocking.

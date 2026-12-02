@@ -28,3 +28,4 @@ __pycache__/
 
 # Logs
 *.log
+/results/task9/

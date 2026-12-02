@@ -328,3 +328,51 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
 - Headline model = highest val AUC among the learned `_fb` models, decided on val, not test. Tie-break: if the gap is under about 0.005 val AUC, take the simpler or cheaper model.
 - Applied: Qwen `_fb` (val AUC 0.8292) is the headline, DINO+CLIP `_fb` (0.8285) is a tie by this rule and is reported next to it. By the tie-break DINO+CLIP is the cheaper model, so say both in the write-up and do not claim Qwen is better.
 - All finalists stay in the test tables (`results/eval.md`), the headline is only a label. The task 10 error sample used Qwen `_fb`, chosen before this rule, and the model choice is the same under it.
+
+## Task 9: retrieval (2026-12-02, `results/retrieval.md`, `scripts/run_task9.sh`)
+
+- Setup written before any result: anchors = shots of scenes with 2 or more shots, at most 100 per movie (seed 0), pool = every other scene-labeled shot of the same test movie, relevant = the anchor's scene mates. Metrics AP/mAP and hit@1/5/10, bootstrap by movie.
+  Anchors are drawn by shot, so long scenes dominate (0.83 of anchors are in scenes of 11+ shots). A scene-weighted draw would put more weight on short scenes and was not run.
+- Pool features: DINO, CLIP, Qwen for all 105,420 labeled test shots in `features_pool/` (new root, the old cache is untouched). A pool shot's feature equals the cached one (cosine 0.9999999 on a pilot movie).
+- Models: the four `_fb` families retrained with the frozen task 6 config and `--save-model` (weights in `results/task9/model_*.pt`, gitignored, regenerate with `scripts/run_task9.sh train`). Retrain is deterministic: the 5-seed test AUC and every logit equal the old preds
+  (max |dlogit| 0.000). Scoring a known pair through the pool-feature path matches the saved score to 0.0000 for DINO, CLIP, DINO+CLIP and to 0.125 logits for Qwen (bf16 batch effect, see Lessons).
+- Results: see tasks.md and `results/retrieval.md`. DINO+CLIP `_fb` is best (mAP 0.338, hit@1 0.748), Qwen `_fb` is clearly lower (0.311, 0.690), the opposite of the pair task order. The learned models beat cosine on mAP (+0.037 to +0.057) but not on hit@1 (DINO +0.006, Qwen -0.005, inside 0).
+  The temporal reference (rank by shot-index distance) reaches mAP 0.836, so appearance ranks scene mates far below what the order of the film gives.
+- Headline rule (2026-12-02, val AUC on pairs) is unchanged: it was set for the pair task. Retrieval is reported next to it, and the model was not picked by retrieval numbers.
+- Not run: zero-shot VLM (10.5M pairs in total, about 165k per movie, roughly 0.2 s per pair for both frame orders), histogram baseline (no pool histograms), place family (98 movies only).
+
+### Task 9 follow-up: retrieval failures (2026-12-02, `results/retrieval_failures/failures.md`, `scripts/retrieval_failures.py`)
+
+- DINO+CLIP `_fb`, same 6,400 anchors. hit@1 fails on 1,612 anchors (0.252). In 85.2% of those the wrong top-1 is from a far scene, 14.8% from an adjacent scene. Top 10 composition: same scene 0.492 (chance 0.034), adjacent scene 0.044 (0.023), far scene 0.464 (0.943).
+  So the model is strongly scene-aware and the failures are not mostly boundary confusions between neighbors. hit@1 failure rate falls from 0.858 (1 scene mate) to 0.193 (10+).
+- By eye, 40 random hit@1 failures, one rater: recurring element (same character, prop, set or reused footage in another scene) 14, lookalike 9, label in doubt 8, no place in view 5, scene made of visually unrelated shots 4.
+  Wrong top-1 within 20 shots of the anchor: 0.203 of failures, in line with the 8 of 40 label-in-doubt calls. A human second look at that call is requested (`results/retrieval_failures/README.md`).
+- The 16 low-AP anchors with a correct top-1 (`sheet_deep_*.jpg`) show the same pattern: scene mates mixed with the same actors or sets from other scenes, some only 10 to 15 shots away across a short scene. Looked at, not counted.
+
+### Task 9 follow-up: scene-weighted anchors and a color floor on label noise (2026-12-02)
+
+- Scene-weighted draw (`retrieval.py --anchor-sampling scene`, `results/retrieval_scene.md`): pick scenes with 2+ shots uniformly (at most 100 per movie), then one shot each, 5,201 anchors. The default `shot` mode was re-run on 2 movies and gives the same anchors and metrics (max difference 0.0).
+  DINO+CLIP `_fb` hit@1 0.539, mAP 0.282 (shot-weighted 0.748 and 0.338): short scenes are much harder, so the shot-weighted numbers overstate a typical scene. Model order and the MLP-vs-cosine pattern are unchanged. Both tables go in the write-up.
+- Near-identical floor (`results/retrieval_failures/dup_check.md`, `scripts/failures_dup_check.py`): share of the 1,612 hit@1 failures whose wrong top-1 has HSV histogram similarity with the anchor of at least 0.80 is 0.063, at least 0.90 is 0.016 (random far shot: 0.001 and 0.000). Color-identical frames explain a small part of the failures,
+  well below the 8 of 40 (0.20) I called label in doubt by eye, so most of those are same-moment frames that differ in color. The human second look on the 40 items settles it.
+- MovieNet character ids cover too few shots to check the recurring-element category: 10,671 of 105,420 pool shots (0.101) have an `nm…` id on `img_1`, and only 24 of 1,612 failures have one on both the anchor and the wrong top-1.
+
+### Human second look at the 40 retrieval failures (2026-12-02, `results/retrieval_failures/failures.md`)
+
+- One annotator, blind to my categories, 40 random hit@1 failures: same 19, different 11, unsure 10. Share `same` 0.475 (95% CI 0.315 to 0.639). I had called 8 label in doubt (0.20); the annotator agreed on 6 of them and called 13 of my other 32 `same` (kappa 0.227). My by-eye count was too low.
+- The `same` calls are on far scenes too (16 of 34 far-scene items, 3 of 6 adjacent), three of them over 1,000 shots away. Consistent with a place-based reading of "same scene" (the instructor question stays open), not proven: the annotator was not asked which they used.
+- If this share held for all failures, a person-judged hit@1 of DINO+CLIP `_fb` would be about 0.868 (0.827 to 0.909) instead of 0.748, top-1 only, no statement on mAP. Treat as a rough bound: one annotator, 40 items.
+- Caveat for task 10: the error analysis of 50 pair errors (`results/error_analysis.md`) counted label in doubt as 5 of 50 by my eye alone. By this result it is probably an undercount there too. Not re-checked by a human.
+- Write-up: say the retrieval numbers are against MovieNet scene segments, and that a person accepts a large share of the top-ranked wrong shots as the same scene or place.
+
+### Can MovieNet annotations define "same physical place"? (2026-12-02, checked after the 40-item human review)
+
+- `place_tag` is a place TYPE from a fixed vocabulary (top tags: meeting room, living room, road, forest jungle and canyon, bedroom), a list per scene, not a place identity: two different living rooms share the tag. It exists on 13,700 of 42,281 scenes (0.324) in 111 of 318 movies, 1,733 distinct tag lists. It cannot label "same physical place", and it covers a third of the data.
+- `story` segments (4,145 over the 318 movies, about 13 per movie, with shot range, description, subtitles) are coarser story units. They do not explain the human `same` calls on the 40 retrieval failures: the wrong top-1 is in the same story segment as the anchor for only 8 of 38 items (5 of them called `same`), and 12 of the 17 `same` calls are in different story segments. Not a usable proxy for place.
+- So a place-based label needs new human labels. Options and the instructor question are in tasks.md. The label stays scene segment (decision of 2026-11-29) until the instructor answers.
+
+## Decision confirmed (2026-12-02): the target is the same scene segment
+
+- The user confirmed that "same setting" in the proposal means the same MovieNet scene segment, not the same physical place. All training, pair labels, retrieval relevance and metrics use segments (as already assumed since 2026-11-29). No instructor question is needed.
+- Consequence for the write-up: a person accepts many wrong top-1 retrieval shots as the same scene or place (19 same, 11 different, 10 unsure of 40, one annotator, `results/retrieval_failures/failures.md`). Report this as a limitation of the label, with the rough person-judged hit@1 of about 0.87 (0.83 to 0.91) next to the 0.748 by the labels, top-1 only.
+- Nothing is retrained or rescored because of this.

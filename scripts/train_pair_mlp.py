@@ -5,7 +5,7 @@ Usage:
   python3 -I scripts/train_pair_mlp.py --pairs data/pairs.csv --features-root features --features dino --name dino \
       --seeds 0 1 2 3 4 --out-dir results [--hidden 256 --dropout 0.1 --lr 1e-3 --wd 1e-2 --epochs 30 --batch-size 256
       --noise 0.5 --in-drop 0.2 --fresh-pairs --center]   (the last four are the task 6 fallbacks (a), (b), (c))
-(writes <out-dir>/preds_<name>_<seed>.csv, curves_<name>_<seed>.csv and preds_<name>_<seed>.json for every seed;
+(writes <out-dir>/preds_<name>_<seed>.csv, with --save-model also model_<name>_<seed>.pt, curves_<name>_<seed>.csv and preds_<name>_<seed>.json for every seed;
  --hidden 0 is a logistic regression on the same standardized pair features.)
 
 Trains on the main-set TRAIN pairs only (main=1, split=train). Features are L2-normalized per family at load time and
@@ -267,6 +267,7 @@ def main() -> None:
     ap.add_argument("--score-on", nargs="*", default=[], metavar="TAG=ROOT",
                     help="task 8: after training also score the trained model on the same pairs from another features root "
                          "(e.g. person=features_person), written as preds_<name>_on_<tag>_<seed>.csv; nothing is retrained or re-chosen")
+    ap.add_argument("--save-model", action="store_true", help="task 9: also write model_<name>_<seed>.pt (best-epoch weights, for scoring new pairs)")
     ap.add_argument("--out-dir", required=True, type=Path)
     a = ap.parse_args()
 
@@ -285,6 +286,9 @@ def main() -> None:
         model, curves, best = fit(d, a.hidden, a.dropout, a.lr, a.wd, a.epochs, a.batch_size, seed,
                                   noise=a.noise, in_drop=a.in_drop, fresh=a.fresh_pairs)
         train_s = time.time() - t_train
+        if a.save_model:  # state holds the train-pair standardization (mu, sd), so the file alone reproduces the scores
+            torch.save({"state": model.state_dict(), "dim": d.feats.shape[1], "hidden": a.hidden, "features": a.features,
+                        "epoch": best["epoch"]}, f"{a.out_dir}/model_{a.name}_{seed}.pt")
         # the model is scored on its own features and on every --score-on root, with the same pair rows
         for tag, dd in {"": d, **{f"_on_{t}": v for t, v in others.items()}}.items():
             score = predict(model, dd.feats.to(dev), dd.ia.to(dev), dd.ib.to(dev)).cpu().numpy()

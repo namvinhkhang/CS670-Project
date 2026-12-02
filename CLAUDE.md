@@ -157,7 +157,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-11-29, after task 8b)
+## Status and plan (updated 2026-12-02, after tasks 9 and 10)
 
 Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Last commit c64c133 (task 8, 7b detector slices) plus a follow-up commit with the 8b scripts and docs, if the user has asked for it (check `git log`).
 Uncommitted until then (task 8b): `run_task8b.sh`, `eval_slice_contrast.py`, new modes in `blackout.py`, `--tol` in `eval_blackout.py`, `results/blackout_b*`, `results/blackout_q*`, `results/slice_contrast.csv`, NOTES, tasks and CLAUDE edits; `results/task8b/`, `task8q/` preds stay untracked.
@@ -181,9 +181,17 @@ With detector boxes the earlier slice readings changed: wide+close is the lowest
 Plan changes decided with the user: 5 seeds instead of 3 (tell the user to update the proposal); order task 7 before, then all fallbacks alone and combined
 (screened on DINO by val AUC), then task 7 after. Shot-scale and people slices in `eval.md` sections 1 to 3 use MovieNet `img_1` boxes (27% of pairs); `eval_det_slices.md` repeats them with detector boxes (79%).
 
-What is next (details in `tasks.md`): the user stops here for the human check (task 10, 100-pair labeling sheet). After that task 9 retrieval with the frozen `_fb`
-models; task 10 error analysis; follow-ups (optional: a targeted blackout, largest person only or a score cutoff of 0.8, since the current one is too heavy to isolate people), CLIP full frame, all-train-shot extraction, learning curve, Colab; write-up.
-Decided 2026-11-29: the label stays scene segment (see NOTES). Open questions for the user: whether to build the Colab fallback.
+Task 10 (done 2026-12-02): human check on 100 test pairs, two annotators, accuracy on answered items A 0.750, B 0.793, same 75 items as the models: A 0.747, B 0.813, Qwen `_fb` 0.760, DINO+CLIP `_fb` 0.747, VLM 0.707 (a tie at that sample size), kappa 0.757 (`results/human_check/scores.md`).
+Error analysis of 50 random Qwen `_fb` errors, one rater: close-up or no place in view 23, unrelated content in one scene label 9, returning place 7, true miss 6, label in doubt 5 (`results/error_analysis.md`).
+Headline model rule (2026-12-02): highest val AUC on pairs, tie within 0.005 goes to the simpler model: Qwen `_fb` with DINO+CLIP `_fb` tied (see NOTES).
+Task 9 (done 2026-12-02, `results/retrieval.md`): whole-movie pool, 6,400 anchors on 64 test movies. DINO+CLIP `_fb` mAP 0.338 / hit@1 0.748, DINO 0.319 / 0.740, Qwen 0.311 / 0.690, CLIP 0.244 / 0.655, cosine DINO 0.275 / 0.734, random 0.039 / 0.037, temporal reference 0.836 / 0.940.
+`_fb` weights now exist (`results/task9/model_*.pt`, gitignored), pool features in `features_pool/` (105,420 test shots, DINO, CLIP, Qwen).
+Scene-weighted retrieval (`results/retrieval_scene.md`): DINO+CLIP `_fb` mAP 0.282 / hit@1 0.539, same model order, lower numbers than shot-weighted. Failure analysis in `results/retrieval_failures/`; human review of the 40 failures done: 19 same, 11 different, 10 unsure, so a large share of wrong top-1 shots reads as the same scene or place to a person (my by-eye label-in-doubt count of 8 was too low, one annotator).
+Label target confirmed by the user 2026-12-02: same scene segment (not same physical place), no instructor question needed.
+Uncommitted: all task 9 files.
+
+What is next (details in `tasks.md`): the core tasks are done. Open: follow-ups in task 11 (targeted blackout, CLIP full frame, all-train-shot extraction, learning curve, optional Colab), task 12 write-up inputs (final figures, numbers for the proposal).
+Open question for the user: whether to build the Colab fallback.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -196,6 +204,7 @@ Decided 2026-11-29: the label stays scene segment (see NOTES). Open questions fo
   (step 1 grid), `tune_fallbacks.py` (fallback screening), `check_task6.py` (verifies preds against curves, summary table, overfitting figure).
 - Task 8: `detect_people.py` (Faster R-CNN to `data/boxes/*.npz`), `compare_boxes.py` (detector vs MovieNet), `blackout.py` (masker used by `extract_features.py --mask-boxes`),
   `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
+- Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`.
 - Evaluation: `evaluate.py` (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
   `eval_report.py` (tables + readings file -> markdown).
 
