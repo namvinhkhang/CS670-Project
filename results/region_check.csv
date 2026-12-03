@@ -1,0 +1,11 @@
+measure,detector (score >= 0.5),MovieNet img_1 boxes
+shots with boxes,31961.0000,14507.0000
+pixel precision,0.9395,0.8553
+precision by chance,0.6971,0.6092
+box coverage,0.6337,0.6268
+shots with person pixels,0.9710,0.9773
+boxes,96819.0000,24955.0000
+median box covered,0.6816,0.6377
+boxes missed (< 0.1 covered),0.0721,0.0423
+shots without boxes,4233.0000,
+of those with person pixels,0.2875,

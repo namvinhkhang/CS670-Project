@@ -51,9 +51,9 @@ class FrameDataset(Dataset):
 
     def __init__(self, items: list[tuple[str, int]], frames: str, prepare: Callable[[Image.Image], Any],
                  masker: Callable[[str, int, Image.Image], Image.Image] | None = None, keyframe: int = 1,
-                 downscale: float = 1.0) -> None:
+                 downscale: float = 1.0, gray: bool = False) -> None:
         self.items, self.frames, self.prepare, self.masker = items, frames, prepare, masker
-        self.keyframe, self.downscale = keyframe, downscale
+        self.keyframe, self.downscale, self.gray = keyframe, downscale, gray
 
     def __len__(self) -> int:
         return len(self.items)
@@ -65,6 +65,8 @@ class FrameDataset(Dataset):
             img = self.masker(movie, shot, img)
         if self.downscale < 1.0:  # task 11 resolution test: average pixels down, the processor then resizes back up
             img = img.resize((max(1, round(img.width * self.downscale)), max(1, round(img.height * self.downscale))), Image.BOX)
+        if self.gray:  # task 13 B4: drop color, keep luminance, three equal channels for the RGB model
+            img = img.convert("L").convert("RGB")
         return self.items[i], self.prepare(img)
 
 
@@ -80,7 +82,7 @@ def patch_embed_as_linear(pe: torch.nn.Module) -> None:
     pe.forward = lambda x: torch.nn.functional.linear(x.reshape(-1, w.shape[1]).to(w.dtype), w, b)
 
 
-def build_encoder(name: str, path: str, device: str) -> tuple[Callable[[Image.Image], Any], Callable[[list], np.ndarray], Callable]:
+def build_encoder(name: str, path: str, device: str, gpu_gib: float = 0.0) -> tuple[Callable[[Image.Image], Any], Callable[[list], np.ndarray], Callable]:
     """Return (prepare, encode, collate): per-image preprocessing, batch -> float32 numpy [b, d], and the collate fn."""
     if name in ("dino", "clip", "clip_full"):
         from transformers import AutoImageProcessor, CLIPModel, ViTModel
@@ -107,7 +109,12 @@ def build_encoder(name: str, path: str, device: str) -> tuple[Callable[[Image.Im
     spec = importlib.util.spec_from_file_location("qwen3_vl_embedding", Path(path) / "scripts" / "qwen3_vl_embedding.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    emb = mod.Qwen3VLEmbedder(model_name_or_path=path, dtype=torch.bfloat16, attn_implementation="sdpa")
+    extra = {}
+    if gpu_gib:  # Qwen3-VL-Embedding-8B (16.3 GB) does not fit: keep gpu_gib GiB of weights on the GPU, the last layers in RAM
+        extra = {"device_map": "auto", "max_memory": {0: f"{gpu_gib}GiB", "cpu": "24GiB"}}
+        # shortcut: the bundled embedder calls .to(cuda) after loading, which would undo the offload; the model is already placed
+        mod.Qwen3VLForEmbedding.to = lambda self, *args, **kwargs: self
+    emb = mod.Qwen3VLEmbedder(model_name_or_path=path, dtype=torch.bfloat16, attn_implementation="sdpa", **extra)
     patch_embed_as_linear(emb.model.visual.patch_embed)
 
     def encode_qwen(imgs: list[Image.Image]) -> np.ndarray:
@@ -141,6 +148,12 @@ def main() -> None:
     ap.add_argument("--mask-score", type=float, default=0.5, help="detector score cutoff for the boxes used")
     ap.add_argument("--keyframe", type=int, default=1, choices=[0, 1, 2], help="task 11: which of the 3 keyframes per shot")
     ap.add_argument("--downscale", type=float, default=1.0, help="task 11: shrink the frame by this factor first (e.g. 0.5)")
+    ap.add_argument("--gray", action="store_true", help="task 13 B4: grayscale frames (luminance copied to R, G, B)")
+    ap.add_argument("--vram-frac", type=float, default=0.5, help="per-process GPU memory cap (fraction of 16 GiB)")
+    ap.add_argument("--gpu-gib", type=float, default=0, help="qwen only: GPU weight budget in GiB, the rest offloaded to RAM (8B)")
+    ap.add_argument("--mask-regions", default=None, help="task 13 D3: segment_regions.py output dir; black out --region")
+    ap.add_argument("--region", default="person", choices=["person", "structure", "nature", "objects"])
+    ap.add_argument("--region-shift", action="store_true", help="task 13 D3: black out the region mask moved (area-matched control)")
     a = ap.parse_args()
 
     need = shots_per_movie(a.pairs)
@@ -153,8 +166,9 @@ def main() -> None:
         return
 
     if torch.cuda.is_available():
-        torch.cuda.set_per_process_memory_fraction(0.5)  # the user's GPU limit (a full card crashed the GPU before)
-    prepare, encode, collate = build_encoder(a.model, a.model_path, "cuda" if torch.cuda.is_available() else "cpu")
+        # 0.5 = the project default; the user allows more (2026-12-03) if total VRAM stays well below 16 GB (check rocm-smi in the pilot)
+        torch.cuda.set_per_process_memory_fraction(a.vram_frac)
+    prepare, encode, collate = build_encoder(a.model, a.model_path, "cuda" if torch.cuda.is_available() else "cpu", a.gpu_gib)
     items = [(m, s) for m in pending for s in need[m]]
     masker = None
     if a.mask_boxes:
@@ -162,7 +176,13 @@ def main() -> None:
         from blackout import Blackout
 
         masker = Blackout(a.mask_boxes, a.mask_mode, a.mask_score)
-    loader = DataLoader(FrameDataset(items, a.frames, prepare, masker, a.keyframe, a.downscale), batch_size=a.batch_size, num_workers=a.workers,
+    if a.mask_regions:
+        assert not a.mask_boxes, "one masker at a time"
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from blackout import RegionBlackout
+
+        masker = RegionBlackout(a.mask_regions, a.region, a.region_shift)
+    loader = DataLoader(FrameDataset(items, a.frames, prepare, masker, a.keyframe, a.downscale, a.gray), batch_size=a.batch_size, num_workers=a.workers,
                         shuffle=False, collate_fn=lambda b: ([x[0] for x in b], collate([x[1] for x in b])))
 
     buf: dict[str, list[np.ndarray]] = defaultdict(list)

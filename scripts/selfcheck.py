@@ -13,7 +13,7 @@ Usage:
 4. learning-curve subsets (task 11): nested, the right size, train movies only.
 5. with --train-shots (task 11, all train shots): the fresh-pair pool built from the shot list holds every shot of the
    pairs-based pool under the same scene, and only train movies.
-6. PairMLP.set_scale (chunked mean and std of the pair features) equals mean and std of the full matrix.
+6. PairMLP.set_scale (chunked mean and std of the pair features) equals mean and std of the full matrix; --channels widths and symmetry.
 """
 import argparse
 import csv
@@ -90,6 +90,11 @@ def check_scale() -> None:
     x = m.pair_features(feats[ia], feats[ib])
     assert torch.allclose(m.mu, x.mean(0), atol=1e-5) and torch.allclose(m.sd, x.std(0) + 1e-8, atol=1e-5), "chunked scale differs"
     print("set_scale: chunked mean and std match the full matrix")
+    for ch, width in (("both", 32), ("product", 16), ("diff", 16)):  # task 13 A2: each channel choice keeps the model symmetric in a, b
+        m = PairMLP(16, 8, 0.0, channels=ch).eval()
+        m.set_scale(feats, ia, ib)
+        assert m.pair_features(feats[ia], feats[ib]).shape[1] == width and torch.allclose(m(feats[ia], feats[ib]), m(feats[ib], feats[ia]))
+    print("channels: product, diff and both have the right width and are symmetric")
 
 
 def check_headline(d: pd.DataFrame, results: Path) -> None:

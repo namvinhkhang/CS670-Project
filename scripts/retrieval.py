@@ -55,7 +55,7 @@ def load_models(models_dir: Path, dev: str) -> dict[str, list[tuple[PairMLP, lis
         ms = []
         for f in files:
             ck = torch.load(f, map_location=dev, weights_only=True)
-            m = PairMLP(ck["dim"], ck["hidden"], 0.0).to(dev)
+            m = PairMLP(ck["dim"], ck["hidden"], 0.0, channels=ck.get("channels", "both")).to(dev)
             m.load_state_dict(ck["state"])
             ms.append((m.eval(), ck["features"]))
         out[method] = ms

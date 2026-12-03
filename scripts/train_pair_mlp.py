@@ -62,21 +62,30 @@ def load_features(root: Path, names: list[str], rows: list[dict], center: bool =
     return torch.from_numpy(np.stack(chunks)), index
 
 
+CHANNELS = ("both", "product", "diff")
+
+
 class PairMLP(nn.Module):
     """Symmetric in (a, b) by construction: only the product and the absolute difference enter."""
 
-    def __init__(self, dim: int, hidden: int, dropout: float, noise: float = 0.0, in_drop: float = 0.0) -> None:
+    def __init__(self, dim: int, hidden: int, dropout: float, noise: float = 0.0, in_drop: float = 0.0, channels: str = "both") -> None:
         super().__init__()
+        assert channels in CHANNELS, channels
         self.noise, self.in_drop = noise, in_drop  # fallback (a): corruption of the standardized pair features, train only
-        self.net = (nn.Linear(2 * dim, 1) if hidden == 0 else  # hidden 0 = logistic regression floor
-                    nn.Sequential(nn.Linear(2 * dim, hidden), nn.ReLU(), nn.Dropout(dropout), nn.Linear(hidden, 1)))
+        self.channels = channels  # task 13 A2: keep only the product or only the |difference| half of the pair features
+        width = dim * (2 if channels == "both" else 1)
+        self.net = (nn.Linear(width, 1) if hidden == 0 else  # hidden 0 = logistic regression floor
+                    nn.Sequential(nn.Linear(width, hidden), nn.ReLU(), nn.Dropout(dropout), nn.Linear(hidden, 1)))
         # Product and |difference| of unit-norm vectors are tiny (about 1/dim), which stalls training, so they are
         # standardized with train-pair statistics (set by set_scale, fixed afterwards, still symmetric in a and b).
-        self.register_buffer("mu", torch.zeros(2 * dim))
-        self.register_buffer("sd", torch.ones(2 * dim))
+        self.register_buffer("mu", torch.zeros(width))
+        self.register_buffer("sd", torch.ones(width))
 
-    @staticmethod
-    def pair_features(fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
+    def pair_features(self, fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
+        if self.channels == "product":
+            return fa * fb
+        if self.channels == "diff":
+            return (fa - fb).abs()
         return torch.cat([fa * fb, (fa - fb).abs()], dim=1)
 
     @torch.no_grad()
@@ -231,14 +240,14 @@ def prepare(pairs: str, root: Path, names: list[str], dev: str, center: bool = F
 
 def fit(d: Data, hidden: int, dropout: float, lr: float, wd: float, epochs: int, batch_size: int, seed: int,
         eval_splits: tuple[str, ...] = ("train", "val", "test"), verbose: bool = True,
-        noise: float = 0.0, in_drop: float = 0.0, fresh: bool = False):
+        noise: float = 0.0, in_drop: float = 0.0, fresh: bool = False, channels: str = "both"):
     """Train on the train pairs; the epoch is chosen by val ROC-AUC. Returns (best-epoch model, curves, best dict).
     Pass eval_splits=("train", "val") during tuning so test is never even scored. noise / in_drop are fallback (a),
     fresh=True is fallback (b): new train pairs every epoch instead of the fixed pairs.csv ones."""
     torch.manual_seed(seed)
     np.random.seed(seed)
     rng = np.random.default_rng(seed)
-    model = PairMLP(d.feats.shape[1], hidden, dropout, noise, in_drop).to(d.feats.device)
+    model = PairMLP(d.feats.shape[1], hidden, dropout, noise, in_drop, channels).to(d.feats.device)
     tr = d.sel["train"]
     model.set_scale(d.feats, d.ia[tr], d.ib[tr])  # train pairs only, never val or test
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
@@ -295,6 +304,7 @@ def main() -> None:
     ap.add_argument("--subset-seed", type=int, default=0, help="permutation of the train movies for --train-frac (nested subsets)")
     ap.add_argument("--pool-shots", help="task 11: shot list (build_retrieval_pool.py --split train) for the --fresh-pairs pool; "
                     "the features root must hold features for those shots")
+    ap.add_argument("--channels", default="both", choices=CHANNELS, help="task 13 A2: pair features fed to the MLP (product, |difference| or both)")
     ap.add_argument("--save-model", action="store_true", help="task 9: also write model_<name>_<seed>.pt (best-epoch weights, for scoring new pairs)")
     ap.add_argument("--out-dir", required=True, type=Path)
     a = ap.parse_args()
@@ -313,10 +323,10 @@ def main() -> None:
     for seed in a.seeds:
         t_train = time.time()
         model, curves, best = fit(d, a.hidden, a.dropout, a.lr, a.wd, a.epochs, a.batch_size, seed,
-                                  noise=a.noise, in_drop=a.in_drop, fresh=a.fresh_pairs)
+                                  noise=a.noise, in_drop=a.in_drop, fresh=a.fresh_pairs, channels=a.channels)
         train_s = time.time() - t_train
         if a.save_model:  # state holds the train-pair standardization (mu, sd), so the file alone reproduces the scores
-            torch.save({"state": model.state_dict(), "dim": d.feats.shape[1], "hidden": a.hidden, "features": a.features,
+            torch.save({"state": model.state_dict(), "dim": d.feats.shape[1], "hidden": a.hidden, "features": a.features, "channels": a.channels,
                         "epoch": best["epoch"]}, f"{a.out_dir}/model_{a.name}_{seed}.pt")
         # the model is scored on its own features and on every --score-on root, with the same pair rows
         for tag, dd in {"": d, **{f"_on_{t}": v for t, v in others.items()}}.items():
@@ -332,7 +342,7 @@ def main() -> None:
         info = {"features": a.features, "seed": seed, "best_epoch": best["epoch"], "best_val_auc": round(best["auc"], 4),
                 "train_s": round(train_s, 1), "epochs": a.epochs, "hidden": a.hidden, "dropout": a.dropout, "lr": a.lr,
                 "wd": a.wd, "batch_size": a.batch_size, "noise": a.noise, "in_drop": a.in_drop,
-                "fresh_pairs": a.fresh_pairs, "center": a.center, "pairs_scored": len(d.keep), "train_pairs": len(d.sel["train"]),
+                "fresh_pairs": a.fresh_pairs, "center": a.center, "channels": a.channels, "pairs_scored": len(d.keep), "train_pairs": len(d.sel["train"]),
                 "train_frac": a.train_frac, "subset_seed": a.subset_seed,
                 "pool_shots": a.pool_shots, "pool_size": sum(len(mp.shots) for mp in d.pool)}
         Path(f"{a.out_dir}/preds_{a.name}_{seed}.json").write_text(json.dumps(info, indent=1))

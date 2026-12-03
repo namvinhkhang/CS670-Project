@@ -17,6 +17,7 @@ OpenDataLab___*
 __pycache__/
 *.pyc
 /results/human_check/key.csv
+/results/retrieval_review/key.csv
 
 # Generated prediction CSVs live in release tarballs (scripts/pack_preds.sh), not in git
 /results/preds_*.csv
@@ -26,9 +27,15 @@ __pycache__/
 /results/task11/preds_*
 /results/task11/curves_*
 /results/task11/*/
+/results/task13/
 /archives/*.tar.zst
 /archives/.uploaded
 
 # Logs
 *.log
 /results/task9/
+/data/shot_stats/
+/data/regions/
+/results/task14/preds_*
+/results/task14/curves_*
+/results/task14/*/

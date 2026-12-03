@@ -76,3 +76,35 @@ class Blackout:
             # max() keeps a sub-pixel box from inverting the rectangle (PIL raises); it still blackens one pixel
             draw.rectangle([round(x1), round(y1), max(round(x2) - 1, round(x1)), max(round(y2) - 1, round(y1))], fill=(0, 0, 0))
         return out
+
+
+class RegionBlackout:
+    """Task 13 D3: black out one region type from segment_regions.py maps, or the same mask moved (area-matched control).
+
+    `RegionBlackout(regions_dir, group, shift, seed)` is called as `masker(movie, shot, img) -> img`. The stored 120x200 group map is
+    resized to the frame (nearest), then `shift` rolls the whole mask by the same seeded wrap-around offset as the task 8b `*_shift`
+    modes, so both conditions black out exactly the same number of pixels. A shot without the group passes through unchanged in both.
+    """
+
+    GROUPS = ("person", "structure", "nature", "objects")  # codes 0..3, as written by segment_regions.py
+
+    def __init__(self, regions_dir: str, group: str, shift: bool = False, seed: int = 0) -> None:
+        self.dir, self.code, self.shift, self.seed = Path(regions_dir), self.GROUPS.index(group), shift, seed
+        self._movie = ""
+        self._maps: dict[int, np.ndarray] = {}
+
+    def __call__(self, movie: str, shot: int, img: Image.Image) -> Image.Image:
+        if movie != self._movie:  # items arrive grouped by movie
+            z = np.load(self.dir / f"{movie}.npz")
+            self._maps, self._movie = dict(zip(z["shots"].tolist(), z["groups"])), movie
+        m = self._maps[shot] == self.code
+        if not m.any():
+            return img
+        w, h = img.size
+        mask = np.asarray(Image.fromarray(m.astype(np.uint8) * 255).resize((w, h), Image.NEAREST)) > 0
+        if self.shift:
+            rng = np.random.default_rng([self.seed, zlib.crc32(movie.encode()), shot])
+            mask = np.roll(mask, (int(rng.integers(h)), int(rng.integers(w))), axis=(0, 1))
+        arr = np.asarray(img).copy()
+        arr[mask] = 0
+        return Image.fromarray(arr)
