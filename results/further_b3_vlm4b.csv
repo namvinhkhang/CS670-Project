@@ -1,0 +1,16 @@
+cue,group,model,n_shared,n_different,movies,rate_shared,rate_different,diff_std,lo,hi
+place,"false same, neighbor",dino_cos,1247,1475,25,0.2807,0.1641,0.0773,0.0459,0.1110
+place,"false same, neighbor",vlm,1247,1475,25,0.3970,0.1675,0.1906,0.1384,0.2423
+place,"false same, neighbor",vlm4b,1247,1475,25,0.3569,0.1308,0.1891,0.1451,0.2270
+place,"false same, far",dino_cos,703,2171,25,0.2191,0.1386,0.0685,0.0369,0.0990
+place,"false same, far",vlm,703,2171,25,0.2390,0.1129,0.1184,0.0794,0.1608
+place,"false same, far",vlm4b,703,2171,25,0.1977,0.0926,0.0999,0.0628,0.1382
+cast,"false same, neighbor",dino_cos,1121,1429,50,0.4425,0.2715,0.1394,0.0972,0.1787
+cast,"false same, neighbor",vlm,1121,1429,50,0.5308,0.1938,0.3032,0.2645,0.3462
+cast,"false same, neighbor",vlm4b,1121,1429,50,0.4380,0.1875,0.2172,0.1793,0.2639
+cast,"false same, far",dino_cos,1035,1719,50,0.2754,0.2420,0.0249,-0.0082,0.0573
+cast,"false same, far",vlm,1035,1719,50,0.2667,0.1152,0.1480,0.1139,0.1810
+cast,"false same, far",vlm4b,1035,1719,50,0.2029,0.1041,0.0964,0.0631,0.1307
+cast,missed same,dino_cos,4129,2061,50,0.2482,0.4444,-0.1181,-0.1467,-0.0893
+cast,missed same,vlm,4129,2061,50,0.1080,0.4823,-0.3141,-0.3540,-0.2760
+cast,missed same,vlm4b,4129,2061,50,0.1170,0.4740,-0.3027,-0.3350,-0.2711

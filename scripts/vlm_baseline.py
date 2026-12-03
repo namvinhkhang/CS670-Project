@@ -70,8 +70,19 @@ def run_score(a: argparse.Namespace) -> None:
     if not todo:
         return
 
-    model = Qwen3VLForConditionalGeneration.from_pretrained(
-        a.model, dtype=torch.bfloat16, attn_implementation="sdpa").to("cuda").eval()
+    # 0.5 = the project default; the user allowed more (2026-12-03) as long as total VRAM stays well below 16 GB (4B: 0.75)
+    torch.cuda.set_per_process_memory_fraction(a.vram_frac)
+    if a.gpu_gib:  # model larger than the cap (4B, 8B): keep the 50% cap, offload the last decoder layers to CPU RAM
+        # accelerate moves the CPU-placed layers' weights to the GPU one layer at a time during each forward
+        model = Qwen3VLForConditionalGeneration.from_pretrained(
+            a.model, dtype=torch.bfloat16, attn_implementation="sdpa", device_map="auto",
+            max_memory={0: f"{a.gpu_gib}GiB", "cpu": "24GiB"}).eval()
+        placed = list(model.hf_device_map.values())
+        assert model.hf_device_map.get("model.visual", 0) == 0, "vision tower must sit on the GPU (patch-embed workaround)"
+        print(f"device map: {placed.count(0)} modules on GPU, {placed.count('cpu')} on CPU", flush=True)
+    else:
+        model = Qwen3VLForConditionalGeneration.from_pretrained(
+            a.model, dtype=torch.bfloat16, attn_implementation="sdpa").to("cuda").eval()
     # same MIOpen Conv3d crash as in task 4: run the patch embedding as the equivalent linear layer
     spec = importlib.util.spec_from_file_location("extract_features", Path(__file__).with_name("extract_features.py"))
     ef = importlib.util.module_from_spec(spec)
@@ -94,7 +105,8 @@ def run_score(a: argparse.Namespace) -> None:
         return (logits[:, yes_id] - logits[:, no_id]).cpu().numpy()
 
     def load(path: str) -> Image.Image:
-        return Image.open(Path(a.frames) / path).convert("RGB")
+        assert path.endswith("_img_1.jpg"), path
+        return Image.open(Path(a.frames) / f"{path[:-5]}{a.keyframe}.jpg").convert("RGB")  # same keyframe index on both shots
 
     new_file = not scores_path.exists()
     t_start, t_after_first, n_after_first = time.time(), None, 0
@@ -183,6 +195,9 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--batch-pairs", type=int, default=8, help="pairs per batch (each is scored in 2 orders)")
     ap.add_argument("--limit", type=int, default=0, help="smoke test: only the first N pairs of each split")
+    ap.add_argument("--gpu-gib", type=float, default=0, help="GPU weight budget in GiB; 0 = whole model on the GPU")
+    ap.add_argument("--vram-frac", type=float, default=0.5, help="per-process GPU memory cap (fraction of 16 GiB)")
+    ap.add_argument("--keyframe", type=int, default=1, choices=[0, 1, 2], help="task 14: score img_<k> of both shots instead of the middle one")
     ap.add_argument("--hist")
     ap.add_argument("--features-root")
     ap.add_argument("--baselines")

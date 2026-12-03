@@ -34,9 +34,11 @@ def main() -> None:
     ap.add_argument("--pairs", required=True)
     ap.add_argument("--hist", required=True)
     ap.add_argument("--features-root", required=True, type=Path)
-    ap.add_argument("--vlm")
+    ap.add_argument("--vlm", nargs="+", default=None, help="VLM score file(s); several (task 14: one per keyframe) are averaged per pair")
     ap.add_argument("--out-dir", required=True, type=Path)
     ap.add_argument("--cos-families", nargs="+", default=None, help="only write cosine files for these families")
+    ap.add_argument("--vlm-name", default="vlm", help="task 13: preds_base_<name>.csv for another VLM (e.g. vlm4b)")
+    ap.add_argument("--only-vlm", action="store_true", help="write only the VLM file")
     a = ap.parse_args()
     rows = list(csv.DictReader(open(a.pairs)))
     a.out_dir.mkdir(parents=True, exist_ok=True)
@@ -44,15 +46,21 @@ def main() -> None:
         for fam in a.cos_families:
             write(a.out_dir / f"preds_base_{fam}_cos.csv", cosine_scores(rows, a.features_root / fam))
         return
-    assert a.vlm, "--vlm is required unless --cos-families is given"
-    write(a.out_dir / "preds_base_dino_cos.csv", cosine_scores(rows, a.features_root / "dino"))
-    hist = list(csv.DictReader(open(a.hist)))
-    assert len(hist) == len(rows)
-    write(a.out_dir / "preds_base_hist.csv", np.array([float(h["hist_sim"]) for h in hist]))
-    vlm = np.full(len(rows), np.nan)
-    for r in csv.DictReader(open(a.vlm)):
-        vlm[int(r["pair_id"])] = float(r["score"])
-    write(a.out_dir / "preds_base_vlm.csv", vlm)
+    if not a.only_vlm:
+        write(a.out_dir / "preds_base_dino_cos.csv", cosine_scores(rows, a.features_root / "dino"))
+        hist = list(csv.DictReader(open(a.hist)))
+        assert len(hist) == len(rows)
+        write(a.out_dir / "preds_base_hist.csv", np.array([float(h["hist_sim"]) for h in hist]))
+    if not a.vlm:
+        return
+    per_file = []
+    for path in a.vlm:
+        v = np.full(len(rows), np.nan)
+        for r in csv.DictReader(open(path)):
+            v[int(r["pair_id"])] = float(r["score"])
+        per_file.append(v)
+    assert all((np.isnan(v) == np.isnan(per_file[0])).all() for v in per_file), "VLM score files must cover the same pairs"
+    write(a.out_dir / f"preds_base_{a.vlm_name}.csv", np.mean(per_file, axis=0))
 
 
 if __name__ == "__main__":

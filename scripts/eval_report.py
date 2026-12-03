@@ -17,6 +17,7 @@ import pandas as pd
 ORDER = ["dino_cos", "hist", "vlm", "dino", "clip", "dino_clip", "qwen", "place"]
 LABEL = {"dino_cos": "DINO cosine", "hist": "histogram", "vlm": "zero-shot VLM", "dino": "MLP DINO", "clip": "MLP CLIP",
          "dino_clip": "MLP DINO+CLIP", "qwen": "MLP Qwen emb.", "place": "MLP place (98 movies)"}
+REF_LABEL = "MLP DINO"
 # section key -> (title, slices, metric, caption)
 SECTIONS = {
     "overall": ("Overall and negative tier, balanced accuracy", ["all", "neighbor", "far", "other_movie"], "bal",
@@ -52,8 +53,8 @@ def cell(r: pd.Series, metric: str) -> str:
 
 def table(e: pd.DataFrame, slices: list[str], metric: str) -> str:
     x = e[e.kind != "diff"]
-    n = {s: x[(x.model == "dino") & (x.slice == s)] for s in slices}
-    head = [f"{s} (n={int(n[s].n_pos.iloc[0] + n[s].n_neg.iloc[0])})" if len(n[s]) else s for s in slices]
+    n = {s: (x.n_pos + x.n_neg)[(x.model.isin(ORDER)) & (x.slice == s)] for s in slices}  # slice size = the model that scored most pairs
+    head = [f"{s} (n={int(n[s].max())})" if len(n[s]) else s for s in slices]
     lines = ["| model | " + " | ".join(head) + " |", "|---|" + "---|" * len(slices)]
     for m in ORDER:
         cells = []
@@ -66,7 +67,7 @@ def table(e: pd.DataFrame, slices: list[str], metric: str) -> str:
 
 def diff_table(e_dino: pd.DataFrame, e_vlm: pd.DataFrame) -> str:
     lines = ["| model minus reference | reference | all, bal | neighbor, bal | far, bal | all, AUC |", "|---|---|---|---|---|---|"]
-    for ref, e in (("MLP DINO", e_dino), ("zero-shot VLM", e_vlm)):
+    for ref, e in ((REF_LABEL, e_dino), ("zero-shot VLM", e_vlm)):
         d = e[e.kind == "diff"]
         for m in ORDER:
             rows = d[d.model.str.startswith(f"diff_{m}_minus_")]
@@ -85,17 +86,29 @@ def diff_table(e_dino: pd.DataFrame, e_vlm: pd.DataFrame) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--eval", required=True)
-    ap.add_argument("--eval-vs-vlm", required=True)
+    ap.add_argument("--eval-vs-vlm", default=None, help="second evaluate.py output with --ref vlm (omit: one difference table)")
     ap.add_argument("--readings", required=True)
     ap.add_argument("--title", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--models", nargs="+", default=None, help="name=Label in table order (default: the task 7 models)")
+    ap.add_argument("--ref-label", default="MLP DINO", help="label of the reference of --eval")
+    ap.add_argument("--note", default="", help="extra paragraph under the header (what the rows are)")
+    ap.add_argument("--header", default=None, help="replace the test header paragraph (e.g. for a val diagnostic)")
     a = ap.parse_args()
-    e, ev = pd.read_csv(a.eval), pd.read_csv(a.eval_vs_vlm)
+    global REF_LABEL
+    REF_LABEL = a.ref_label
+    if a.models:
+        ORDER[:] = [m.split("=", 1)[0] for m in a.models]
+        LABEL.update(dict(m.split("=", 1) for m in a.models))
+    e = pd.read_csv(a.eval)
+    ev = pd.read_csv(a.eval_vs_vlm) if a.eval_vs_vlm else e.iloc[:0]
     rd = Path(a.readings)
     readings = dict(re.findall(r"^## (\S+)\n(.*?)(?=^## |\Z)", rd.read_text(), flags=re.S | re.M)) if rd.exists() else {}
     out = [f"# {a.title}", "",
-           "Test movies (64), all pairs of the main set. Cutoffs are fit on val only. Cells: value (±half-width of the 95% CI from "
+           a.header or "Test movies (64), all pairs of the main set. Cutoffs are fit on val only. Cells: value (±half-width of the 95% CI from "
            "resampling test movies 1000 times). MLP rows are the mean logit of 5 seeds. `*` on a difference means the CI excludes 0.", ""]
+    if a.note:
+        out += [a.note, ""]
     for key, (title, slices, metric, cap) in SECTIONS.items():
         out += [f"## {title}", "", cap, "", table(e, slices, metric), "", readings.get(key, "TODO reading\n").strip(), ""]
     out += ["## Paired differences", "", "Difference in balanced accuracy and AUC on identical pairs, both models scored on the same "
