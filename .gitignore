@@ -23,6 +23,9 @@ __pycache__/
 /results/task8/
 /results/task8b/
 /results/task8q/
+/results/task11/preds_*
+/results/task11/curves_*
+/results/task11/*/
 /archives/*.tar.zst
 /archives/.uploaded
 

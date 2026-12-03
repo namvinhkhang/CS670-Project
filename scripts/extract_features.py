@@ -9,9 +9,12 @@ Models and what is saved (raw, NOT normalized: L2-normalize at use time, `f / np
   dino  ViT-B/16, CLS token of the last layer (768-d). The HF processor resizes the whole frame to 224x224 (no crop).
   clip  ViT-B/16, projected image embedding (512-d). The processor resizes the short side to 224 and center-crops, so the
         left and right sides of a wide frame are cut.
+  clip_full  the same CLIP model on the whole frame resized to 224x224 (no crop, squashed like dino), task 11.
   qwen  Qwen3-VL-Embedding-2B via its bundled Qwen3VLEmbedder, last-token embedding (2048-d), full frame, bf16.
 Per movie: <out-dir>/<imdb_id>.npy (float32 [n, d]) and <imdb_id>.shots.npy (int32 [n], the shot id of each row, sorted).
 With --mask-boxes the frame is blacked out (people, or same-size random boxes) before the model sees it (scripts/blackout.py).
+Task 11: --keyframe 0|2 reads img_0 / img_2 instead of the middle keyframe; --downscale F shrinks the frame by F (box filter, like a
+lower-resolution capture) before the model's own resize, so the model sees the same input size with less detail.
 Only the middle keyframe (img_1) of shots used by pairs.csv is extracted (including shots of the partner movie in
 other_movie rows). Resumable: a movie with both files is skipped, files are written atomically. <out-dir>/timing.json
 records images per second, measured after the first batch so the one-off GPU warmup is not counted.
@@ -47,17 +50,21 @@ class FrameDataset(Dataset):
     """Loads one keyframe and applies `prepare` (a tensor transform, or identity so the model gets a PIL image)."""
 
     def __init__(self, items: list[tuple[str, int]], frames: str, prepare: Callable[[Image.Image], Any],
-                 masker: Callable[[str, int, Image.Image], Image.Image] | None = None) -> None:
+                 masker: Callable[[str, int, Image.Image], Image.Image] | None = None, keyframe: int = 1,
+                 downscale: float = 1.0) -> None:
         self.items, self.frames, self.prepare, self.masker = items, frames, prepare, masker
+        self.keyframe, self.downscale = keyframe, downscale
 
     def __len__(self) -> int:
         return len(self.items)
 
     def __getitem__(self, i: int) -> tuple[tuple[str, int], Any]:
         movie, shot = self.items[i]
-        img = Image.open(os.path.join(self.frames, movie, f"shot_{shot:04d}_img_1.jpg")).convert("RGB")
+        img = Image.open(os.path.join(self.frames, movie, f"shot_{shot:04d}_img_{self.keyframe}.jpg")).convert("RGB")
         if self.masker:  # task 8 person / random-region blackout, applied before the model's own resize
             img = self.masker(movie, shot, img)
+        if self.downscale < 1.0:  # task 11 resolution test: average pixels down, the processor then resizes back up
+            img = img.resize((max(1, round(img.width * self.downscale)), max(1, round(img.height * self.downscale))), Image.BOX)
         return self.items[i], self.prepare(img)
 
 
@@ -75,10 +82,12 @@ def patch_embed_as_linear(pe: torch.nn.Module) -> None:
 
 def build_encoder(name: str, path: str, device: str) -> tuple[Callable[[Image.Image], Any], Callable[[list], np.ndarray], Callable]:
     """Return (prepare, encode, collate): per-image preprocessing, batch -> float32 numpy [b, d], and the collate fn."""
-    if name in ("dino", "clip"):
+    if name in ("dino", "clip", "clip_full"):
         from transformers import AutoImageProcessor, CLIPModel, ViTModel
 
-        proc = AutoImageProcessor.from_pretrained(path)
+        # clip_full: exact 224x224 resize and no center crop, so CLIP sees the frame edges that the crop drops
+        extra = {"do_center_crop": False, "size": {"height": 224, "width": 224}} if name == "clip_full" else {}
+        proc = AutoImageProcessor.from_pretrained(path, **extra)
         prepare = lambda im: proc(images=[im], return_tensors="pt")["pixel_values"][0]
         if name == "dino":
             model = ViTModel.from_pretrained(path, add_pooling_layer=False).to(device).eval()
@@ -120,7 +129,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pairs", required=True)
     ap.add_argument("--frames", required=True)
-    ap.add_argument("--model", required=True, choices=["dino", "clip", "qwen"])
+    ap.add_argument("--model", required=True, choices=["dino", "clip", "clip_full", "qwen"])
     ap.add_argument("--model-path", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--batch-size", type=int, default=128)
@@ -130,6 +139,8 @@ def main() -> None:
     ap.add_argument("--mask-boxes", default=None, help="task 8: detect_people.py output dir; black out people (see --mask-mode)")
     ap.add_argument("--mask-mode", default="person", choices=["person", "random", "person_shift", "largest", "largest_shift", "keep", "keep_shift"], help="see scripts/blackout.py")
     ap.add_argument("--mask-score", type=float, default=0.5, help="detector score cutoff for the boxes used")
+    ap.add_argument("--keyframe", type=int, default=1, choices=[0, 1, 2], help="task 11: which of the 3 keyframes per shot")
+    ap.add_argument("--downscale", type=float, default=1.0, help="task 11: shrink the frame by this factor first (e.g. 0.5)")
     a = ap.parse_args()
 
     need = shots_per_movie(a.pairs)
@@ -141,6 +152,8 @@ def main() -> None:
     if not pending:
         return
 
+    if torch.cuda.is_available():
+        torch.cuda.set_per_process_memory_fraction(0.5)  # the user's GPU limit (a full card crashed the GPU before)
     prepare, encode, collate = build_encoder(a.model, a.model_path, "cuda" if torch.cuda.is_available() else "cpu")
     items = [(m, s) for m in pending for s in need[m]]
     masker = None
@@ -149,7 +162,7 @@ def main() -> None:
         from blackout import Blackout
 
         masker = Blackout(a.mask_boxes, a.mask_mode, a.mask_score)
-    loader = DataLoader(FrameDataset(items, a.frames, prepare, masker), batch_size=a.batch_size, num_workers=a.workers,
+    loader = DataLoader(FrameDataset(items, a.frames, prepare, masker, a.keyframe, a.downscale), batch_size=a.batch_size, num_workers=a.workers,
                         shuffle=False, collate_fn=lambda b: ([x[0] for x in b], collate([x[1] for x in b])))
 
     buf: dict[str, list[np.ndarray]] = defaultdict(list)

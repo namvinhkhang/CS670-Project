@@ -79,8 +79,15 @@ class PairMLP(nn.Module):
     def pair_features(fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
         return torch.cat([fa * fb, (fa - fb).abs()], dim=1)
 
-    def set_scale(self, x: torch.Tensor) -> None:
-        self.mu, self.sd = x.mean(0), x.std(0) + 1e-8
+    @torch.no_grad()
+    def set_scale(self, feats: torch.Tensor, ia: torch.Tensor, ib: torch.Tensor, bs: int = 8192) -> None:
+        # column mean and std of the pair features in chunks, float64 sums: the full n x 2*dim matrix of the train pairs went over
+        # the 8 GiB cap with Qwen on all train shots; same values as x.mean(0), x.std(0) up to float32 rounding (selfcheck 6)
+        def chunks():
+            return (self.pair_features(feats[ia[i:i + bs]], feats[ib[i:i + bs]]).double() for i in range(0, len(ia), bs))
+        mu = sum(c.sum(0) for c in chunks()) / len(ia)
+        var = sum(((c - mu) ** 2).sum(0) for c in chunks()) / (len(ia) - 1)
+        self.mu, self.sd = mu.float(), var.sqrt().float() + 1e-8
 
     def forward(self, fa: torch.Tensor, fb: torch.Tensor) -> torch.Tensor:
         x = (self.pair_features(fa, fb) - self.mu) / self.sd
@@ -166,15 +173,19 @@ def sample_fresh(pool: tuple, rng: np.random.Generator, max_scene: int = 4, max_
 VRAM_FRACTION = 0.5  # about 8 GiB of the 16 GB card; the desktop needs the rest (a full card gave a grey screen before)
 
 
-def build_pool(rows: list[dict], index: dict[tuple[str, int], int]) -> tuple:
-    """Per train movie: its shots with features and their scenes, read from the main train pairs (scene_a/shot_a, scene_b/shot_b)."""
+def build_pool(rows: list[dict], index: dict[tuple[str, int], int], shot_rows: list[dict] | None = None) -> tuple:
+    """Per train movie: its shots with features and their scenes, read from the main train pairs (scene_a/shot_a, scene_b/shot_b),
+    or, with shot_rows (task 11, rows movie/scene/shot of build_retrieval_pool.py), from every listed shot of the train movies."""
+    if shot_rows is not None:
+        train = {r["movie"] for r in rows if r["split"] == "train" and r["main"] == "1"}
+        triples = [(r["movie"], r["scene"], r["shot"]) for r in shot_rows if r["movie"] in train]
+    else:
+        triples = [t for r in rows if r["split"] == "train" and r["main"] == "1"
+                   for t in ((r["movie"], r["scene_a"], r["shot_a"]), (r["movie_b"], r["scene_b"], r["shot_b"]))]
     per: dict[str, dict[int, set[int]]] = {}
-    for r in rows:
-        if r["split"] != "train" or r["main"] != "1":
-            continue
-        for m, sc, sh in ((r["movie"], r["scene_a"], r["shot_a"]), (r["movie_b"], r["scene_b"], r["shot_b"])):
-            if (m, int(sh)) in index:
-                per.setdefault(m, {}).setdefault(int(sc), set()).add(index[(m, int(sh))])
+    for m, sc, sh in triples:
+        if (m, int(sh)) in index:
+            per.setdefault(m, {}).setdefault(int(sc), set()).add(index[(m, int(sh))])
     pool = []
     for m in sorted(per):
         scenes = {i: np.array(sorted(s)) for i, s in per[m].items()}
@@ -183,12 +194,25 @@ def build_pool(rows: list[dict], index: dict[tuple[str, int], int]) -> tuple:
     return tuple(pool)
 
 
-def prepare(pairs: str, root: Path, names: list[str], dev: str, center: bool = False) -> Data:
+def train_subset(rows: list[dict], frac: float, seed: int) -> set[str]:
+    """Learning curve: the first round(frac * n) train movies of one fixed permutation, so smaller subsets nest in larger ones."""
+    movies = sorted({r["movie"] for r in rows if r["split"] == "train"})
+    order = np.random.default_rng(seed).permutation(len(movies))
+    return {movies[i] for i in order[: round(frac * len(movies))]}
+
+
+def prepare(pairs: str, root: Path, names: list[str], dev: str, center: bool = False, train_frac: float = 1.0,
+            subset_seed: int = 0, pool_shots: str | None = None) -> Data:
     if dev == "cuda":  # over the cap PyTorch raises OOM in Python instead of starving the display
         torch.cuda.set_per_process_memory_fraction(VRAM_FRACTION)
     rows = list(csv.DictReader(open(pairs)))
+    if train_frac < 1.0:  # pairs of the left-out train movies get split `train_unused`: row numbers (pair_id) stay the same
+        movies = train_subset(rows, train_frac, subset_seed)
+        rows = [{**r, "split": "train_unused"} if r["split"] == "train" and r["movie"] not in movies else r for r in rows]
+        print(f"learning curve: {len(movies)} train movies (fraction {train_frac}, subset seed {subset_seed})", flush=True)
     t0 = time.time()
-    feats, index = load_features(root, names, rows, center)
+    shot_rows = list(csv.DictReader(open(pool_shots))) if pool_shots else None  # extra shots only feed the fresh-pair pool
+    feats, index = load_features(root, names, rows + (shot_rows or []), center)
     keep, ia, ib = [], [], []  # pairs with features for both shots in every family
     for i, r in enumerate(rows):
         (ma, na), (mb, nb) = (r[k].split("/") for k in ("path_a", "path_b"))
@@ -202,7 +226,7 @@ def prepare(pairs: str, root: Path, names: list[str], dev: str, center: bool = F
            for sp in ("train", "val", "test")}
     print({sp: len(v) for sp, v in sel.items()}, "main pairs per split", flush=True)
     return Data(feats.to(dev), torch.tensor(ia, device=dev), torch.tensor(ib, device=dev),
-                torch.tensor([float(rows[i]["label"]) for i in keep], device=dev), np.array(keep), sel, build_pool(rows, index))
+                torch.tensor([float(rows[i]["label"]) for i in keep], device=dev), np.array(keep), sel, build_pool(rows, index, shot_rows))
 
 
 def fit(d: Data, hidden: int, dropout: float, lr: float, wd: float, epochs: int, batch_size: int, seed: int,
@@ -216,7 +240,7 @@ def fit(d: Data, hidden: int, dropout: float, lr: float, wd: float, epochs: int,
     rng = np.random.default_rng(seed)
     model = PairMLP(d.feats.shape[1], hidden, dropout, noise, in_drop).to(d.feats.device)
     tr = d.sel["train"]
-    model.set_scale(model.pair_features(d.feats[d.ia[tr]], d.feats[d.ib[tr]]))  # train pairs only, never val or test
+    model.set_scale(d.feats, d.ia[tr], d.ib[tr])  # train pairs only, never val or test
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
     gen = torch.Generator(device="cpu").manual_seed(seed)
     curves, best = [], {"auc": -1.0, "epoch": -1, "state": None}
@@ -267,12 +291,17 @@ def main() -> None:
     ap.add_argument("--score-on", nargs="*", default=[], metavar="TAG=ROOT",
                     help="task 8: after training also score the trained model on the same pairs from another features root "
                          "(e.g. person=features_person), written as preds_<name>_on_<tag>_<seed>.csv; nothing is retrained or re-chosen")
+    ap.add_argument("--train-frac", type=float, default=1.0, help="task 11 learning curve: train on this fraction of the train movies")
+    ap.add_argument("--subset-seed", type=int, default=0, help="permutation of the train movies for --train-frac (nested subsets)")
+    ap.add_argument("--pool-shots", help="task 11: shot list (build_retrieval_pool.py --split train) for the --fresh-pairs pool; "
+                    "the features root must hold features for those shots")
     ap.add_argument("--save-model", action="store_true", help="task 9: also write model_<name>_<seed>.pt (best-epoch weights, for scoring new pairs)")
     ap.add_argument("--out-dir", required=True, type=Path)
     a = ap.parse_args()
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    d = prepare(a.pairs, a.features_root, a.features, dev, a.center)
+    assert not a.pool_shots or a.fresh_pairs, "--pool-shots only changes the --fresh-pairs pool"
+    d = prepare(a.pairs, a.features_root, a.features, dev, a.center, a.train_frac, a.subset_seed, a.pool_shots)
     a.out_dir.mkdir(parents=True, exist_ok=True)
     others = {}
     for spec in a.score_on:
@@ -303,7 +332,9 @@ def main() -> None:
         info = {"features": a.features, "seed": seed, "best_epoch": best["epoch"], "best_val_auc": round(best["auc"], 4),
                 "train_s": round(train_s, 1), "epochs": a.epochs, "hidden": a.hidden, "dropout": a.dropout, "lr": a.lr,
                 "wd": a.wd, "batch_size": a.batch_size, "noise": a.noise, "in_drop": a.in_drop,
-                "fresh_pairs": a.fresh_pairs, "center": a.center, "pairs_scored": len(d.keep), "train_pairs": len(d.sel["train"])}
+                "fresh_pairs": a.fresh_pairs, "center": a.center, "pairs_scored": len(d.keep), "train_pairs": len(d.sel["train"]),
+                "train_frac": a.train_frac, "subset_seed": a.subset_seed,
+                "pool_shots": a.pool_shots, "pool_size": sum(len(mp.shots) for mp in d.pool)}
         Path(f"{a.out_dir}/preds_{a.name}_{seed}.json").write_text(json.dumps(info, indent=1))
         print(json.dumps(info), flush=True)
 

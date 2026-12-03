@@ -9,6 +9,8 @@
 #   qwen     Qwen3-VL-Embedding features for person and person_shift (about 1 h each), then the same train/score for Qwen only
 #                                                                     -> results/task8q/preds_qwen_<setting>_t8q...
 # One GPU job at a time, memory capped at 50% inside every script.
+# Task 11 reuse: XFAMS (families to extract), XMODES (modes to extract), TFAMS (families to train) override the defaults, e.g.
+#   XFAMS=clip_full XMODES="person person_shift largest largest_shift keep keep_shift" TFAMS=clip_full scripts/run_task8b.sh extract train
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY="${PY:-$HOME/miniconda3/envs/movienet/bin/python}"
@@ -16,7 +18,7 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 STEPS=("$@")
 [ ${#STEPS[@]} -eq 0 ] && STEPS=(extract train qwen)
 has() { [[ " ${STEPS[*]} " == *" $1 "* ]]; }
-declare -A PATHS=([dino]=/home/jerry/models/dino-vitb16 [clip]=/home/jerry/models/clip-vit-base-patch16)
+declare -A PATHS=([dino]=/home/jerry/models/dino-vitb16 [clip]=/home/jerry/models/clip-vit-base-patch16 [clip_full]=/home/jerry/models/clip-vit-base-patch16)
 NEW=(person_shift largest largest_shift keep keep_shift)
 ALL=(person "${NEW[@]}")
 COMMON=(--pairs data/pairs.csv --hidden 256 --dropout 0.5 --lr 1e-4 --wd 0.1 --batch-size 256 --seeds 0 1 2 3 4)
@@ -50,8 +52,9 @@ train_and_score() {
 }
 
 if has extract; then
-  for mode in "${NEW[@]}"; do
-    for fam in dino clip; do
+  read -r -a XM <<< "${XMODES:-${NEW[*]}}"
+  for mode in "${XM[@]}"; do
+    for fam in ${XFAMS:-dino clip}; do
       echo "=== extract $fam $mode"
       "$PY" -I scripts/extract_features.py --pairs data/pairs.csv --frames frames --model "$fam" --model-path "${PATHS[$fam]}" \
         --out-dir "features_$mode/$fam" --mask-boxes data/boxes --mask-mode "$mode" --mask-score 0.5
@@ -60,7 +63,7 @@ if has extract; then
 fi
 
 if has train; then
-  FAMS="dino clip dino,clip"
+  FAMS="${TFAMS:-dino clip dino,clip}"
   train_and_score results/task8b t8b "${ALL[@]}"
 fi
 

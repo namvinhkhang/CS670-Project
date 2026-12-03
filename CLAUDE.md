@@ -158,7 +158,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-02, after tasks 9 and 10 and the audit)
+## Status and plan (updated 2026-12-03, after task 11)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
@@ -196,8 +196,12 @@ Scene-weighted retrieval (`results/retrieval_scene.md`): DINO+CLIP `_fb` mAP 0.2
 Label target confirmed by the user 2026-12-02: same scene segment (not same physical place), no instructor question needed.
 Uncommitted: all task 9 files.
 
-Task 12 done 2026-12-02 (figures + proposal numbers, uncommitted). What is next (details in `tasks.md`): the core tasks are done. Open: follow-ups in task 11 (targeted blackout, CLIP full frame, all-train-shot extraction, learning curve, optional Colab), task 12 write-up inputs (final figures, numbers for the proposal).
-Open question for the user: whether to build the Colab fallback.
+Task 12 done 2026-12-02 and committed with the base report (21ed8dd).
+Task 11 done 2026-12-03 (`results/task11.md`, uncommitted; NOTES "Task 11"): CLIP full frame +0.018 to +0.027 for CLIP alone (the crop caused most of the DINO-CLIP gap, CLIP blackout caveat settled);
+same-story neighbor negatives cost learned models and VLM 0.051 to 0.072; learning curve +0.005 to +0.010 AUC per doubling of train movies, not flattened; three keyframes +0.008 to +0.014 balanced
+accuracy for every scorer incl. Qwen; resolution 50% no change, 25% -0.005; all train shots for fresh pairs AUC +0.002 to +0.003, balanced accuracy unchanged. Trainer `set_scale` now chunked (OOM fix).
+Open for the user: (1) headline model: like-for-like val AUC Qwen `_fb` kf3 0.8432 vs DINO+CLIP `_fb` kf3 0.8408 (tie, tie-break to DINO+CLIP), img_1 only DINO+CLIP-full `_fb` 0.8341 vs Qwen `_fb` 0.8292;
+(2) commit task 11; (3) Colab fallback (optional). Next: task 13 (further analysis), then fold task 11 and 13 into `report/report.md` (its CLIP statements must change).
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -212,7 +216,12 @@ Open question for the user: whether to build the Colab fallback.
   `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
 - Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
 - Task 12: `make_figures.py` (report figures to `report/figures/`), `proposal_numbers.py` (`results/proposal_numbers.md`, generated, rerun after result changes), `check_task12.py --root . --report report/report.md` (run after editing the report: every number must trace to a results file). The report is `report/report.md`.
-- Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn; run after touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
+- Task 11: `run_task11.sh` (steps clip, clip_blackout, clip_eval, lcurve, kf, lowres, alltrain, alltrain_qwen; one GPU step per background call, each under 2 h), `story_slices.py`
+  (story ids -> `data/pair_slices_story.csv`, evaluate.py adds `story_*` slices when the columns exist), `learning_curve.py`, `mean_keyframes.py`, `task11_report.py` (tables + `results/task11_readings.md`
+  -> `results/task11.md`). New flags: `extract_features.py --model clip_full --keyframe --downscale`, `train_pair_mlp.py --train-frac --subset-seed --pool-shots`, `build_retrieval_pool.py --drop-dark`,
+  `make_baseline_preds.py --cos-families`, `eval_slice_contrast.py --set story`.
+- Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn, learning-curve subsets, with `--train-shots data/train_shots.csv` the all-train-shot pool; run after
+  touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
   `eval_report.py` (tables + readings file -> markdown).
 
@@ -239,6 +248,12 @@ Open question for the user: whether to build the Colab fallback.
 - A control can be weaker than the intervention: the random-box control covers 51.0% of the frame against 55.9% for people (overlapping boxes), so state the area of both conditions with the result.
 - Qwen bf16 embeddings are not bit-identical across runs of the same image (batch composition): the unaltered-pair assert in `eval_blackout.py` needs `--tol 0.5` for Qwen.
 - Never choose from test. The "before" test slices must not decide the fallbacks, val diagnostics do.
+- Bootstrap: make ONE `np.random.default_rng(seed)` before the resample loop. Creating it inside the loop repeats the same resample 1,000 times (`learning_curve.py` first printed
+  CIs with lo == hi and a point outside its CI). Treat a zero-width CI, or a point estimate outside its CI, as a bug; the script now asserts that two resamples differ.
+- GPU memory grows with the feature matrix (shots x dim, kept on the GPU): Qwen on all train shots (360,738 x 2048, 2.95 GB) hit the 50% cap at seed 1 because `set_scale` built the
+  full train pair-feature matrix (1.5 GiB temporaries). `set_scale` now works in chunks (float64 sums, same values, selfcheck 6). Never raise the cap; shrink the temporaries.
+- Never edit a shell script while a background job runs it: bash reads the file by byte offset as it goes, so an insertion above the
+  current position makes it resume mid-line. Appending at the end is safe; otherwise wait for the job (Python scripts are read once at start).
 
 ## Source of truth
 

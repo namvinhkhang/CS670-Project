@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=archives
 TAG=preds-archive
-GROUPS_=(preds_plain preds_fb preds_fbc preds_base task8 task8b task8q runinfo task9)
+GROUPS_=(preds_plain preds_fb preds_fbc preds_base task8 task8b task8q runinfo task9 task11)
 mkdir -p "$OUT"
 
 # files of a group, relative to the project root, sorted
@@ -23,8 +23,9 @@ members() {
     preds_fbc)   find results -maxdepth 1 -name 'preds_*_fbc_[0-9]*.csv' ;;
     preds_base)  find results -maxdepth 1 -name 'preds_base_*.csv' ;;
     task8|task8b|task8q) find "results/$1" -name '*.csv' ;;
-    runinfo)     find results -name 'preds_*.json' -not -path 'results/task9/*' ;;  # settings and best epoch of every run (*.json is gitignored)
+    runinfo)     find results -name 'preds_*.json' -not -path 'results/task9/*' -not -path 'results/task11/*' ;;  # settings and best epoch of every run (*.json is gitignored)
     task9)       find results/task9 -type f ;;  # _fb weights (model_*.pt), preds, curves and run settings used by retrieval
+    task11)      find results/task11 -type f ;;  # task 11 follow-ups: preds, curves and run settings
   esac | LC_ALL=C sort
 }
 # hash of the group's content: changes when a file is added, removed or edited

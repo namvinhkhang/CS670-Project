@@ -452,3 +452,33 @@ Whole-repo audit. Checked and correct: splits (no movie crosses splits, other-mo
 - Final report `report/report.md` (2026-12-02, Obsidian markdown: YAML front matter, callout, mermaid, MathJax, `%%` comments hidden in reading view). About 4,100 words of body text plus 5 figures and 3 tables. `scripts/check_task12.py` passes; a planted number and a broken link were both caught.
   Claims were checked against every cell they cover, and six were corrected before the final version (fallback gain range, color recall above 0.7 includes CLIP 0.903, near-identical gain is larger for the histogram, wide+close is only marginally lowest for Qwen and the VLM, pretrained blackout range 0.037 to 0.126, MLP vs cosine stated per family).
   Open for the user: author list, bibliographic details of [9], [11], [12].
+
+## Task 11: follow-ups (2026-12-02, `results/task11.md`, `scripts/run_task11.sh`, `scripts/task11_report.py`)
+
+- Story segments (`scripts/story_slices.py` -> `data/pair_slices_story.csv`, evaluate.py slices `story_same/diff`, `eval_slice_contrast.py --set story`): a shot gets a story id only if exactly
+  one MovieNet story segment covers it (segments overlap and leave gaps). 292 of 318 movies, 9,298 of 16,634 test negatives known. Same-story neighbor negatives cost the learned models and the VLM
+  0.051 to 0.072 balanced accuracy against different-story neighbors, cosine and histogram much less; holds inside shot-distance bins. Reading in `results/task11_readings.md`.
+- CLIP full frame (`extract_features.py --model clip_full`: processor with `do_center_crop=False`, size 224x224, as DINO): +0.018 to +0.027 balanced accuracy for CLIP alone, +0.002 to +0.005 combined
+  with DINO. The center crop explained more than half of the DINO-CLIP gap; earlier CLIP rows understate CLIP. Blackout on the full frame: the CLIP crop caveat of the audit is settled, CLIP now
+  agrees with the other families (person minus moved mask AUC +0.027 plain, +0.023 `_fb`; keep advantage gone).
+- Headline rule check (val AUC, ensemble): DINO+CLIP-full `_fb` 0.8341, Qwen `_fb` 0.8292, DINO+CLIP `_fb` 0.8285. The gap 0.0049 is inside the 0.005 tie band and the tie goes to the cheaper
+  model, so by the rule DINO+CLIP-full `_fb` would become the headline. NOT switched: a model change is the user's decision (flagged 2026-12-02).
+- All train shots (`build_retrieval_pool.py --split train --drop-dark`, same filter as pairs.csv -> `data/train_shots.csv`): 285,621 labeled non-dark shots in the 190 train movies, against 104,608
+  shots in the train rows of pairs.csv (2.7x). Trainer flag `--pool-shots` builds the fresh-pair pool from that list (val/test unchanged); selfcheck check 5 verifies that the list holds every
+  train-pair shot under the same scene.
+- Learning curve (`learning_curve.py`, nested subsets of 48/95/190 train movies, 3 subset draws, 5 seeds each): each doubling +0.005 to +0.010 test AUC, the second as large as the first, so not
+  flattened. First run printed zero-width CIs (rng re-created per resample, fixed, lesson in CLAUDE.md).
+- Three keyframes (`features_kf0/`, `features_kf2/`, mean in `features_kf3/`): +0.008 cosine, +0.011 to +0.013 MLP balanced accuracy, the same for `_fb`. Bug caught before reading: the eval calls
+  passed the reference glob unquoted, bash expanded it and the reference was seed 0 only (kf3 0.724 vs ensemble 0.727). Call sites quoted, `eval_variant` now rejects arguments without `=`, evals rerun.
+  DINO+CLIP `_fb` kf3 val AUC 0.8408 (Qwen `_fb` 0.8292, img_1 only): would pass the headline rule, but the inputs differ; left to the user.
+- Per-slice recall differences between two models are not comparable when their val cutoffs differ (kf3 moved DINO `_fb` toward recall, DINO+CLIP `_fb` toward specificity): use bal/AUC cells.
+- Lower resolution (`features_lr50/`, `features_lr25/`, DINO and CLIP, box filter before the processor): 50% no change, 25% -0.004 to -0.006 balanced accuracy. The features use coarse layout and color.
+- All train shots (`features_alltrain/`, train movies extracted, val/test symlinked to `features/`; `--pool-shots data/train_shots.csv`): test AUC +0.002 for DINO and DINO+CLIP `_fb` (CIs clear),
+  balanced accuracy unchanged. Val AUC +0.0024 (DINO `_fb` 0.8166 to 0.8190) and +0.0026 (DINO+CLIP `_fb` 0.8285 to 0.8312). Rule fixed before the result (2026-12-03): run Qwen on all train shots
+  if either val gain is at least 0.002 (about 4x seed noise). Both pass, so Qwen all-train is queued after the Qwen keyframes. New shots add less than new movies (+0.005 to +0.007 AUC per doubling).
+- Qwen on three keyframes (`features_kf0/qwen`, `features_kf2/qwen`, 54 min each at 56.8 img/s): +0.014 plain, +0.011 `_fb` balanced accuracy, AUC +0.014, the same as DINO and DINO+CLIP.
+  Like-for-like val AUC: Qwen `_fb` kf3 0.8432, DINO+CLIP `_fb` kf3 0.8408 (gap 0.0024, tie by the headline rule, tie-break to the cheaper DINO+CLIP). Not switched, the user decides.
+- Qwen all-train first run (2026-12-03 04:37): OOM under the 50% cap at seed 1 (feature matrix 360,738 x 2048 = 2.95 GB plus the full train pair-feature matrix in `set_scale`). Fixed at the root:
+  `PairMLP.set_scale` computes mean and std in chunks with float64 sums (max relative difference to the old values 2.6e-7 on the DINO train pairs, selfcheck 6). Seed 0 of the failed run was deleted
+  and all 5 seeds rerun with the new code. Earlier runs are unaffected (same statistics to float32 rounding).
+- Qwen on all train shots (rerun with chunked `set_scale`): test AUC +0.003 [+0.002, +0.004], balanced accuracy +0.001 [-0.002, +0.004]; val AUC 0.8292 to 0.8322; best epochs 73 to 100 against 32 to 58.

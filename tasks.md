@@ -262,15 +262,30 @@ Asked for by the user: lighter blackouts with area-matched controls (`person_shi
       can't-tell rate, and a corrected category table in `results/error_analysis.md`. Controls exist so the rater cannot assume every item is an error. About 25 minutes of the user's time.
 
 ## 11. Follow-ups if time allows
-- [ ] CLIP uses a center crop and drops about 40% of a wide frame's width (DINO squashes the full frame instead). Rerun CLIP on the full frame to see whether the cropped sides matter.
+- [x] CLIP uses a center crop and drops about 40% of a wide frame's width (DINO squashes the full frame instead). Rerun CLIP on the full frame to see whether the cropped sides matter.
+  Done 2026-12-02 (`clip_full`, `results/task11.md`): full frame +0.018 cosine, +0.027 plain MLP, +0.022 `_fb` balanced accuracy (all CIs clear), gain only where a shot is medium or close;
+  with DINO only +0.002 to +0.005. Blackout on the full frame: CLIP now agrees with the other families (person minus moved mask AUC +0.027 / +0.023), the crop caveat is settled.
+  DINO+CLIP-full `_fb` val AUC 0.8341 vs Qwen `_fb` 0.8292: a tie by the headline rule that would go to DINO+CLIP-full, left for the user to decide.
 
-- [ ] Rerun at lower resolution to see whether resolution limits accuracy.
-- [ ] Use all 3 keyframes per shot (mean of features) and compare with `img_1` only.
-- [ ] Use the `story` segments as an extra, looser negative tier or as a looser definition of setting.
-- [ ] If fresh pairs (fallback b) help: extract features for ALL shots of the train movies (not only those in pairs.csv) so fresh pairs also
+- [x] Rerun at lower resolution to see whether resolution limits accuracy.
+  Done 2026-12-03 (`extract_features.py --downscale`, `run_task11.sh lowres`, `results/task11.md`): 50% changes nothing (-0.001 to +0.001), 25% (about 99x60) costs 0.004 to 0.006 balanced accuracy.
+  Resolution does not limit accuracy; the signal is coarse.
+- [x] Use all 3 keyframes per shot (mean of features) and compare with `img_1` only.
+  Done 2026-12-02 (`mean_keyframes.py`, `run_task11.sh kf`, `results/task11.md`): +0.008 balanced accuracy for DINO cosine, +0.011 to +0.013 for the MLPs (AUC +0.013 to +0.015, CIs clear),
+  as large for `_fb` as for plain. Qwen rerun on 3 keyframes 2026-12-03 (`kf_qwen0`, `kf_qwen2`, `kf_qwen`): +0.014 plain, +0.011 `_fb`. Like-for-like val AUC: Qwen `_fb` kf3 0.8432,
+  DINO+CLIP `_fb` kf3 0.8408 (gap 0.0024, a tie by the headline rule, tie-break to the cheaper DINO+CLIP): headline question for the user.
+- [x] Use the `story` segments as an extra, looser negative tier or as a looser definition of setting.
+  Done 2026-12-02 as slices (`story_slices.py`, `results/task11.md`): same-story neighbor negatives are harder for the learned models and the VLM (-0.051 to -0.072 balanced accuracy, CIs clear)
+  than for cosine and histogram, inside shot-distance bins too: the models respond to a coarser setting than the scene label.
+- [x] If fresh pairs (fallback b) help: extract features for ALL shots of the train movies (not only those in pairs.csv) so fresh pairs also
       bring new shots. DINO about 20 min for 400k shots, CLIP the same, Qwen about 2 h. GPU cap and resumable, movienet interpreter.
+  DINO and CLIP done 2026-12-03 (`data/train_shots.csv` 285,621 shots, `--pool-shots`, `run_task11.sh alltrain`): test AUC +0.002 (CIs clear), balanced accuracy unchanged. Val gain +0.0024 / +0.0026
+  passed the pre-set 0.002 rule, so Qwen ran too (`alltrain_qwen`, 2026-12-03): AUC +0.003, balanced accuracy +0.001 (CI around 0), val 0.8292 to 0.8322. New shots add less than new movies.
+  Best epochs move to 73 to 100, the 100-epoch budget now cuts the runs short (not tuned).
 - [ ] Optional: a Colab fallback (tar of features, pairs.csv and the training scripts, about 2.8 GB) if the local GPU hangs again.
-- [ ] Optional: train on a few train movies only (learning curve) to see whether more movies would help, since the MLP overfits to movie style.
+- [x] Optional: train on a few train movies only (learning curve) to see whether more movies would help, since the MLP overfits to movie style.
+  Done 2026-12-02 (`learning_curve.py`, `results/task11.md`): 25/50/100% of the 190 movies, 3 nested subset draws, DINO, DINO+CLIP, Qwen, plain and `_fb`. Each doubling adds +0.005 to +0.010
+  test AUC and the second doubling as much as the first: not flattened, more movies would help. Qwen `_fb` gains most (+0.010 per doubling); `_fb` on 25% matches plain on 100% for DINO and DINO+CLIP.
 
 ## 12. Write-up inputs
 

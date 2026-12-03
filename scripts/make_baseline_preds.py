@@ -7,6 +7,7 @@ Usage:
       --vlm results/vlm_scores.csv --out-dir results
 Writes preds_base_dino_cos.csv (cosine of DINO features), preds_base_hist.csv (HSV histogram intersection) and
 preds_base_vlm.csv (zero-shot Qwen3-VL, only the pairs of the VLM subsample, which covers all test pairs).
+With --cos-families F1 F2 ... it writes only preds_base_<F>_cos.csv for those feature families (task 11: clip, clip_full).
 """
 import argparse
 import csv
@@ -33,10 +34,17 @@ def main() -> None:
     ap.add_argument("--pairs", required=True)
     ap.add_argument("--hist", required=True)
     ap.add_argument("--features-root", required=True, type=Path)
-    ap.add_argument("--vlm", required=True)
+    ap.add_argument("--vlm")
     ap.add_argument("--out-dir", required=True, type=Path)
+    ap.add_argument("--cos-families", nargs="+", default=None, help="only write cosine files for these families")
     a = ap.parse_args()
     rows = list(csv.DictReader(open(a.pairs)))
+    a.out_dir.mkdir(parents=True, exist_ok=True)
+    if a.cos_families:
+        for fam in a.cos_families:
+            write(a.out_dir / f"preds_base_{fam}_cos.csv", cosine_scores(rows, a.features_root / fam))
+        return
+    assert a.vlm, "--vlm is required unless --cos-families is given"
     write(a.out_dir / "preds_base_dino_cos.csv", cosine_scores(rows, a.features_root / "dino"))
     hist = list(csv.DictReader(open(a.hist)))
     assert len(hist) == len(rows)

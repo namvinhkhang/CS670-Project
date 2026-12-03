@@ -142,6 +142,13 @@ def build_slices(d: pd.DataFrame, split: str) -> dict[str, tuple[np.ndarray, str
     sl["scale_same"] = (base & ((first == second) & scale.notna()).to_numpy(), "two")
     sl["scale_diff"] = (base & ((first != second) & scale.notna()).to_numpy(), "two")
     print(f"shot-scale terciles of train pair shots (largest person box share): {cuts[0]:.3f}, {cuts[1]:.3f}")
+    if "story_a" in d.columns:  # task 11 (story_slices.py): all positives against negatives in the same / a different story segment
+        known = (d.story_a.notna() & d.story_b.notna()).to_numpy()
+        same = known & (d.story_a == d.story_b).to_numpy()
+        for name, neg in (("story_same", same), ("story_diff", known & ~same)):
+            sl[name] = (base & ((lab == 1) | neg), "two")
+            for t in ("neighbor", "far"):  # story level is confounded with the tier, so compare inside each tier
+                sl[f"{t}_{name}"] = (base & ((lab == 1) | ((tier == t) & neg)), "two")
     return sl
 
 
