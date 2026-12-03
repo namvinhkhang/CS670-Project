@@ -162,11 +162,9 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
-CLIP 8b blackout rows confounded by its center crop; color-lure AUCs follow rho. Uncommitted until the user says so.
+CLIP 8b blackout rows confounded by its center crop; color-lure AUCs follow rho. Committed (ddb7668).
 
-Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Last commit c64c133 (task 8, 7b detector slices) plus a follow-up commit with the 8b scripts and docs, if the user has asked for it (check `git log`).
-Uncommitted until then (task 8b): `run_task8b.sh`, `eval_slice_contrast.py`, new modes in `blackout.py`, `--tol` in `eval_blackout.py`, `results/blackout_b*`, `results/blackout_q*`, `results/slice_contrast.csv`, NOTES, tasks and CLAUDE edits; `results/task8b/`, `task8q/` preds stay untracked.
-Commit only when the user says so.
+Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Everything through task 11 is committed and pushed (last b43ed74, check `git log`); prediction archives are uploaded. Commit only when the user says so.
 
 Test results, 64 test movies, 33,268 main pairs (balanced accuracy / ROC-AUC, 5-seed ensembles). Plain (before): DINO cosine 0.673 / 0.733, histogram 0.680 / 0.742,
 zero-shot Qwen3-VL-2B 0.739 / 0.816, MLP DINO 0.727 / 0.803, CLIP 0.685 / 0.758, DINO+CLIP 0.735 / 0.813, Qwen emb. 0.734 / 0.812, place 0.703 / 0.775 (98 movies).
@@ -194,14 +192,14 @@ Task 9 (done 2026-12-02, `results/retrieval.md`): whole-movie pool, 6,400 anchor
 `_fb` weights now exist (`results/task9/model_*.pt`, gitignored), pool features in `features_pool/` (105,420 test shots, DINO, CLIP, Qwen).
 Scene-weighted retrieval (`results/retrieval_scene.md`): DINO+CLIP `_fb` mAP 0.282 / hit@1 0.539, same model order, lower numbers than shot-weighted. Failure analysis in `results/retrieval_failures/`; human review of the 40 failures done: 19 same, 11 different, 10 unsure, so a large share of wrong top-1 shots reads as the same scene or place to a person (my by-eye label-in-doubt count of 8 was too low, one annotator).
 Label target confirmed by the user 2026-12-02: same scene segment (not same physical place), no instructor question needed.
-Uncommitted: all task 9 files.
 
 Task 12 done 2026-12-02 and committed with the base report (21ed8dd).
-Task 11 done 2026-12-03 (`results/task11.md`, uncommitted; NOTES "Task 11"): CLIP full frame +0.018 to +0.027 for CLIP alone (the crop caused most of the DINO-CLIP gap, CLIP blackout caveat settled);
+Task 11 done 2026-12-03 (`results/task11.md`, committed b43ed74; NOTES "Task 11"): CLIP full frame +0.018 to +0.027 for CLIP alone (the crop caused most of the DINO-CLIP gap, CLIP blackout caveat settled);
 same-story neighbor negatives cost learned models and VLM 0.051 to 0.072; learning curve +0.005 to +0.010 AUC per doubling of train movies, not flattened; three keyframes +0.008 to +0.014 balanced
 accuracy for every scorer incl. Qwen; resolution 50% no change, 25% -0.005; all train shots for fresh pairs AUC +0.002 to +0.003, balanced accuracy unchanged. Trainer `set_scale` now chunked (OOM fix).
 Open for the user: (1) headline model: like-for-like val AUC Qwen `_fb` kf3 0.8432 vs DINO+CLIP `_fb` kf3 0.8408 (tie, tie-break to DINO+CLIP), img_1 only DINO+CLIP-full `_fb` 0.8341 vs Qwen `_fb` 0.8292;
-(2) commit task 11; (3) Colab fallback (optional). Next: task 13 (further analysis), then fold task 11 and 13 into `report/report.md` (its CLIP statements must change).
+(2) Colab fallback (optional).
+ Next: task 13 (further analysis), then fold task 11 and 13 into `report/report.md` (its CLIP statements must change).
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 

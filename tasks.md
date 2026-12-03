@@ -379,5 +379,6 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
 - [x] The 100-pair human labeling (task 10). Done, both sheets returned.
 - [x] Confirm 5 seeds instead of 3 for task 6: the user said use 5.
 - [ ] Optional: name one headline near-identical cutoff for the write-up. Task 7 reports the whole sweep, so this is not blocking.
-- [ ] Review and commit the task 7a files, the fallback code and the fallback results (nothing after commit 815be87 is committed yet).
+- [x] Review and commit the task 7a files, the fallback code and the fallback results. Done: everything through task 11 is committed and pushed (last b43ed74).
+
 - [x] Choose the headline model for the write-up after 7b. Decided 2026-12-02: val AUC rule, see NOTES (Qwen `_fb` headline, DINO+CLIP `_fb` a tie).

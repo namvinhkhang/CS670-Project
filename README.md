@@ -4,9 +4,10 @@ CS670 course project (UMass Amherst). Given two shots from one movie, decide whe
 Each shot is its middle keyframe, turned into a frozen DINO, CLIP or Qwen3-VL-Embedding feature, and a small MLP on
 order-free pair features predicts P(same scene). The analysis is the main deliverable: what makes it work, and what stops it.
 
-**Where things stand:** the pipeline, baselines, learned models, sliced evaluation and the person-blackout ablation are done.
-Best learned model (Qwen embeddings, test): 0.751 balanced accuracy, 0.828 ROC-AUC, above the zero-shot Qwen3-VL-2B baseline
-(0.739 / 0.816) and far above random (0.50). Missing: the human check, retrieval, error analysis and the write-up (section 2).
+**Where things stand:** tasks 0 to 12 are done: pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
+human check, error analysis, the task 11 follow-ups and a base report (`report/report.md`). Best learned model (Qwen embeddings, test):
+0.751 balanced accuracy, 0.828 ROC-AUC, above the zero-shot Qwen3-VL-2B baseline (0.739 / 0.816) and far above random (0.50); with
+three keyframes per shot it reaches 0.762. Missing: task 13 (further analysis, section 6) and folding tasks 11 and 13 into the report.
 
 **Read first:** [section 2](#2-current-progress) for results, `results/eval.md` for the full sliced tables, `results/NOTES.md`
 for decisions and surprises, `tasks.md` for the task-by-task log.
@@ -108,6 +109,13 @@ Against the zero-shot VLM (paired on identical pairs, balanced accuracy): Qwen `
   when the moved mask is removed (AUC difference +0.011 to +0.025), CLIP shows no difference. So the background carries more same-scene
   signal than the people region. This revised an earlier "no person-specific cost" reading, see `results/blackout_b.md`.
 - **The MLP overfits to movie style:** train AUC reaches 0.91 to 1.00 while val and test stay near 0.75 to 0.81. Fallbacks help a little, none fixes a specific failure mode.
+- **Retrieval (task 9, `results/retrieval.md`):** whole-movie pool, 6,400 anchors. DINO+CLIP `_fb` mAP 0.338 / hit@1 0.748, Qwen `_fb` 0.311 / 0.690,
+  random 0.039 / 0.037, temporal reference 0.836 / 0.940. A person called 19 of 40 retrieval failures the same scene.
+- **Human check (task 10, `results/human_check/scores.md`):** two annotators on 100 test pairs, kappa 0.757. On the same 75 items: annotators 0.747 and 0.813,
+  Qwen `_fb` 0.760, DINO+CLIP `_fb` 0.747, VLM 0.707, a tie at that sample size. Blind recheck of 50 errors: the rater's scene answer is opposite to the label on 16 of 40 errors against 2 of 23 controls.
+- **Follow-ups (task 11, `results/task11.md`):** CLIP on the full frame gains +0.018 to +0.027 (its center crop caused most of the DINO-CLIP gap); same-story neighbor negatives cost the
+  learned models and the VLM 0.051 to 0.072; each doubling of train movies adds +0.005 to +0.010 AUC (not flattened); three keyframes per shot add +0.008 to +0.014 for every scorer;
+  50% resolution changes nothing; fresh pairs from all train shots add only +0.002 to +0.003 AUC.
 
 ### Done and missing
 
@@ -119,25 +127,24 @@ Against the zero-shot VLM (paired on identical pairs, balanced accuracy): Qwen `
 | 6: learned models, tuning, fallbacks | done | `results/task6_*summary.csv`, `results/NOTES.md` |
 | 7a, 7b: evaluation, slices, before and after | done | `results/eval.md`, `results/eval_det_slices.md` |
 | 8, 8b: person blackout, area-matched controls, Qwen blackout | done | `results/blackout*.md` |
-| 9: retrieval version (recall@k, mAP) | **not started** | needs features for the pool shots (only shots in `pairs.csv` have features) |
-| 10: human check (2 annotators, 100 pairs) | **sheets built, waiting for labels** | `results/human_check/sheet_a.html`, `sheet_b.html` |
-| 10: error analysis (50 wrong predictions, categories) | not started | |
-| 11: follow-ups (CLIP full frame, lower resolution, 3 keyframes, all-train-shot extraction, learning curve) | optional, not started | `tasks.md` |
-| 12: final figures, numbers for the proposal | done | `report/figures/`, `results/proposal_numbers.md` |
+| 9: retrieval version (recall@k, mAP), failure analysis | done | `results/retrieval.md`, `retrieval_scene.md`, `retrieval_failures/` |
+| 10: human check (2 annotators, 100 pairs) | done | `results/human_check/scores.md` |
+| 10: error analysis, blind recheck, color lure | done | `results/error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
+| 11: follow-ups (CLIP full frame, story, learning curve, 3 keyframes, lower resolution, all train shots) | done (Colab fallback optional, not built) | `results/task11.md`, `learning_curve.csv` |
+| 12: final figures, numbers for the proposal, base report | done | `report/report.md`, `report/figures/`, `results/proposal_numbers.md` |
+| 13: further analysis (section 6) | not started | `tasks.md` |
 
 ### Next steps
 
-1. **Human check.** Two people each open one sheet (`sheet_a.html`, `sheet_b.html`: the same 100 test pairs, same order), label every item
-   Same / Different / Can't tell, click "Download labels_x.csv" and send both files back. Do not compare answers before downloading.
-   Then write the scoring script: each person against the key, Cohen's kappa between the two, can't-tell rate, and the models on the same 100 pairs.
-2. **Retrieval (task 9)** with the frozen `_fb` models.
-3. **Error analysis (task 10)** on the best model.
-4. **Further analysis** of why it works and where it fails (section 6), starting with the three cheap CPU-only ones (A1, B1, C1).
-5. **Write-up:** final figures, and update the proposal with the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes).
+1. **Further analysis (task 13)** of why it works and where it fails (section 6).
+2. **Report:** fold tasks 11 and 13 into `report/report.md` (its CLIP statements change: the crop caused most of the gap), then run
+   `scripts/check_task12.py --root . --report report/report.md`.
+3. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes).
 
 ### Open questions
 
-- Which model is the headline (Qwen `_fb` is best, DINO+CLIP `_fb` is nearly as good and cheaper)?
+- Which model is the headline? Rule: highest val AUC, a gap under 0.005 is a tie that goes to the cheaper model. On three keyframes Qwen `_fb` 0.8432 against
+  DINO+CLIP `_fb` 0.8408 is a tie, so the rule points to DINO+CLIP; the write-up still names Qwen `_fb` until the owner decides.
 - Whether to build the optional Colab fallback (see section 5).
 - Not run on purpose: Qwen blackout for `largest` and `keep` (the DINO results already show the direction), a blackout with a 0.8 detector cutoff.
 
@@ -204,8 +211,11 @@ Not in git (ignored, see `.gitignore`): `frames/`, `annotation.v1/`, `place_feat
 | Learned models | `train_pair_mlp.py`, `tune_pair_mlp.py`, `tune_fallbacks.py`, `check_task6.py` |
 | Evaluation | `evaluate.py`, `eval_report.py`, `eval_compare.py`, `eval_slice_contrast.py`, `eval_det_slices.py` |
 | Person blackout | `detect_people.py`, `compare_boxes.py`, `blackout.py`, `eval_blackout.py`, `blackout_report.py`, `run_task8.sh`, `run_task8b.sh` |
-| Human check | `make_human_sheet.py` |
-| Housekeeping | `pack_preds.sh` (pack and upload prediction CSVs, see below), `test_qwen_embed.py`, `test_qwen_instruct.py` (smoke tests) |
+| Retrieval | `build_retrieval_pool.py`, `run_task9.sh`, `retrieval.py`, `retrieval_failures.py`, `failures_dup_check.py` |
+| Human check and errors | `make_human_sheet.py`, `score_human_check.py`, `error_sample.py`, `error_report.py`, `make_recheck_sheet.py`, `score_recheck.py`, `false_same_color.py` |
+| Follow-ups (task 11) | `run_task11.sh`, `story_slices.py`, `learning_curve.py`, `mean_keyframes.py`, `task11_report.py`, `clip_crop_area.py` |
+| Write-up | `make_figures.py`, `proposal_numbers.py`, `check_task12.py` (every number in the report traces to a results file) |
+| Housekeeping | `pack_preds.sh` (pack and upload prediction CSVs, see below), `selfcheck.py` (sampler rules, headline cells, trainer checks), `test_qwen_embed.py`, `test_qwen_instruct.py` (smoke tests) |
 
 ### `results/` by purpose
 
@@ -217,8 +227,13 @@ Not in git (ignored, see `.gitignore`): `frames/`, `annotation.v1/`, `place_feat
 | Baselines and tuning | `baselines.csv`, `vlm_baseline.csv`, `tuning_dino.csv`, `tuning_fallbacks_dino*.csv`, `task6_*summary.csv` |
 | Decisions, timings, surprises | `NOTES.md` |
 | Data audit and example images | `data_audit.md`, `example_grid.png`, `pairs_grid_*.png` |
-| Human labeling sheets | `human_check/sheet_a.html`, `sheet_b.html`, images in `human_check/img/` |
-| Raw per-pair predictions | not in git: `preds_*.csv`, `task8*/` (restore with `scripts/pack_preds.sh unpack`) |
+| Human labeling sheets and scores | `human_check/sheet_a.html`, `sheet_b.html`, `human_check/scores.md` |
+| Retrieval | `retrieval.md`, `retrieval_scene.md`, `retrieval_failures/` |
+| Error analysis | `error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
+| Task 11 follow-ups | `task11.md` (tables with readings), `learning_curve.csv`, `task11/eval_*.csv` |
+| Report and its numbers | `../report/report.md`, `proposal_numbers.md` |
+| Raw per-pair predictions | not in git: `preds_*.csv`, `task8*/`, `task9/`, `task11/` preds and curves (restore with `scripts/pack_preds.sh unpack`) |
+
 
 ### Prediction files
 
