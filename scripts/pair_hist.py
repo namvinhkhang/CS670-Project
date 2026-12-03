@@ -11,6 +11,7 @@ as a sweep, not one tuned number: the output has one column `ni_<cutoff>` per cu
 (label 0) whose similarity is above it, 0 otherwise (positives are never flagged). Evaluation reports "with and without
 flagged pairs" at every cutoff. --reuse keeps the similarities already in --out and only rewrites the flags.
 --summary-out writes the number of flagged main-set negatives per cutoff, split and tier.
+Task 14: --keyframes 0 1 2 uses the mean of the histograms of those keyframes (img_<k>) of each shot (default: the middle one only).
 Row id `pair_id` is the 0-based row number in pairs.csv.
 """
 import argparse
@@ -40,6 +41,7 @@ def main() -> None:
                     help="similarity cutoffs to flag different-scene pairs at (default 0.60 to 0.95 step 0.05)")
     ap.add_argument("--summary-out", default=None, help="CSV of flagged main-set negatives per cutoff, split, tier")
     ap.add_argument("--reuse", action="store_true", help="reuse similarities from an existing --out")
+    ap.add_argument("--keyframes", type=int, nargs="+", default=[1], help="mean histogram over these keyframes of each shot")
     a = ap.parse_args()
 
     rows = list(csv.DictReader(open(a.pairs)))
@@ -49,8 +51,10 @@ def main() -> None:
     else:
         paths = sorted({os.path.join(a.frames, r[k]) for r in rows for k in ("path_a", "path_b")})
         print(f"{len(rows)} pairs, {len(paths)} unique frames")
+        assert all(p.endswith("_img_1.jpg") for p in paths), "pairs.csv paths must name the middle keyframe"
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
-            hists = dict(zip(paths, pool.map(hsv_hist, paths)))
+            per_kf = [list(pool.map(hsv_hist, [p[:-5] + f"{k}.jpg" for p in paths])) for k in a.keyframes]
+        hists = dict(zip(paths, np.mean(per_kf, axis=0)))  # mean of normalized histograms is still normalized
         sims = [float(np.minimum(hists[os.path.join(a.frames, r["path_a"])],
                                  hists[os.path.join(a.frames, r["path_b"])]).sum()) for r in rows]
 
