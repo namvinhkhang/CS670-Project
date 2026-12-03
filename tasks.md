@@ -307,50 +307,71 @@ Inputs that already exist: `data/pairs.csv` (pair_id = row number), `data/pair_h
 Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibration, features or label noise). Then B3, A3, B2, D1, D2, C4.
 
 ### A. What the MLP learns
-- [ ] A1, does the MLP add anything beyond cosine and color? Per pair, build a small table: cosine of DINO, CLIP, Qwen, histogram similarity (`pair_hist.csv`). Fit logistic regression on
+- [x] A1, does the MLP add anything beyond cosine and color? Per pair, build a small table: cosine of DINO, CLIP, Qwen, histogram similarity (`pair_hist.csv`). Fit logistic regression on
       train pairs, pick C on val, score test with the same AUC and balanced accuracy rule, paired difference against the MLP `_fb` of the same family (`evaluate.py`, identical pairs).
       Reading: MLP clearly higher means it uses more than similarity and color, a tie means the learned gain over cosine is a reweighting.
-- [ ] A2, which input channel? Add a flag to `train_pair_mlp.py` (`--channels product|diff|both`, default both) that keeps only `f(a)*f(b)` or only `|f(a)-f(b)|` in `PairMLP.pair_features`,
+  Done 2026-12-03 (`further_a1.py`, `results/further_a1.md`): `_fb` minus LR(cosine + histogram) +0.035 DINO, +0.041 DINO+CLIP, +0.046 Qwen balanced accuracy (CIs clear), still +0.039 / +0.044 against the 4-similarity LR; CLIP `_fb` ties (+0.002). Not a reweighting. Histogram adds +0.028 to DINO cosine.
+- [x] A2, which input channel? Add a flag to `train_pair_mlp.py` (`--channels product|diff|both`, default both) that keeps only `f(a)*f(b)` or only `|f(a)-f(b)|` in `PairMLP.pair_features`,
       standardize as before, frozen hyperparameters, 5 seeds, plain and `_fb`, DINO first. A small training run, same cost as the task 6 grid cell. Compare val AUC, then test.
-- [ ] A3, movie / scene / shot variance share. Per family, on all cached shots of the 318 movies: total variance per dimension split into between-movie (movie means), between-scene within movie
+  Done 2026-12-03 (`--channels`, `run_task13.sh a2`, `further_a2.py`, `results/further_a2.md`): DINO, DINO+CLIP, Qwen, plain and `_fb`. Product only: val AUC slightly lower for every model, test -0.001 to -0.007; |difference| only: val 0.7750 to 0.8007 against 0.8048 to 0.8292, test -0.021 to -0.028. The MLP reads per-dimension agreement; both halves stay.
+- [x] A3, movie / scene / shot variance share. Per family, on all cached shots of the 318 movies: total variance per dimension split into between-movie (movie means), between-scene within movie
       (scene means minus movie mean), and residual (shot). Report shares per family, and the same on the unit-normalized features. Needs the shot to scene map (annotations or `pairs.csv` scene ids).
       Reading: a large movie share explains the overfit to movie style and why fresh pairs and centering help.
-- [ ] A4, why is CLIP weaker than DINO untrained? From the cosine of each family, within-scene against between-scene distributions per tier (neighbor, far), d-prime and AUC per family and tier with movie bootstrap.
+  Done 2026-12-03 (`further_a3.py`, `results/further_a3.md`): movie share 0.073 DINO, 0.089 place, 0.163 to 0.187 CLIP / CLIP full / Qwen; scene above chance 0.156 to 0.207; shot 0.48 to 0.58. Modest, does not predict the centering gain (Qwen high share, no gain); follows its other-movie cost.
+- [x] A4, why is CLIP weaker than DINO untrained? From the cosine of each family, within-scene against between-scene distributions per tier (neighbor, far), d-prime and AUC per family and tier with movie bootstrap.
       Reading: separation quality, or something else (the crop, see C3).
+  Done 2026-12-03 (`further_a4.py`, `results/further_a4.md`): CLIP cosine AUC -0.036 / -0.034 below DINO (neighbor / far), d' 0.650 vs 0.831; full frame halves the gap (-0.016 / -0.013). Against other movies CLIP is better (+0.034, full +0.048): CLIP tells movies apart, DINO scenes.
 
 ### B. Why pairs fail
-- [ ] B1, cross-movie scale problem. For each model (cosine, MLP plain and `_fb`, VLM): pooled test AUC against the mean of per-movie AUCs (movies with both classes), plus the spread of per-movie balanced accuracy
+- [x] B1, cross-movie scale problem. For each model (cosine, MLP plain and `_fb`, VLM): pooled test AUC against the mean of per-movie AUCs (movies with both classes), plus the spread of per-movie balanced accuracy
       at the global cutoff and the gain if each movie had its own best cutoff chosen on its own val-like half (descriptive only, label it as an oracle bound).
       Reading: within-movie AUC much higher than pooled means the single cutoff and score scale lose accuracy, which centering partly fixes.
-- [ ] B2, which movies are hard. Per test movie (and val for choosing nothing): balanced accuracy and AUC of the headline model against movie properties: color variance, black and white, scene count, mean scene length,
+  Done 2026-12-03 (`further_b1.py`, `results/further_b1.md`): no scale problem. Mean per-movie AUC minus pooled -0.003 to +0.005 for all 13 scorers, cross-fitted per-movie cutoff (oracle) -0.005 to +0.002. Per-movie balanced accuracy sd 0.033 to 0.046.
+- [x] B2, which movies are hard. Per test movie (and val for choosing nothing): balanced accuracy and AUC of the headline model against movie properties: color variance, black and white, scene count, mean scene length,
       people share, fraction of dark shots (`audit_movies.csv`, `pair_slices_det.csv`), and from `meta.v1.zip` (`meta/<imdb_id>.json`) genres, runtime, rating, year parsed from the title (311 of 318).
       Spearman correlations with movie bootstrap CIs, and per-genre cells for the big genres only (Drama 193, Thriller 119, Action 90 of 318 movies, the test set has 64 movies so cells are small).
       Read the metadata zip with `python -I` (untrusted data), no pickle involved.
-- [ ] B3, same place but different scene. On the 25 test movies with `place_tag`: split neighbor and far negatives into same tag and different tag, report accuracy for each, and positives whose two shots have different tags.
+  Done 2026-12-03 (`further_b2.py`, `results/further_b2.md`): only mean scene length replicates on val (rho -0.474 / -0.540 Qwen `_fb`, -0.480 / -0.553 DINO+CLIP `_fb`). Color, saturation, dark shots, runtime, rating: nothing. No black-and-white movie in val/test. Action harder / Drama easier for DINO+CLIP, confounded with scene length.
+- [x] B3, same place but different scene. On the 25 test movies with `place_tag`: split neighbor and far negatives into same tag and different tag, report accuracy for each, and positives whose two shots have different tags.
       Caveat to state: tags are coarse (one tag can cover different physical places), only 25 test movies.
       Cast (folded in 2026-12-02 after the recheck and G1): per shot the set of named MovieNet `pid`s over all 3 keyframes (drop None and `others`; 838 of 1,726 boxes lack a pid in tt0047396, so report coverage).
       Split negatives into shares a character / named people but none shared / unknown, and positives the same way; false-same and missed-same rates per split for all 17 models, within fixed
       histogram-similarity bins (bins fixed before looking, e.g. quintiles of val pairs) so cast is not color again. No frames read, 247 movies with boxes.
-- [ ] B4, GPU, color-bound features. Needs a re-extraction of DINO and CLIP on grayscale (or histogram-equalized) frames of the test pairs, GPU cap 0.5, a few batches first, then recompute recall by color-similarity bin
+  Done 2026-12-03 (`further_b3.py`, `results/further_b3.md`): inside color bins, shared place tag +0.152 to +0.235 false-same on neighbors (learned), shared character +0.27 to +0.30 for CLIP and VLM, +0.12 to +0.14 DINO; different-cast positives missed more (VLM -0.314, DINO -0.13 to -0.15). Positives always share the scene's tag, so that sub-question is vacuous.
+- [x] B4, GPU, color-bound features. Needs a re-extraction of DINO and CLIP on grayscale (or histogram-equalized) frames of the test pairs, GPU cap 0.5, a few batches first, then recompute recall by color-similarity bin
       (about 10 min per family, `extract_features.py` with a new mask or transform mode like `blackout.py`). Not answerable from existing files.
+  Done 2026-12-03 (`--gray`, `run_task13.sh gray b4`, `further_b4.py`, `results/further_b4.md`), DINO and CLIP full frame on all 183,305 shots: retrained on gray DINO `_fb` -0.025, CLIP full `_fb` -0.018 balanced accuracy, cosine -0.014 / -0.022. Low-color-similarity recall rises only via a looser cutoff; AUC inside that bin falls. Color is signal, not just a lure.
 
 ### C. Models and the ceiling
-- [ ] C1, do the VLM and the MLP fail on the same pairs? On the shared test pairs (the VLM scored all test pairs): 2x2 table of correct and wrong at each model's val cutoff, McNemar test, overlap share of errors,
+- [x] C1, do the VLM and the MLP fail on the same pairs? On the shared test pairs (the VLM scored all test pairs): 2x2 table of correct and wrong at each model's val cutoff, McNemar test, overlap share of errors,
       then a combiner (logistic regression on the two scores, fitted on val pairs, applied to test) with a paired difference against the better single model. Different errors mean an ensemble helps, overlapping errors mean label ambiguity.
+  Done 2026-12-03 (`further_c1.py`, `results/further_c1.md`): error overlap with the VLM 0.468 Qwen `_fb`, 0.428 DINO+CLIP `_fb`; MLPs win on positives, VLM on negatives. Val-fitted combiner VLM + Qwen `_fb` + DINO+CLIP `_fb` 0.767 (+0.020 over DINO+CLIP `_fb`); two MLPs alone 0.763, VLM adds +0.003.
+  Larger VLM (user, 2026-12-03): Qwen3-VL-4B zero-shot `results/vlm4b.md`: better than the 2B on val (AUC +0.020), test 0.747, ties the `_fb` MLPs, so verdict (d) holds against the 2B only; ensemble with the 4B 0.771. Follow-ups `*_vlm4b.md`.
+  Reported as a row (user, 2026-12-03): `results/ensemble.md`, full breakdown. Gain on negatives only; recall on hard positives below Qwen `_fb` (sim < 0.3: 0.436 against 0.538). Not the headline (in-sample val AUC).
 - [x] C2, human ceiling. Done in task 10 (`results/human_check/scores.md`): humans 0.750 and 0.793, models 0.747 to 0.760 on the same 75 items, a tie. Still open from it: model accuracy on items where the annotators agree against where they differ (small cells).
-- [ ] C3, GPU, CLIP center crop (also item 11). Rerun CLIP on the full frame (squash like DINO), retrain, compare with the crop version.
-- [ ] C4, learning curve. Retrain the frozen MLP (plain and `_fb`) on 25%, 50% and 100% of the 190 train movies (nested subsets chosen by seed), 5 seeds, score val and test.
+  Follow-up done 2026-12-03 (`further_c2.py`, `results/further_c2.md`): on the 12 items where both annotators agree against the label, all three models (Qwen `_fb`, DINO+CLIP `_fb`, VLM) are right on 2; where both agree with it (54) on 0.889 to 0.926. The models side with the people.
+- [x] C3, GPU, CLIP center crop (also item 11). Rerun CLIP on the full frame (squash like DINO), retrain, compare with the crop version.
+  Done in task 11 (`clip_full`, `results/task11.md`).
+- [x] C4, learning curve. Retrain the frozen MLP (plain and `_fb`) on 25%, 50% and 100% of the 190 train movies (nested subsets chosen by seed), 5 seeds, score val and test.
       A flat curve means a ceiling, a rising one means data is the limit. The all-train-shot extraction (item 11) is only needed for the `_fb` fresh-pair gain with more shots.
+  Done in task 11 (`learning_curve.py`, `results/task11.md`): +0.005 to +0.010 test AUC per doubling, not flattened.
 
 ### D. Blackout follow-ups
-- [ ] D1, is the background signal just color? HSV histogram similarity (same code as `pair_hist.py`) computed on the background only (person boxes from `data/boxes/` blacked, or set to the mean color) against people only,
+- [x] D1, is the background signal just color? HSV histogram similarity (same code as `pair_hist.py`) computed on the background only (person boxes from `data/boxes/` blacked, or set to the mean color) against people only,
       then the same threshold rule (cutoff on val), balanced accuracy and AUC on test. Reads the frames, so run it per movie, resumable. If background-only histograms recover most of the accuracy the signal is color and place.
       Costume and lighting (folded in 2026-12-02): the person-region histogram similarity doubles as the costume cue. In the same frame pass add brightness and contrast per frame (mean and sd of V) as the lighting cue.
       Then, like G1 (`false_same_color.py`), compare each cue on the errors against correct calls for all 17 models, within the same histogram-similarity bins, because lighting overlaps with color.
-- [ ] D2, movie look or place? Using the masked features already extracted (`features_<mode>/`) and the `other_movie` tier (main=0) of `pairs.csv`: same-movie against other-movie score separation and balanced accuracy
+  Done 2026-12-03 (`further_d1_frames.py` -> `data/shot_stats/`, `further_d1.py`, `results/further_d1.md`): people pairs, background-only histogram 0.666, people-only 0.678, whole frame 0.694; brightness 0.609, contrast 0.577. Color is spread over the frame; background color alone is far below the models. Costume and lighting explain errors only weakly inside color bins.
+- [x] D2, movie look or place? Using the masked features already extracted (`features_<mode>/`) and the `other_movie` tier (main=0) of `pairs.csv`: same-movie against other-movie score separation and balanced accuracy
       for plain, person-blacked and moved-mask conditions. Separates movie style from place.
       Style (folded in 2026-12-02): this is the style test. Inside one movie the overall look (grading, film stock, aspect) is mostly constant, so it cannot separate scenes of one movie; what varies per scene is covered by color (G1) and lighting (D1).
-- [ ] D3, GPU, heavy, optional: mask by region type with a segmentation model. Only if D1 and D2 are inconclusive.
+  Done 2026-12-03 (`further_d2.py`, `results/further_d2.md`): people carry movie identity (person minus moved mask, movie AUC -0.016 to -0.026 for CLIP full, Qwen, DINO+CLIP), the rest of the frame carries the scene (retrained scene AUC +0.013 to +0.026). DINO: no movie-identity effect.
+- [x] D3, GPU, heavy, optional: mask by region type with a segmentation model. Only if D1 and D2 are inconclusive.
+  Run anyway at the user's request (2026-12-03): SegFormer-B2 ADE20K regions (person, structure, nature, objects), DINO `_fb`, area-matched moved-mask control (`segment_regions.py`, `run_task13.sh seg d3x d3`, `further_d3.py`). 
+  Done 2026-12-03 (`results/further_d3.md`): after retraining, structure, nature and objects are each worth what an equal area elsewhere is worth (g minus shift AUC +0.005,
+  -0.001, -0.001); people less (+0.010 [+0.006, +0.015]). The scene signal is spread over the non-person frame, not held by one region type. Losses follow area.
+  Mask check (`scripts/check_regions.py`, `results/region_check.md`): person pixels inside detector boxes 0.940 (chance 0.697); by eye 30 of 40 frames clean, 4 clear errors.
+  Other families moved to task 14 (`d3clip`, `d3clip_train`, `d3dinoclip_train`; `d3v3` only if DINOv3 replaces DINO v1).
 
 ### F. Boundary AP as a secondary, literature-facing metric (proposed 2026-12-02, not decided)
 - [ ] F1, boundary AP from the pair scorer. For each test movie take every pair of consecutive labeled shots (i, i+1), score it with the `_fb` models (and cosine and histogram baselines), boundary score = minus the same-scene score,
@@ -361,6 +382,7 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
 ### G. Follow-up from the task 10 recheck (2026-12-02)
 - [x] G1, false-same color lure: `scripts/false_same_color.py` -> `results/false_same_color.md`. False-same errors have somewhat higher color similarity than correct negatives (AUC 0.645 neighbor, 0.606 far), the histogram baseline gets 0.507 and 0.631 of them right, 6 of 20 sampled different-place errors are above its cutoff. Color is a part, not the main cause. Extended to all 17 models (`--models`, `false_same_color.csv`, readings in `false_same_color_readings.md`): AUC above 0.5 for every model, highest for DINO and DINO cosine (neighbor 0.704 to 0.717), lowest for CLIP and Qwen (0.623 to 0.645), VLM 0.693. Audit: the above-0.5 AUCs and that order follow from score-color correlation (rho), only the VLM (DINO-level AUC at rho 0.267) and the `hist right` shares are informative.
 - [ ] G2, redo the retrieval human review with controls (top-1 failures, true top-1 hits, random far shots), because the "person-judged hit@1 about 0.87" figure has no control. Optional, about 15 minutes of the user's time, otherwise label the 0.87 uncontrolled in the write-up.
+  Sheet built 2026-12-03 (`make_retrieval_review.py` -> `results/retrieval_review/sheet.html`, 80 items: 40 new failures, 20 true top-1 hits, 20 random far shots, hidden key `key.csv`). Waiting for the user's labels (`labels.csv`), then `score_retrieval_review.py`.
 
 ### E. Related work check (2026-12-02)
 - [x] Done 2026-12-02 (CAT not readable, see NOTES section "Related work, read in full"). Read the papers in full and record in `results/NOTES.md` which of our findings agree or differ: Baraldi et al. 2015 (Siamese shot pairs), ShotCoL, ScN, BaSSL, CAT, MovieNet, REFRAMED (MovieNet over-segmentation claim), ComicScene154, scene bias in action recognition (Choi 2019, Zhou 2025).
@@ -371,6 +393,119 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
       Place vs DINO at equal training data: tie (plain -0.002 [-0.011, +0.010], `_fb` +0.012 [-0.001, +0.027] DINO minus place, `eval_place_data_*_test.csv`).
       Fallback trigger was read on test; val gives the same decision (DINO+CLIP AUC +0.008 [-0.002, +0.018] vs VLM, `eval_before_val_vs_vlm.csv`), disclosed in `eval.md`.
       Color-lure readings reworded, helpers merged, trainer defaults = frozen setting, run records and task 9 weights added to `pack_preds.sh`.
+
+### P. Poster, 24 x 36 in portrait (2026-12-03, user request)
+- [x] `poster/`: panel text `panels/*.md` (494 words incl. references, sources in hidden comments), figures at print size `figures/p1..p7` (`scripts/make_poster_figures.py`),
+      one-page draft `poster_draft.pdf` + `poster_preview.png` (`scripts/build_poster.py`, prints block heights, fails on overflow), layout, fonts, colors and checklist in
+      `poster/README.md`, Q&A crib sheet `poster/speaker_notes.md`. CLIP row is the full-frame run (0.722), the report table still has the crop (0.700).
+- [x] Add the D3 result to panel 4 when it lands. Done 2026-12-03: third bullet in panel 4, panel 6 Evidence bullet shortened, still one page.
+
+### 14. Three keyframes for the headline, DINOv3, D3 for more families (2026-12-03, user request; rules fixed before any result in NOTES "Task 14")
+
+**Status: ON HOLD.** The user took 14a and 14b off the queue on 2026-12-03 ("remove everything from DINOv3 onward, pre-download the model but no GPU
+job"). Start a step only when the user says go. Done so far: code and runner prepared (no GPU run), DINOv3 weights downloaded
+(`/home/jerry/models/dinov3-vitb16`, `facebook/dinov3-vitb16-pretrain-lvd1689m`, 343 MB, gated, accessed with the user's HF login; DINOv3ViTModel,
+768-d, 4 register tokens, processor resizes the whole frame to 224x224 with no crop, like DINO v1).
+
+**Order and scope (agreed with the user 2026-12-03; nothing starts before the user says go).**
+1. `dinov3` full run (the 10-movie pilot only checks that it runs), then the val rule decides: DINOv3 replaces DINO v1 only if DINOv3 `_fb` val AUC
+   beats DINO `_fb` by more than 0.005.
+2. Three keyframes for every headline scorer: `kf3x`, `vlm0`, `vlm2`, `kf3eval`. `d3clip` (CLIP extraction) can run any time; `d3clip_train` too.
+   `d3dinoclip_train` waits for step 1, because DINO+CLIP becomes DINOv3+CLIP if DINOv3 wins.
+3. Only if DINOv3 wins: redo everything DINO v1 went through, with DINOv3 in place of DINO v1 and DINOv3+CLIP in place of DINO+CLIP. Settings stay
+   frozen: no new hyperparameter grid, no new fallback screening (the `_fb` setting and the MLP size stay as chosen on DINO v1). Covers:
+   cosine, plain, `_fb` and `_fbc` MLPs; slices and breakdowns; three keyframes; person blackout (random, person, largest, keep and their moved-mask
+   controls, pretrained and retrained); D3; retrieval; place-movie comparison; task 11 (learning curve, resolution, all train shots, story slices);
+   task 13 A1 to A4, B1 to B4, C1, C2, D2 and the color lure. About 10 h of GPU in 8 or so background runs, plus every DINO number in the report,
+   poster and speaker notes. Not redone (no DINO in them): VLM, histogram, CLIP alone, Qwen, D1, human check labels.
+4. Qwen3-VL-Embedding-8B last, only on the user's go: compared with Embedding-2B (8B `_fb` val AUC above 2B `_fb` + 0.005). Weights 16 GB do
+   not fit the card, so part of them sit in RAM (`extract_features.py --gpu-gib`); speed not measured (guess 4 h or more per extraction, 2B 58 min).
+   Scope: one result row on img_1, plus three keyframes if it wins. No blackout or D3 sweep (14 more extractions, days of GPU). Runner step to add.
+
+**Why.** (a) The MLPs gain +0.011 to +0.014 from three keyframes (task 11: Qwen `_fb` 0.762, DINO+CLIP `_fb` 0.758) but the VLM only ever saw img_1, so
+"MLP ties the VLM" is only tested on one keyframe. Put the remaining headline scorers on three keyframes. (b) We use DINO v1 (2021, ImageNet-1k);
+DINOv3 (2025) is the same size but trained on far more data: does a newer self-supervised encoder of equal size help?
+
+**Rules (pre-registered).**
+- Three-keyframe score per scorer: MLP and cosine = mean of the three keyframe features (task 11); CLIP full frame the same; histogram = mean of the three
+  keyframe histograms per shot; VLM 4B = mean of its scores on the three same-index keyframe pairs (img_k of both shots, both orders each); combiner refit
+  on the 4B's 4,000 val pairs. Cutoffs: max balanced accuracy on val, as always. Slices keep their img_1 definitions. The VLM 2B is not rerun.
+- Only the headline scorers move to three keyframes. Blackout, D3, slices, human check, retrieval stay on img_1 (the task 11 gain is uniform across
+  families and settings, so within-setup contrasts should not change). Place features exist once per shot: no three-keyframe version.
+- MLP against VLM on three keyframes = the paired test difference, descriptive. Headline model rule unchanged (val AUC, tie within 0.005 goes to the simpler model).
+- DINOv3 counts as better than DINO v1 only if val AUC of DINOv3 `_fb` beats DINO `_fb` by more than 0.005 on the same pairs. If so, ASK the user before
+  rerunning anything built on DINO v1 (blackout, D3, retrieval, poster). Never decide from test numbers.
+- D3 for more families (user, 2026-12-03, after the mask check in `results/region_check.md`): CLIP full frame and DINO+CLIP full `_fb`, same
+  SegFormer maps (no new segmentation), same 8 conditions, same report (`further_d3.py --preds --label`). Read retrained g minus shift as in task 13.
+  D3 for DINOv3 (`d3v3`, `d3v3_train`) runs ONLY if DINOv3 replaces DINO v1 under the rule above and the user says so; as an extra row it needs no D3.
+  Qwen embedding is not included (8 masked extractions at about 60 min each).
+- The DINOv3 pilot (10 movies) is a smoke test, not a quality test: 10 movies are far too few to tell better from worse. Full extraction takes about
+  10 minutes, so the order is pilot (does it run), full run, then the val rule decides.
+
+**Steps** (one step per background Bash call, run in the foreground of that call, never `&` or `nohup`; each under 2 h). Before every GPU step:
+`/home/jerry/miniconda3/envs/movienet/bin/python -I -c "import torch;print(torch.__version__)"` must print `2.11.0+rocm7.13.0`. Then
+`scripts/run_task14.sh <step> > logs/task14_<step>.log 2>&1`.
+
+| step | what | GPU | estimate | outputs |
+|---|---|---|---|---|
+| (code) | add a `dinov3` encoder to `extract_features.py` (AutoModel, CLS token, `--model dinov3`); only when no job runs extract_features.py | no | 10 min | |
+| dinov3 pilot | `extract_features.py --model dinov3 --model-path /home/jerry/models/dinov3-vitb16 --limit 10 --out-dir features_pilot/dinov3`, then `check_features.py --features-dir features_pilot/dinov3 --pairs data/pairs.csv`; watch `rocm-smi --showmeminfo vram` | yes, 50% cap | 2 min | gate: runs, 768-d, no NaN, shots differ, VRAM total well below 16 GB, speed near DINO v1 (313 img/s) |
+| `dinov3` | full extraction (183,305 shots), cosine baseline, `_fb` MLPs on DINOv3 and DINOv3+CLIP (5 seeds), evals against DINO v1 (test paired, val for the rule) | yes, 50% cap | 30 min | `features/dinov3/`, `results/task14/preds_base_dinov3_cos.csv`, `preds_dinov3_fb_?`, `preds_dinov3_clip_fb_?`, `eval_dinov3_{cos,fb,clip_fb}_test.csv`, `eval_dinov3_val.csv` |
+| `kf3x` | CLIP full frame on keyframes 0 and 2, mean of three, `_fb` MLP; histogram on three keyframes (CPU part, about 10 min) | yes, 50% cap | 25 min | `features_kf0/clip_full`, `features_kf2/clip_full`, `features_kf3/clip_full`, `results/task14/preds_clip_full_kf3_fb_?`, `data/pair_hist_kf3.csv` |
+| `vlm0` | Qwen3-VL-4B on keyframe-0 pairs, 37,268 pairs (33,268 test + 4,000 val), `--vram-frac 0.75` | yes, RAISED cap: nothing else on the GPU | 72 min | `results/task14/vlm4b_scores_kf0.csv` |
+| `vlm2` | the same on keyframe 2 | as vlm0 | 72 min | `results/task14/vlm4b_scores_kf2.csv` |
+| `kf3eval` | VLM mean score, histogram preds, combiner refit (`further_c1.py --vlm vlm4b --suffix _kf3`), headline table, one vs three per scorer | no (CPU) | 15 min | `results/task14/preds_base_{hist,vlm4b_kf3}.csv`, `preds_ens_ens{2,3}_vlm4b_kf3.csv`, `further_c1_vlm4b_kf3.md`, `eval_kf3_{test,val}.csv`, `eval_kf_{hist,clip_full_fb,vlm4b,ens3}_test.csv` |
+| `d3clip` | CLIP full frame on the 8 region conditions (`features_seg_<g>[_shift]/clip_full`) | yes, 50% cap | 80 min | 8 feature dirs |
+| `d3clip_train` | CLIP full `_fb` trained on original frames and scored on every condition, then retrained per condition (9 models x 5 seeds), report | yes, 50% cap | 50 min | `results/task14/preds_clip_full_fb_d3*`, `further_d3_clip_full_fb_d3.md` |
+| `d3dinoclip_train` | the same for DINO+CLIP full (needs `d3clip`) | yes, 50% cap | 60 min | `preds_dino_clip_full_fb_d3*`, `further_d3_dino_clip_full_fb_d3.md` |
+| `d3v3`, `d3v3_train` | D3 for DINOv3, only if DINOv3 replaces DINO v1 (needs `dinov3`) | yes, 50% cap | 80 + 50 min | `features_seg_*/dinov3`, `further_d3_dinov3_fb_d3.md` |
+
+Order: dinov3 first (shortest) or kf3x; vlm0 and vlm2 need nothing else; kf3eval needs kf3x, vlm0 and vlm2; d3clip before d3clip_train and d3dinoclip_train.
+
+**Guardrails.**
+- Movienet interpreter only (full path, `-I`); models load offline from `/home/jerry/models` (the runner sets `HF_HUB_OFFLINE=1`). No downloads, no new packages.
+- One GPU job at a time. vlm0 and vlm2 run at the raised 0.75 cap (13.0 GB total VRAM measured for the 4B): check `rocm-smi --showmeminfo vram` in the first
+  minutes, total must stay well below 16 GB; nothing else on the GPU meanwhile. Every other step keeps the 50% default.
+- Do not edit `run_task14.sh` or any Python file it calls while a step runs (bash reads by offset; a loop restarts Python per pass and re-reads the file).
+- New files only under `results/task14/`, `features*/clip_full`, `features/dinov3`, `data/pair_hist_kf3.csv`. Never overwrite the img_1 results.
+- The VLM keyframe runs must use the same subsample (`data/vlm_subsample.csv`), prompt and batch as `results/vlm4b_scores.csv`; `make_baseline_preds.py`
+  asserts the three score files cover the same pairs.
+- Never choose from test. Decisions: the val rules above.
+
+**When something breaks.**
+- Session ended or job killed: rerun the same step. Extraction skips finished movies, training skips models whose `preds_<name>_4.csv` exists, VLM scoring
+  appends and skips scored pairs, evals skip existing files. Delete a 0-byte or half-written output first (an empty CSV makes append scripts skip the header;
+  a VLM score file whose last line is cut off: delete that line).
+- GPU out of memory: VLM, lower `--batch-pairs` (runner, only while nothing runs) or offload with `--gpu-gib` as the 4B start did; extraction, lower
+  `--batch-size`. Do not raise the cap beyond what keeps total VRAM well below 16 GB.
+- First batch slow: normal warmup (about 25 s for Qwen). Minutes per new input shape: MIOpen search, set `MIOPEN_FIND_MODE=FAST` before Python starts.
+- Machine freeze or grey screen: read `journalctl -b -1` first, confirm the interpreter, then say what is known; do not guess.
+- `check_features.py` fails (missing shots, NaN): delete that movie's files in the output dir and rerun the step (it redoes only missing movies).
+- DINOv3 load error: transformers 5.24.1 has `dinov3_vit`; read the error and the model's `config.json`, never upgrade torch or transformers from the default index.
+- `make_baseline_preds.py` coverage assert fails: a VLM keyframe step is incomplete, rerun it (it resumes).
+
+**What goes into the report and the poster** (numbers only from generated table cells; write readings from the final tables, check every cell a range covers).
+- Report: a "three keyframes" subsection with the headline table on three keyframes (`eval_kf3_test.csv`: all eight scorers, balanced accuracy and AUC with CIs,
+  paired differences against VLM 4B three-keyframe), the one-against-three gain per scorer (`eval_kf_*_test.csv` plus task 11 `eval_kf3_*_test.csv`),
+  the three-keyframe combiner (`further_c1_vlm4b_kf3.md`), and the updated verdict sentence (does the MLP still tie the VLM when both see three frames).
+  Keep the img_1 table as the controlled main comparison unless the user decides otherwise.
+- Report: DINOv3 as a feature row next to DINO v1 (cosine, `_fb`, DINOv3+CLIP `_fb`; paired differences from `eval_dinov3_*_test.csv`, the val rule result
+  from `eval_dinov3_val.csv`), plus one sentence on whether a newer encoder of equal size helps.
+- Poster: ask the user whether the hero chart switches to three keyframes (all scorers on the same three frames) or stays on img_1 with one bullet; DINOv3
+  gets one bullet in Results or Limitations. Rebuild with `scripts/build_poster.py --poster poster` (must stay one page; it prints block heights).
+- D3 for more families: one table per family next to the DINO one (report section on what carries the signal), readings on retrained g minus shift;
+  the poster bullet in panel 4 says "Walls, sky or props ..." for DINO only until these land: keep it to the families that were run.
+- Speaker notes: add the three-keyframe table, the DINOv3 row and the D3 families; `results/NOTES.md` "Task 14": results under the rules; CLAUDE.md status line.
+- Before a commit (only when the user says): add a `task14` group to `scripts/pack_preds.sh` (`GROUPS_` and `members()`), run it, keep `*.log` and `*.json` untracked.
+
+- [ ] (code) `dinov3` encoder in extract_features.py
+- [ ] dinov3 pilot, then `dinov3`
+- [ ] `kf3x`
+- [ ] `vlm0`
+- [ ] `vlm2`
+- [ ] `kf3eval`, readings, report, poster, speaker notes
+- [ ] `d3clip`, then `d3clip_train` and `d3dinoclip_train`, readings
+- [ ] `d3v3`, `d3v3_train` (only if DINOv3 replaces DINO v1 and the user says so)
 
 ## Needs the user
 

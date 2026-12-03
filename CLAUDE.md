@@ -72,7 +72,9 @@ Shot 0 is often black.
   own `libhsa` found in `_rocm_sdk_core/lib`) ran hours of extraction, grids and training with no freeze. Sanity check before any
   GPU job: `/home/jerry/miniconda3/envs/movienet/bin/python -I -c "import torch;print(torch.__version__)"` prints `2.11.0+rocm7.13.0`.
   (The user also updated `linux-omarchy` 7.2.15-1 to 7.2.15-4 the same day. `conda activate` is not needed with the full path.)
-- GPU memory: the user's limit is 10 to 12 GB of the 16 GB (a full card crashed the GPU twice before this). `prepare()` in
+- GPU memory: UPDATED 2026-12-03, the user allows raising the 50% cap when a job needs it, as long as TOTAL VRAM (`rocm-smi --showmeminfo vram`, desktop
+  included) stays well below 16 GB; check it during the pilot, and run no second GPU job next to a raised-cap one (Qwen3-VL-4B at 0.75: 13.0 GB total).
+  Earlier rule, still the default: the user's limit is 10 to 12 GB of the 16 GB (a full card crashed the GPU twice before this). `prepare()` in
   `scripts/train_pair_mlp.py` caps PyTorch at 50% (`torch.cuda.set_per_process_memory_fraction(0.5)`, about 8 GiB). MLP training
   peaks at 2.2 GiB. Any NEW GPU script (task 8 blackout re-extraction, detector) must set the same cap and be tried on a few
   batches first. Fallbacks if the GPU hangs again: Google Colab (features about 2.8 GB: dino 540 MB, clip 361 MB, qwen 1.5 GB,
@@ -158,7 +160,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-03, after task 11)
+## Status and plan (updated 2026-12-03, after task 13)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
@@ -198,8 +200,14 @@ Task 11 done 2026-12-03 (`results/task11.md`, committed b43ed74; NOTES "Task 11"
 same-story neighbor negatives cost learned models and VLM 0.051 to 0.072; learning curve +0.005 to +0.010 AUC per doubling of train movies, not flattened; three keyframes +0.008 to +0.014 balanced
 accuracy for every scorer incl. Qwen; resolution 50% no change, 25% -0.005; all train shots for fresh pairs AUC +0.002 to +0.003, balanced accuracy unchanged. Trainer `set_scale` now chunked (OOM fix).
 Open for the user: (1) headline model: like-for-like val AUC Qwen `_fb` kf3 0.8432 vs DINO+CLIP `_fb` kf3 0.8408 (tie, tie-break to DINO+CLIP), img_1 only DINO+CLIP-full `_fb` 0.8341 vs Qwen `_fb` 0.8292;
-(2) Colab fallback (optional).
- Next: task 13 (further analysis), then fold task 11 and 13 into `report/report.md` (its CLIP statements must change).
+(2) Colab fallback (optional); (3) whether to adopt the val-fitted combiner (C1: VLM + Qwen `_fb` + DINO+CLIP `_fb` 0.767 test balanced accuracy, +0.020 over
+the best single model; the two MLPs alone 0.763) as a reported row; (4) F1 boundary AP (still "not decided") and G2 (needs 15 minutes of the user).
+Task 13 done 2026-12-03, NOT committed (`results/further_<id>.md`, NOTES "Task 13", `scripts/check_task13.py` passes; task13 archive packed, not uploaded). Findings:
+MLP is not a reweighting of cosine + color (A1, +0.035 to +0.046) and reads mostly the product channel (A2); no cross-movie scale problem (B1); only scene length
+predicts hard movies (B2); shared place tag and shared characters raise false-same inside color bins, CLIP and the VLM react most to cast (B3); people carry
+movie identity, the rest of the frame the scene (D2); background color alone is far below the models (D1); grayscale costs every scorer (B4); VLM and MLP
+errors overlap about half, ensembles help (C1); on the 12 human items where both annotators contradict the label the models side with the people (C2).
+ Next: fold task 11 and 13 into `report/report.md` (its CLIP statements must change).
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -214,10 +222,18 @@ Open for the user: (1) headline model: like-for-like val AUC Qwen `_fb` kf3 0.84
   `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
 - Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
 - Task 12: `make_figures.py` (report figures to `report/figures/`), `proposal_numbers.py` (`results/proposal_numbers.md`, generated, rerun after result changes), `check_task12.py --root . --report report/report.md` (run after editing the report: every number must trace to a results file). The report is `report/report.md`.
+- Task 14: `run_task14.sh kf3x | vlm0 | vlm2 | kf3eval | dinov3` (three keyframes for the headline scorers, DINOv3 family). New flags: `pair_hist.py --keyframes`, `vlm_baseline.py --keyframe`, `make_baseline_preds.py --vlm f1 f2 f3` (averaged), `further_c1.py --suffix _kf3`; kf3 names in `EXTRA_SPECS`. D3 for more families: `run_task14.sh d3clip | d3clip_train | d3dinoclip_train | d3v3 | d3v3_train` (`further_d3.py --preds --label`). Mask check: `check_regions.py` -> `results/region_check.md` + by-eye sheet.
+- Poster: `make_poster_figures.py --root . --out poster/figures` (print-size figures from result CSVs), `build_poster.py --poster poster` (panels/*.md -> one-page 24x36 PDF via headless chromium, prints block heights in inches and fails on overflow). Edit text in `poster/panels/`, notes in `poster/speaker_notes.md`.
 - Task 11: `run_task11.sh` (steps clip, clip_blackout, clip_eval, lcurve, kf, lowres, alltrain, alltrain_qwen; one GPU step per background call, each under 2 h), `story_slices.py`
   (story ids -> `data/pair_slices_story.csv`, evaluate.py adds `story_*` slices when the columns exist), `learning_curve.py`, `mean_keyframes.py`, `task11_report.py` (tables + `results/task11_readings.md`
   -> `results/task11.md`). New flags: `extract_features.py --model clip_full --keyframe --downscale`, `train_pair_mlp.py --train-frac --subset-seed --pool-shots`, `build_retrieval_pool.py --drop-dark`,
   `make_baseline_preds.py --cos-families`, `eval_slice_contrast.py --set story`.
+- Task 13: `further_common.py` (model list incl. the 17 color-lure models, val cutoffs, paired `compare`, `movie_resamples`, readings insert), one script per item
+  `further_a1.py` (LR on cosine + histogram), `further_a2.py` (channel ablation report), `further_a3.py` (variance shares), `further_a4.py` (d', AUC per family and tier),
+  `further_b1.py` (pooled vs per-movie), `further_b2.py` (movie properties, `meta.v1.zip` read as JSON), `further_b3.py` (place tag and cast cues), `further_b4.py` (gray vs color),
+  `further_c1.py` (VLM vs MLP errors, combiner), `further_c2.py` (annotator agreement), `further_d1_frames.py` (per-shot full/background/person histograms and V stats ->
+  `data/shot_stats/`, 21 s), `further_d1.py`, `further_d2.py` (movie identity under blackout); GPU steps `run_task13.sh a2|gray|b4`; `check_task13.py --root .` (every number
+  in readings, NOTES and tasks.md task 13 sections is in a generated table). New flags: `train_pair_mlp.py --channels product|diff|both`, `extract_features.py --gray`.
 - Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn, learning-curve subsets, with `--train-shots data/train_shots.csv` the all-train-shot pool; run after
   touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
@@ -249,7 +265,12 @@ Open for the user: (1) headline model: like-for-like val AUC Qwen `_fb` kf3 0.84
 - Bootstrap: make ONE `np.random.default_rng(seed)` before the resample loop. Creating it inside the loop repeats the same resample 1,000 times (`learning_curve.py` first printed
   CIs with lo == hi and a point outside its CI). Treat a zero-width CI, or a point estimate outside its CI, as a bug; the script now asserts that two resamples differ.
 - GPU memory grows with the feature matrix (shots x dim, kept on the GPU): Qwen on all train shots (360,738 x 2048, 2.95 GB) hit the 50% cap at seed 1 because `set_scale` built the
-  full train pair-feature matrix (1.5 GiB temporaries). `set_scale` now works in chunks (float64 sums, same values, selfcheck 6). Never raise the cap; shrink the temporaries.
+  full train pair-feature matrix (1.5 GiB temporaries). `set_scale` now works in chunks (float64 sums, same values, selfcheck 6). Shrink the temporaries before raising the cap (raising needs the total-VRAM check above).
+- `pd.DataFrame({...Series...}, index=labels)` aligns each Series on its own index and fills NaN (B2 genre table printed nan cells): set the index after
+  building the frame, or pass `.to_numpy()`.
+- `check_task13.py` only proves a quoted number exists in some table, not that it is the right cell: ranges in readings still need a pass over every row they
+  cover (the `_fbc` and place rows broke three task 13 ranges before review).
+- A shell loop that runs one Python process per pass (`run_task13.sh d3x`: 8 extractions) re-reads the Python file at every pass, so editing a script it calls (extract_features.py, blackout.py) changes the passes still to come: wait for the loop, or put new code in a new file.
 - Never edit a shell script while a background job runs it: bash reads the file by byte offset as it goes, so an insertion above the
   current position makes it resume mid-line. Appending at the end is safe; otherwise wait for the job (Python scripts are read once at start).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keep the bulky generated files (prediction CSVs, curves of the task 8 runs, per-run settings, task 9 model weights) out of git: pack them into tarballs and
+# Keep the bulky generated files (prediction CSVs, curves of the task 8 runs, per-run settings, task 9 model weights, D3 region maps) out of git: pack them into tarballs and
 # upload those as assets of one GitHub release. Only groups whose content changed are rebuilt and re-uploaded.
 #
 # Usage: scripts/pack_preds.sh [status|pack|upload|unpack] ...   (default: pack upload)
@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=archives
 TAG=preds-archive
-GROUPS_=(preds_plain preds_fb preds_fbc preds_base task8 task8b task8q runinfo task9 task11)
+GROUPS_=(preds_plain preds_fb preds_fbc preds_base task8 task8b task8q runinfo task9 task11 task13 task14 regions)
 mkdir -p "$OUT"
 
 # files of a group, relative to the project root, sorted
@@ -23,9 +23,12 @@ members() {
     preds_fbc)   find results -maxdepth 1 -name 'preds_*_fbc_[0-9]*.csv' ;;
     preds_base)  find results -maxdepth 1 -name 'preds_base_*.csv' ;;
     task8|task8b|task8q) find "results/$1" -name '*.csv' ;;
-    runinfo)     find results -name 'preds_*.json' -not -path 'results/task9/*' -not -path 'results/task11/*' ;;  # settings and best epoch of every run (*.json is gitignored)
+    runinfo)     find results -name 'preds_*.json' -not -path 'results/task9/*' -not -path 'results/task11/*' -not -path 'results/task13/*' -not -path 'results/task14/*' ;;  # settings and best epoch of every run (*.json is gitignored)
     task9)       find results/task9 -type f ;;  # _fb weights (model_*.pt), preds, curves and run settings used by retrieval
     task11)      find results/task11 -type f ;;  # task 11 follow-ups: preds, curves and run settings
+    task13)      find results/task13 -type f ;;  # task 13: A1 LR scores, cosine of more families, A2 channel and B4 gray runs, D3 region runs
+    task14)      find results/task14 -type f 2>/dev/null || true ;;  # task 14: three keyframes, DINOv3, D3 for more families (empty until run)
+    regions)     find data/regions -type f ;;  # task 13 D3: SegFormer region maps per movie (segment_regions.py, 42 min of GPU to rebuild)
   esac | LC_ALL=C sort
 }
 # hash of the group's content: changes when a file is added, removed or edited

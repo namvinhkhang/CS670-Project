@@ -2,6 +2,7 @@
 title: "Same Scene or Not? What Frozen Image Features Reveal About Shared Settings in Movie Shots"
 authors:
   - Vinh Khang Nguyen
+  - James Rust
 course: CS670, UMass Amherst
 date: 2026-12-02
 tags: [cs670, report, movienet, scene-matching]
