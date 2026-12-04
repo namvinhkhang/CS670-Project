@@ -12,6 +12,7 @@ Models and what is saved (raw, NOT normalized: L2-normalize at use time, `f / np
         left and right sides of a wide frame are cut.
   clip_full  the same CLIP model on the whole frame resized to 224x224 (no crop, squashed like dino), task 11.
   qwen  Qwen3-VL-Embedding-2B via its bundled Qwen3VLEmbedder, last-token embedding (2048-d), full frame, bf16.
+        With --int8-group 32 and the Embedding-8B path: the 8B (4096-d) as own int8 weights (int8_qwen.py), task 14 item 4.
 Per movie: <out-dir>/<imdb_id>.npy (float32 [n, d]) and <imdb_id>.shots.npy (int32 [n], the shot id of each row, sorted).
 With --mask-boxes the frame is blacked out (people, or same-size random boxes) before the model sees it (scripts/blackout.py).
 Task 11: --keyframe 0|2 reads img_0 / img_2 instead of the middle keyframe; --downscale F shrinks the frame by F (box filter, like a
@@ -37,10 +38,14 @@ from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 
 
-def shots_per_movie(pairs_csv: str) -> dict[str, list[int]]:
-    """All (movie, shot) used by any pair, parsed from the frame paths `<imdb>/shot_XXXX_img_1.jpg`."""
+def shots_per_movie(pairs_csv: str, splits: list[str] | None = None) -> dict[str, list[int]]:
+    """All (movie, shot) used by any pair (of `splits`, default all), parsed from the frame paths `<imdb>/shot_XXXX_img_1.jpg`.
+    Partner movies of other_movie pairs are always in the pair's own split (checked 2026-12-04), so a split filter never leaves a
+    movie half extracted."""
     shots: dict[str, set[int]] = defaultdict(set)
     for r in csv.DictReader(open(pairs_csv)):
+        if splits and r["split"] not in splits:
+            continue
         for key in ("path_a", "path_b"):
             movie, name = r[key].split("/")
             shots[movie].add(int(name[5:9]))
@@ -83,7 +88,7 @@ def patch_embed_as_linear(pe: torch.nn.Module) -> None:
     pe.forward = lambda x: torch.nn.functional.linear(x.reshape(-1, w.shape[1]).to(w.dtype), w, b)
 
 
-def build_encoder(name: str, path: str, device: str, gpu_gib: float = 0.0) -> tuple[Callable[[Image.Image], Any], Callable[[list], np.ndarray], Callable]:
+def build_encoder(name: str, path: str, device: str, gpu_gib: float = 0.0, int8_group: int = 0) -> tuple[Callable[[Image.Image], Any], Callable[[list], np.ndarray], Callable]:
     """Return (prepare, encode, collate): per-image preprocessing, batch -> float32 numpy [b, d], and the collate fn."""
     if name in ("dino", "dinov3", "clip", "clip_full"):
         from transformers import AutoImageProcessor, AutoModel, CLIPModel, ViTModel
@@ -110,24 +115,31 @@ def build_encoder(name: str, path: str, device: str, gpu_gib: float = 0.0) -> tu
 
     # qwen: the embedder lives in the model snapshot; normalize=False keeps the raw last-token state (it normalizes in
     # bf16 by default, which leaves norms slightly off 1)
-    spec = importlib.util.spec_from_file_location("qwen3_vl_embedding", Path(path) / "scripts" / "qwen3_vl_embedding.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    extra = {}
-    if gpu_gib:  # Qwen3-VL-Embedding-8B (16.3 GB) does not fit: keep gpu_gib GiB of weights on the GPU, the last layers in RAM
-        extra = {"device_map": "auto", "max_memory": {0: f"{gpu_gib}GiB", "cpu": "24GiB"}}
-        # the bundled embedder calls .to(cuda) after loading, which accelerate refuses for an offloaded model; the model is
-        # already placed, so make .to a no-op on the loaded instance (accelerate wraps .to per instance, a class patch is shadowed)
-        load = mod.Qwen3VLForEmbedding.from_pretrained
+    if int8_group:  # Qwen3-VL-Embedding-8B as own int8 weights, every layer on the GPU (scripts/int8_qwen.py, pilot in NOTES)
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from int8_qwen import build
 
-        def load_placed(*args: Any, **kwargs: Any) -> torch.nn.Module:
-            model = load(*args, **kwargs)
-            model.to = lambda *a, **k: model
-            return model
+        emb, errs = build(path, int8_group, device)
+        print(f"int8 group {int8_group}: relative weight error mean {np.mean(errs):.5f}, max {np.max(errs):.5f}", flush=True)
+    else:
+        spec = importlib.util.spec_from_file_location("qwen3_vl_embedding", Path(path) / "scripts" / "qwen3_vl_embedding.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        extra = {}
+        if gpu_gib:  # Qwen3-VL-Embedding-8B (16.3 GB) does not fit: keep gpu_gib GiB of weights on the GPU, the last layers in RAM
+            extra = {"device_map": "auto", "max_memory": {0: f"{gpu_gib}GiB", "cpu": "24GiB"}}
+            # the bundled embedder calls .to(cuda) after loading, which accelerate refuses for an offloaded model; the model is
+            # already placed, so make .to a no-op on the loaded instance (accelerate wraps .to per instance, a class patch is shadowed)
+            load = mod.Qwen3VLForEmbedding.from_pretrained
 
-        mod.Qwen3VLForEmbedding.from_pretrained = load_placed
-    emb = mod.Qwen3VLEmbedder(model_name_or_path=path, dtype=torch.bfloat16, attn_implementation="sdpa", **extra)
-    patch_embed_as_linear(emb.model.visual.patch_embed)
+            def load_placed(*args: Any, **kwargs: Any) -> torch.nn.Module:
+                model = load(*args, **kwargs)
+                model.to = lambda *a, **k: model
+                return model
+
+            mod.Qwen3VLForEmbedding.from_pretrained = load_placed
+        emb = mod.Qwen3VLEmbedder(model_name_or_path=path, dtype=torch.bfloat16, attn_implementation="sdpa", **extra)
+        patch_embed_as_linear(emb.model.visual.patch_embed)
 
     def encode_qwen(imgs: list[Image.Image]) -> np.ndarray:
         return emb.process([{"image": im} for im in imgs], normalize=False).float().cpu().numpy()
@@ -163,12 +175,14 @@ def main() -> None:
     ap.add_argument("--gray", action="store_true", help="task 13 B4: grayscale frames (luminance copied to R, G, B)")
     ap.add_argument("--vram-frac", type=float, default=0.5, help="per-process GPU memory cap (fraction of 16 GiB)")
     ap.add_argument("--gpu-gib", type=float, default=0, help="qwen only: GPU weight budget in GiB, the rest offloaded to RAM (8B)")
+    ap.add_argument("--int8-group", type=int, default=0, help="qwen only: own int8 weights with this group size (8B: 32), see int8_qwen.py")
+    ap.add_argument("--splits", nargs="+", default=None, choices=["train", "val", "test"], help="only movies whose pairs are in these splits")
     ap.add_argument("--mask-regions", default=None, help="task 13 D3: segment_regions.py output dir; black out --region")
     ap.add_argument("--region", default="person", choices=["person", "structure", "nature", "objects"])
     ap.add_argument("--region-shift", action="store_true", help="task 13 D3: black out the region mask moved (area-matched control)")
     a = ap.parse_args()
 
-    need = shots_per_movie(a.pairs)
+    need = shots_per_movie(a.pairs, a.splits)
     movies = a.movies or list(need)[: a.limit or None]
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -180,7 +194,7 @@ def main() -> None:
     if torch.cuda.is_available():
         # 0.5 = the project default; the user allows more (2026-12-03) if total VRAM stays well below 16 GB (check rocm-smi in the pilot)
         torch.cuda.set_per_process_memory_fraction(a.vram_frac)
-    prepare, encode, collate = build_encoder(a.model, a.model_path, "cuda" if torch.cuda.is_available() else "cpu", a.gpu_gib)
+    prepare, encode, collate = build_encoder(a.model, a.model_path, "cuda" if torch.cuda.is_available() else "cpu", a.gpu_gib, a.int8_group)
     items = [(m, s) for m in pending for s in need[m]]
     masker = None
     if a.mask_boxes:

@@ -280,6 +280,16 @@ def fit(d: Data, hidden: int, dropout: float, lr: float, wd: float, epochs: int,
     return model, curves, best
 
 
+def write_preds(model: PairMLP, d: Data, others: dict, out_dir: Path, name: str, seed: int, dev: str) -> None:
+    """preds_<name>[_on_<tag>]_<seed>.csv: the model scored on its own features and on every --score-on root, same pair rows."""
+    for tag, dd in {"": d, **{f"_on_{t}": v for t, v in others.items()}}.items():
+        score = predict(model, dd.feats.to(dev), dd.ia.to(dev), dd.ib.to(dev)).cpu().numpy()
+        with open(f"{out_dir}/preds_{name}{tag}_{seed}.csv", "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["pair_id", "score"])
+            w.writerows(zip(dd.keep.tolist(), [f"{s:.5f}" for s in score]))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pairs", required=True)
@@ -306,6 +316,10 @@ def main() -> None:
                     "the features root must hold features for those shots")
     ap.add_argument("--channels", default="both", choices=CHANNELS, help="task 13 A2: pair features fed to the MLP (product, |difference| or both)")
     ap.add_argument("--save-model", action="store_true", help="task 9: also write model_<name>_<seed>.pt (best-epoch weights, for scoring new pairs)")
+    ap.add_argument("--eval-splits", nargs="+", default=["train", "val", "test"], choices=["train", "val", "test"],
+                    help="splits scored every epoch (val picks the epoch); leave out test while its features do not exist yet")
+    ap.add_argument("--score-saved", action="store_true", help="no training: load model_<name>_<seed>.pt from --out-dir and rewrite "
+                    "preds_<name>_<seed>.csv for every pair that has features (e.g. test, once its features exist)")
     ap.add_argument("--out-dir", required=True, type=Path)
     a = ap.parse_args()
 
@@ -320,21 +334,24 @@ def main() -> None:
         d2 = prepare(a.pairs, Path(root), a.features, "cpu", a.center)
         assert np.array_equal(d2.keep, d.keep), f"{tag}: other root covers different pairs"  # same shots, same pair rows
         others[tag] = d2
+    assert "val" in a.eval_splits, "val picks the epoch"
     for seed in a.seeds:
+        if a.score_saved:  # the val-chosen weights of an earlier run, scored on pairs whose features appeared since
+            ck = torch.load(f"{a.out_dir}/model_{a.name}_{seed}.pt", map_location=dev, weights_only=True)
+            assert ck["features"] == a.features and ck["dim"] == d.feats.shape[1], (ck["features"], ck["dim"])
+            model = PairMLP(ck["dim"], ck["hidden"], 0.0, channels=ck.get("channels", "both")).to(dev)
+            model.load_state_dict(ck["state"])
+            write_preds(model, d, others, a.out_dir, a.name, seed, dev)
+            print(f"seed {seed}: rescored {len(d.keep)} pairs with the saved epoch-{ck['epoch']} model", flush=True)
+            continue
         t_train = time.time()
-        model, curves, best = fit(d, a.hidden, a.dropout, a.lr, a.wd, a.epochs, a.batch_size, seed,
+        model, curves, best = fit(d, a.hidden, a.dropout, a.lr, a.wd, a.epochs, a.batch_size, seed, eval_splits=tuple(a.eval_splits),
                                   noise=a.noise, in_drop=a.in_drop, fresh=a.fresh_pairs, channels=a.channels)
         train_s = time.time() - t_train
         if a.save_model:  # state holds the train-pair standardization (mu, sd), so the file alone reproduces the scores
             torch.save({"state": model.state_dict(), "dim": d.feats.shape[1], "hidden": a.hidden, "features": a.features, "channels": a.channels,
                         "epoch": best["epoch"]}, f"{a.out_dir}/model_{a.name}_{seed}.pt")
-        # the model is scored on its own features and on every --score-on root, with the same pair rows
-        for tag, dd in {"": d, **{f"_on_{t}": v for t, v in others.items()}}.items():
-            score = predict(model, dd.feats.to(dev), dd.ia.to(dev), dd.ib.to(dev)).cpu().numpy()
-            with open(f"{a.out_dir}/preds_{a.name}{tag}_{seed}.csv", "w", newline="") as f:
-                w = csv.writer(f)
-                w.writerow(["pair_id", "score"])
-                w.writerows(zip(dd.keep.tolist(), [f"{s:.5f}" for s in score]))
+        write_preds(model, d, others, a.out_dir, a.name, seed, dev)
         with open(f"{a.out_dir}/curves_{a.name}_{seed}.csv", "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["epoch", "split", "loss", "auc", "acc"])
             w.writeheader()

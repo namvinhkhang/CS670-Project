@@ -18,7 +18,6 @@ Modes (run with the movienet interpreter and -I, HF_HUB_OFFLINE=1 TRANSFORMERS_O
 import argparse
 import base64
 import csv
-import io
 import json
 import subprocess
 import sys
@@ -30,9 +29,6 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I drops the script dir
-
-LINEARS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
-
 
 def pilot_pairs(pairs_csv: str, n: int, seed: int) -> list[dict]:
     """n main val pairs, half same-scene and half different-scene, fixed seed."""
@@ -73,66 +69,6 @@ def embed_all(encode, imgs: list[Image.Image], bs: int) -> tuple[np.ndarray, flo
     return np.concatenate(feats), n_timed / (time.time() - t0) if n_timed else float("nan")
 
 
-def make_int8_linear(torch):  # torch is imported lazily per mode, so the class is built here
-    class _Int8Linear(torch.nn.Module):
-        """W8A16 linear: int8 weights, one fp32 scale per `group` input columns (0 = per output row), symmetric absmax.
-
-        absmax keeps the largest weight of each group exact and never clips; at 8 bits the rounding step is 1/254 of the group
-        range, so clipping search or GPTQ buy little. Forward: dequantize in fp32, round once to the activation dtype, matmul.
-        """
-
-        def __init__(self, lin: torch.nn.Linear, group: int, device: str) -> None:
-            super().__init__()
-            w = lin.weight.detach().to(device, torch.float32)
-            o, i = w.shape
-            g = group or i
-            assert i % g == 0, f"in_features {i} not divisible by group {g}"
-            wg = w.view(o, i // g, g)
-            scale = wg.abs().amax(dim=2, keepdim=True).clamp_min(1e-12) / 127.0
-            self.register_buffer("q", torch.round(wg / scale).clamp_(-127, 127).to(torch.int8))
-            self.register_buffer("scale", scale)
-            self.bias = None if lin.bias is None else torch.nn.Parameter(lin.bias.detach().to(device), requires_grad=False)
-            self.shape = (o, i)
-            # relative weight error of this layer, for the log
-            self.rel_err = float(((self.q.float() * scale - wg).norm() / wg.norm()).item())
-
-        def forward(self, x: torch.Tensor) -> torch.Tensor:
-            w = self.q.float().mul_(self.scale).view(self.shape).to(x.dtype)  # in place: one fp32 temp, not two
-            return torch.nn.functional.linear(x, w, self.bias)
-
-    return _Int8Linear
-
-
-def make_ram_embedding(torch):
-    class _RamEmbedding(torch.nn.Module):
-        """Token-embedding table (1.16 GiB bf16) kept in RAM: a row lookup, not compute, so only the looked-up rows go to the
-        GPU and every layer still runs there. Held in a list so model.to(cuda) does not move it."""
-
-        def __init__(self, table: torch.nn.Embedding) -> None:
-            super().__init__()
-            self.table = [table]
-
-        def forward(self, ids: torch.Tensor) -> torch.Tensor:
-            return self.table[0](ids.cpu()).to(ids.device)
-
-    return _RamEmbedding
-
-
-def load_embedder_cpu(path: str):
-    """Bundled Qwen3VLEmbedder with the bf16 model left on the CPU (its __init__ would .to(cuda) the whole 15 GiB)."""
-    import importlib.util
-
-    import torch
-
-    spec = importlib.util.spec_from_file_location("qwen3_vl_embedding", Path(path) / "scripts" / "qwen3_vl_embedding.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    mod.Qwen3VLForEmbedding.to = lambda self, *a, **k: self
-    emb = mod.Qwen3VLEmbedder(model_name_or_path=path, dtype=torch.bfloat16, attn_implementation="sdpa")
-    del mod.Qwen3VLForEmbedding.to  # back to nn.Module.to
-    return emb
-
-
 def run_ref(a: argparse.Namespace, imgs: list[Image.Image], out: Path) -> None:
     import torch
 
@@ -151,31 +87,16 @@ def run_ref(a: argparse.Namespace, imgs: list[Image.Image], out: Path) -> None:
 def run_int8(a: argparse.Namespace, imgs: list[Image.Image], out: Path) -> None:
     import torch
 
-    from extract_features import patch_embed_as_linear
+    from int8_qwen import lm_linears, load_embedder_cpu, place, quantize
 
     torch.cuda.set_per_process_memory_fraction(a.vram_frac)
-    Int8 = make_int8_linear(torch)
     emb = load_embedder_cpu(a.model_path)
-    layers = emb.model.model.language_model.layers
-    master = {(li, name): getattr(blk, name) for li, layer in enumerate(layers)
-              for blk in (layer.self_attn, layer.mlp) for name in LINEARS if hasattr(blk, name)}
-    assert len(master) == 7 * len(layers), len(master)
-    owner = {(li, n): (layers[li].self_attn if n in LINEARS[:4] else layers[li].mlp) for li, n in master}
-    placed = False
+    linears = lm_linears(emb)  # bf16 masters stay in RAM, so every group size is quantized from the original weights
     print(f"vram before load {vram_total_gib():.2f} GiB", flush=True)
-    for g in a.group_sizes:
-        errs = []
-        for key, lin in master.items():  # requantize every variant from the bf16 master kept on the CPU
-            q = Int8(lin, g, "cuda")
-            errs.append(q.rel_err)
-            setattr(owner[key], key[1], q)
-        torch.cuda.empty_cache()
-        if not placed:  # vision encoder and norms: bf16 on the GPU; the master linears are no longer in the tree
-            lm = emb.model.model.language_model
-            lm.embed_tokens = make_ram_embedding(torch)(lm.embed_tokens)
-            emb.model.to("cuda")
-            patch_embed_as_linear(emb.model.visual.patch_embed)
-            placed = True
+    for k, g in enumerate(a.group_sizes):
+        errs = quantize(linears, g, "cuda")
+        if k == 0:
+            place(emb, "cuda")
         torch.cuda.reset_peak_memory_stats()
         encode = lambda ims: emb.process([{"image": im} for im in ims], normalize=False).float().cpu().numpy()
         feats, ips = embed_all(encode, imgs, a.batch_size)
