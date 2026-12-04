@@ -42,3 +42,6 @@ __pycache__/
 /results/task14/**/model_*
 # symlink shadow root of scripts/v3_shadow.py (rebuilt in seconds, links only)
 /results/task14/v3/root/
+
+# Qwen3-VL-Embedding-8B pilot features (bulky); compare.md and the json stats stay tracked
+results/qwen8b_pilot/*.npy
