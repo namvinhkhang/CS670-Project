@@ -116,8 +116,16 @@ def build_encoder(name: str, path: str, device: str, gpu_gib: float = 0.0) -> tu
     extra = {}
     if gpu_gib:  # Qwen3-VL-Embedding-8B (16.3 GB) does not fit: keep gpu_gib GiB of weights on the GPU, the last layers in RAM
         extra = {"device_map": "auto", "max_memory": {0: f"{gpu_gib}GiB", "cpu": "24GiB"}}
-        # shortcut: the bundled embedder calls .to(cuda) after loading, which would undo the offload; the model is already placed
-        mod.Qwen3VLForEmbedding.to = lambda self, *args, **kwargs: self
+        # the bundled embedder calls .to(cuda) after loading, which accelerate refuses for an offloaded model; the model is
+        # already placed, so make .to a no-op on the loaded instance (accelerate wraps .to per instance, a class patch is shadowed)
+        load = mod.Qwen3VLForEmbedding.from_pretrained
+
+        def load_placed(*args: Any, **kwargs: Any) -> torch.nn.Module:
+            model = load(*args, **kwargs)
+            model.to = lambda *a, **k: model
+            return model
+
+        mod.Qwen3VLForEmbedding.from_pretrained = load_placed
     emb = mod.Qwen3VLEmbedder(model_name_or_path=path, dtype=torch.bfloat16, attn_implementation="sdpa", **extra)
     patch_embed_as_linear(emb.model.visual.patch_embed)
 
