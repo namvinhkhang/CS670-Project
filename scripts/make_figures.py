@@ -33,8 +33,19 @@ MODELS = [
     ("dino_clip", "MLP DINO+CLIP", "#009E73"),
     ("qwen", "MLP Qwen emb.", "#D55E00"),
 ]
-COLOR = {k: c for k, _, c in MODELS}
-LABEL = {k: n for k, n, _ in MODELS}
+RUNS = [("dino_fb", "DINO", "#0072B2"), ("clip_fb", "CLIP", "#E69F00"), ("dino_clip_fb", "DINO+CLIP", "#009E73"),
+        ("qwen_fb", "Qwen emb.", "#D55E00")]
+DINO = "dino"  # key of the DINO family in the csvs; --dino dinov3 swaps it (task 14)
+ENCODER = {"dino": "DINO", "dinov3": "DINOv3"}
+
+
+def use_dino(key: str) -> None:
+    """Point every DINO key and label at another DINO family (task 14: DINOv3 files, model names dinov3*)."""
+    global DINO
+    DINO = key
+    sw = lambda k, n: (k.replace("dino", key), n.replace("DINO", ENCODER[key]))  # noqa: E731
+    MODELS[:] = [(*sw(k, n), c) for k, n, c in MODELS]
+    RUNS[:] = [(*sw(k, n), c) for k, n, c in RUNS]
 
 
 def cell(df: pd.DataFrame, model: str, kind: str, slc: str) -> pd.Series:
@@ -87,7 +98,7 @@ def fig_slices(ev: pd.DataFrame, det: pd.DataFrame, out: Path) -> None:
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.9))
     for ax, (title, kind, slices, ticks, df, val) in zip(axes, panels):
         for m, lab, col in MODELS:
-            if m in ("clip", "dino"):  # keep four lines readable, DINO+CLIP and Qwen stand for the MLPs
+            if m in ("clip", DINO):  # keep four lines readable, DINO+CLIP and Qwen stand for the MLPs
                 continue
             for x, s in enumerate(slices):
                 errbar(ax, x + (0.06 if m == "qwen" else 0), cell(df, m, kind, s), val, fmt="o", color=col, ms=3.5)
@@ -106,12 +117,11 @@ def fig_slices(ev: pd.DataFrame, det: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
-def fig_blackout(b: pd.DataFrame, q: pd.DataFrame, out: Path) -> None:
+def fig_blackout(b: pd.DataFrame, q: pd.DataFrame, out: Path, extra: list[pd.DataFrame] = ()) -> None:
     """Balanced accuracy drop for each blackout mode and its moved-mask control, pretrained and retrained, `_fb` models."""
-    runs = [("dino_fb", "DINO", "#0072B2"), ("clip_fb", "CLIP", "#E69F00"), ("dino_clip_fb", "DINO+CLIP", "#009E73"),
-            ("qwen_fb", "Qwen emb.", "#D55E00")]
+    runs = RUNS
     modes = ["person", "person_shift", "largest", "largest_shift", "keep", "keep_shift"]
-    allb = pd.concat([b, q])
+    allb = pd.concat([b, q, *extra])
     fig, axes = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
     for ax, pre, title in zip(axes, ["pre", "re"], ["pretrained model on altered frames", "model retrained on altered frames"]):
         w = 0.8 / len(runs)
@@ -188,14 +198,21 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--eval-dir", type=Path, default=None, help="dir of eval_after_test.csv and eval_after_det_test.csv (default --results)")
+    ap.add_argument("--blackout", type=Path, nargs="*", default=[], help="extra blackout csvs (task 14: blackout_v3.csv)")
+    ap.add_argument("--dino", default="dino", choices=list(ENCODER), help="DINO family of the eval and blackout csvs")
     a = ap.parse_args()
+    if a.dino != "dino":
+        use_dino(a.dino)
     a.out.mkdir(parents=True, exist_ok=True)
     r = a.results
-    ev = pd.read_csv(r / "eval_after_test.csv")
-    det = pd.read_csv(r / "eval_after_det_test.csv")
+    ed = a.eval_dir or r
+    ev = pd.read_csv(ed / "eval_after_test.csv")
+    det = pd.read_csv(ed / "eval_after_det_test.csv")
     fig_tier(ev, a.out / "fig_tier.png")
     fig_slices(ev, det, a.out / "fig_slices.png")
-    fig_blackout(pd.read_csv(r / "blackout_b.csv"), pd.read_csv(r / "blackout_q.csv"), a.out / "fig_blackout.png")
+    fig_blackout(pd.read_csv(r / "blackout_b.csv"), pd.read_csv(r / "blackout_q.csv"), a.out / "fig_blackout.png",
+                 [pd.read_csv(f) for f in a.blackout])
     fig_errors(r / "error_analysis" / "recheck", a.out / "fig_errors.png")
     shutil.copy(r / "example_grid.png", a.out / "fig_examples.png")  # task 2 figure, kept next to the others
     print(f"wrote {sorted(p.name for p in a.out.glob('fig_*.png'))} to {a.out}")

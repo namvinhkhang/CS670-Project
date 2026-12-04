@@ -29,7 +29,7 @@ def table(d: pd.DataFrame, slices: list[str]) -> str:
         r = d[(d.slice == s) & (d.kind == "two")]
         if r.empty:
             continue
-        n = int(r[r.model == "dino"].iloc[0][["n_pos", "n_neg"]].sum())
+        n = int(r[r.model == MODELS[0]].iloc[0][["n_pos", "n_neg"]].sum())
         cells = []
         for m in MODELS:
             x = r[r.model == m].iloc[0]
@@ -59,7 +59,11 @@ def main() -> None:
     ap.add_argument("--contrast", default=None, help="eval_slice_contrast.py csv, adds a table of paired cell-minus-cell differences")
     ap.add_argument("--readings", default=None)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--models", nargs="+", default=None, help="name=Label in column order (default: the task 7b models)")
     a = ap.parse_args()
+    if a.models:  # task 14: DINOv3 model names
+        MODELS[:] = [m.split("=", 1)[0] for m in a.models]
+        LABEL.update(dict(m.split("=", 1) for m in a.models))
     mv, de = pd.read_csv(a.movienet), pd.read_csv(a.detector)
     readings = {}
     if a.readings and Path(a.readings).exists():

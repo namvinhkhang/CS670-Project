@@ -3,7 +3,7 @@
 # of DINO+CLIP. Settings frozen (task 6 MLP, `_fb` = 100 epochs + fresh pairs + noise 0.5); no new grid, no new fallback screening.
 # Outputs: results/task14/v3/<task>/ (names as the DINO v1 runs with dino -> dinov3), features_<variant>/dinov3.
 #
-# Usage:   scripts/run_task14b.sh main | bx | bt_fb | bt_plain | x | t | all | lc      (one step per background call, each under two hours)
+# Usage:   scripts/run_task14b.sh main | bx | bt_fb | bt_plain | x | t | all | lc | evals | t13 | kf3eval | reports   (one step per background call, each under two hours)
 #   main      task 6/7 plain and `_fbc` MLPs, place-movie runs (task 7 audit), task 11 DINOv3+CLIP full frame, task 13 A2 channel ablation
 #   bx        task 8/8b blackout extraction, 7 masking modes (person, random and the five 8b modes)
 #   bt_fb     blackout MLPs `_fb`: trained on original frames and scored on every mode, then retrained per mode (dinov3, dinov3+clip)
@@ -160,16 +160,17 @@ ev() {  # ev <out name> <split> <slices csv> <ref> <extra flags, one string> <na
   "$PY" -I scripts/evaluate.py --pairs data/pairs.csv --hist data/pair_hist.csv --slices "$sl" --models "$@" --split "$split" \
     --ref "$ref" $extra --out "$out" 2>&1 | grep "wrote"
 }
+# model lists of the evals and reports steps (DINOv3 in place of DINO v1; CLIP, Qwen, place and the baselines as in task 7)
+T=results/task14
+MB=data/pair_slices.csv DET=data/pair_slices_det.csv
+base=("dinov3_cos=$T/preds_base_dinov3_cos.csv" "hist=results/preds_base_hist.csv" "vlm=results/preds_base_vlm.csv")
+plain=("dinov3=$V3/main/preds_dinov3_?.csv" "clip=results/preds_clip_?.csv" "dinov3_clip=$V3/main/preds_dinov3_clip_?.csv"
+       "qwen=results/preds_qwen_?.csv" "place=results/preds_place_?.csv" "${base[@]}")
+fb=("dinov3=$T/preds_dinov3_fb_?.csv" "clip=results/preds_clip_fb_?.csv" "dinov3_clip=$T/preds_dinov3_clip_fb_?.csv"
+    "qwen=results/preds_qwen_fb_?.csv" "place=results/preds_place_fb_?.csv" "${base[@]}")
+fbc=("dinov3=$V3/main/preds_dinov3_fbc_?.csv" "clip=results/preds_clip_fbc_?.csv" "dinov3_clip=$V3/main/preds_dinov3_clip_fbc_?.csv"
+     "qwen=results/preds_qwen_fbc_?.csv" "place=results/preds_place_fbc_?.csv" "${base[@]}")
 if has evals; then
-  T=results/task14
-  MB=data/pair_slices.csv DET=data/pair_slices_det.csv
-  base=("dinov3_cos=$T/preds_base_dinov3_cos.csv" "hist=results/preds_base_hist.csv" "vlm=results/preds_base_vlm.csv")
-  plain=("dinov3=$V3/main/preds_dinov3_?.csv" "clip=results/preds_clip_?.csv" "dinov3_clip=$V3/main/preds_dinov3_clip_?.csv"
-         "qwen=results/preds_qwen_?.csv" "place=results/preds_place_?.csv" "${base[@]}")
-  fb=("dinov3=$T/preds_dinov3_fb_?.csv" "clip=results/preds_clip_fb_?.csv" "dinov3_clip=$T/preds_dinov3_clip_fb_?.csv"
-      "qwen=results/preds_qwen_fb_?.csv" "place=results/preds_place_fb_?.csv" "${base[@]}")
-  fbc=("dinov3=$V3/main/preds_dinov3_fbc_?.csv" "clip=results/preds_clip_fbc_?.csv" "dinov3_clip=$V3/main/preds_dinov3_clip_fbc_?.csv"
-       "qwen=results/preds_qwen_fbc_?.csv" "place=results/preds_place_fbc_?.csv" "${base[@]}")
   ev before_test test $MB dinov3 "" "${plain[@]}"
   ev before_test_vs_vlm test $MB vlm "" "${plain[@]}"
   ev before_val val $MB dinov3 "--boot 0" "${plain[@]}"
@@ -202,6 +203,10 @@ if has evals; then
   done
   ev clipfull_dc_plain test $DET crop --diff-all "crop=$V3/main/preds_dinov3_clip_?.csv" "full=$E/preds_dinov3_clip_full_?.csv"
   ev clipfull_dc_fb test $DET crop --diff-all "crop=$T/preds_dinov3_clip_fb_?.csv" "full=$E/preds_dinov3_clip_full_fb_?.csv"
+  # task 11 story segments (`_fb` set, as results/task11/eval_story_test.csv): slice table and same-story minus different-story contrasts
+  ev story_test test data/pair_slices_story.csv dinov3 "" "${fb[@]}"
+  [ -f "$V3/eval/story_contrast.csv" ] || "$PY" -I scripts/eval_slice_contrast.py --pairs data/pairs.csv --hist data/pair_hist.csv \
+    --slices data/pair_slices_story.csv --set story --models "${fb[@]}" --out "$V3/eval/story_contrast.csv" 2>&1 | tail -1
 fi
 
 # t13 (CPU): task 13 analyses with DINOv3, run unchanged on a symlink shadow root in which every DINO v1 input is the DINOv3 file
@@ -239,4 +244,27 @@ if has kf3eval; then
   ev kf3_test test data/pair_slices_det.csv vlm4b_kf3 --diff-all "${KF3[@]}"
   ev kf3_val val data/pair_slices_det.csv vlm4b_kf3 "--boot 0" "${KF3[@]}"
   ev kf_ens3_test test data/pair_slices_det.csv one --diff-all "one=$V3/ens/preds_ens_ens3_vlm4b.csv" "three=$V3/ens/preds_ens_ens3_vlm4b_kf3.csv"
+fi
+
+# reports (CPU, after evals and t13): the markdown files the write-up cites. Img_1 `_fb` set against the VLM 4B, detector-box slice
+# contrasts, eval_report.py tables with readings (results/task14/v3/eval/readings_*.md), detector slices, learning curve on the shadow root,
+# and task14_report.py (results/task14/v3/task14.md, readings in task14_readings.md). Markdown is always rewritten (readings may change).
+if has reports; then
+  E=$V3/eval
+  ev after_test_vs_vlm4b test $MB vlm4b "" "${fb[@]}" "vlm4b=results/preds_base_vlm4b.csv"
+  [ -f "$E/det_contrast.csv" ] || "$PY" -I scripts/eval_slice_contrast.py --pairs data/pairs.csv --hist data/pair_hist.csv \
+    --slices $DET --models "${fb[@]}" --out "$E/det_contrast.csv" 2>&1 | tail -1
+  L=("dinov3_cos=DINOv3 cosine" "hist=histogram" "vlm=zero-shot VLM" "dinov3=MLP DINOv3" "clip=MLP CLIP" "dinov3_clip=MLP DINOv3+CLIP"
+     "qwen=MLP Qwen emb." "place=MLP place (98 movies)")
+  for w in before after; do
+    "$PY" -I scripts/eval_report.py --eval "$E/eval_${w}_test.csv" --eval-vs-vlm "$E/eval_${w}_test_vs_vlm.csv" --readings "$E/readings_$w.md" \
+      --title "Task 14: evaluation $w the fallbacks with DINOv3 (test)" --models "${L[@]}" --ref-label "MLP DINOv3" --out "$E/eval_${w}_v3.md"
+  done
+  "$PY" -I scripts/eval_det_slices.py --movienet "$E/eval_after_test.csv" --detector "$E/eval_after_det_test.csv" --contrast "$E/det_contrast.csv" \
+    --readings "$E/readings_det.md" --models "dinov3=MLP DINOv3" "clip=MLP CLIP" "dinov3_clip=MLP DINOv3+CLIP" "qwen=MLP Qwen emb." "vlm=zero-shot VLM" \
+    --out "$E/eval_det_slices_v3.md"
+  "$PY" -I scripts/v3_shadow.py --root . --out "$V3/root"
+  [ -f "$V3/learning_curve.csv" ] || "$PY" -I scripts/learning_curve.py --pairs data/pairs.csv --lc-dir "$V3/root/results/task11" \
+    --full-dir "$V3/root/results" --out "$V3/learning_curve.csv" 2>&1 | tail -1
+  "$PY" -I scripts/task14_report.py --root . --readings "$V3/task14_readings.md" --out "$V3/task14.md"
 fi
