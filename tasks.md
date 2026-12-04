@@ -394,7 +394,7 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
       Fallback trigger was read on test; val gives the same decision (DINO+CLIP AUC +0.008 [-0.002, +0.018] vs VLM, `eval_before_val_vs_vlm.csv`), disclosed in `eval.md`.
       Color-lure readings reworded, helpers merged, trainer defaults = frozen setting, run records and task 9 weights added to `pack_preds.sh`.
 
-### P. Poster, 24 x 36 in portrait (2026-12-03, user request)
+### P. Poster, 24 x 36 in portrait (2026-12-03, user request; CHANGED 2026-12-04: landscape 36 x 24 in, three-keyframe hero chart, see NOTES)
 - [x] `poster/`: panel text `panels/*.md` (494 words incl. references, sources in hidden comments), figures at print size `figures/p1..p7` (`scripts/make_poster_figures.py`),
       one-page draft `poster_draft.pdf` + `poster_preview.png` (`scripts/build_poster.py`, prints block heights, fails on overflow), layout, fonts, colors and checklist in
       `poster/README.md`, Q&A crib sheet `poster/speaker_notes.md`. CLIP row is the full-frame run (0.722), the report table still has the crop (0.700).
@@ -402,7 +402,7 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
 
 ### 14. Three keyframes for the headline, DINOv3, D3 for more families (2026-12-03, user request; rules fixed before any result in NOTES "Task 14")
 
-**Status: ON HOLD.** The user took 14a and 14b off the queue on 2026-12-03 ("remove everything from DINOv3 onward, pre-download the model but no GPU
+**Status: experiments DONE 2026-12-04 (all GPU and CPU steps below); write-up in progress.** Started on the user's go, 2026-12-03 ("continue task 14"). Earlier: the user took 14a and 14b off the queue on 2026-12-03 ("remove everything from DINOv3 onward, pre-download the model but no GPU
 job"). Start a step only when the user says go. Done so far: code and runner prepared (no GPU run), DINOv3 weights downloaded
 (`/home/jerry/models/dinov3-vitb16`, `facebook/dinov3-vitb16-pretrain-lvd1689m`, 343 MB, gated, accessed with the user's HF login; DINOv3ViTModel,
 768-d, 4 register tokens, processor resizes the whole frame to 224x224 with no crop, like DINO v1).
@@ -498,14 +498,35 @@ Order: dinov3 first (shortest) or kf3x; vlm0 and vlm2 need nothing else; kf3eval
 - Speaker notes: add the three-keyframe table, the DINOv3 row and the D3 families; `results/NOTES.md` "Task 14": results under the rules; CLAUDE.md status line.
 - Before a commit (only when the user says): add a `task14` group to `scripts/pack_preds.sh` (`GROUPS_` and `members()`), run it, keep `*.log` and `*.json` untracked.
 
-- [ ] (code) `dinov3` encoder in extract_features.py
-- [ ] dinov3 pilot, then `dinov3`
-- [ ] `kf3x`
-- [ ] `vlm0`
-- [ ] `vlm2`
-- [ ] `kf3eval`, readings, report, poster, speaker notes
-- [ ] `d3clip`, then `d3clip_train` and `d3dinoclip_train`, readings
-- [ ] `d3v3`, `d3v3_train` (only if DINOv3 replaces DINO v1 and the user says so)
+- [x] (code) `dinov3` encoder in extract_features.py (AutoModel, sdpa, `pooler_output` = normed CLS, registers dropped; verified 2026-12-03: equals `last_hidden_state[:, 0]` and `norm(last layer)[:, 0]`, sequence 1 CLS + 4 registers + 196 patches)
+- [x] dinov3 pilot, then `dinov3`. Pilot passed 2026-12-03: 10 movies, 4,329 vectors, 768-d, no NaN, mean cosine of random pairs 0.129, 260 img/s
+      (DINO v1 313), peak total VRAM 3.4 GB. Full step done (`logs/task14_dinov3.log`, NOTES "Task 14"): val AUC DINOv3 `_fb`
+      0.8395 vs DINO `_fb` 0.8166 (+0.0229 > 0.005), DINOv3 wins the rule; test `_fb` +0.0261 balanced accuracy [+0.0207, +0.0313]. User chose the full step 3 (2026-12-03), runner `scripts/run_task14b.sh`.
+- [x] `kf3x` (2026-12-04): CLIP full kf0, kf2 OK (183,305 x 512), `clip_full_kf3_fb` val AUC 0.8152 to 0.8160 per seed, `data/pair_hist_kf3.csv` written.
+- [x] `vlm0` (done 2026-12-04, 68 min, 37,268 pairs = the img_1 set, no NaN; total VRAM 12.4 GB, 9.16 pairs/s)
+- [x] `vlm2` (done 2026-12-04, 68 min, 37,268 pairs = the img_1 set, no NaN, 12.4 GB, 9.14 pairs/s)
+- [x] `kf3eval` (done 2026-12-04, v1 and DINOv3 tables, NOTES)
+- [ ] Write-up (user, 2026-12-04): readings for every regenerated table, `report/report.md` (headline DINOv3+CLIP `_fb`; fold in tasks 11, 13, 4B, ensemble, 14;
+      img_1 stays the main table), poster LANDSCAPE 36 x 24 in with the three-keyframe hero chart and img_1 bullets, speaker notes; every number traced (check scripts) and re-read twice.
+- [x] `d3clip`, then `d3clip_train` and `d3dinoclip_train`, readings (runs done 2026-12-04, readings in NOTES; `d3dinoclip_train` replaced by `run_task14b.sh d3v3clip_train`)
+- [x] `d3v3`, `d3v3_train` (DINOv3 won the rule and the user chose the full step 3, 2026-12-03) (runs done 2026-12-04, readings in NOTES; `d3dinoclip_train` replaced by `run_task14b.sh d3v3clip_train`)
+- [x] Step 3, GPU, all steps done 2026-12-04 (`scripts/run_task14b.sh <step> > logs/task14b_<step>.log 2>&1`, outputs `results/task14/v3/<task>/`, names as DINO v1 with dino -> dinov3),
+      one step per background call in this order, each under 2 h:
+  - [x] `main` (done 2026-12-04, 34 min; 16 models, place-movie pairs 48,573 as `dino_pm`) plain and `_fbc` (dinov3, dinov3+clip), place-movie runs `dinov3_pm[_fb]`, `dinov3_clip_full[_fb]` (task 11), A2 channels (8 runs). About 45 min.
+  - [x] `bx` (done 2026-12-04, 74 min, all 7 dirs pass check_features) blackout extraction, 7 modes (person, random, person_shift, largest, largest_shift, keep, keep_shift). About 90 min.
+  - [x] `bt_fb` (done 2026-12-04, 16 runs + 14 scored-on files) blackout `_fb` MLPs, tag `t8v3` (trained on orig and scored on all modes, retrained per mode). About 80 min.
+  - [x] `bt_plain` (done 2026-12-04, 60 blackout prediction sets in all) the same, plain. About 20 min.
+  - [x] `x` (done 2026-12-04, 60 min, all 6 pass check_features, pool 105,420 shots) extractions kf0, kf2, lr50, lr25, gray, retrieval pool. About 70 min.
+  - [x] `t` (done 2026-12-04, 53 min, 16 runs, 10 model_*.pt) MLPs on them (kf3, low resolution, B4 gray, task 9 `_fb` with weights). About 60 min.
+  - [x] `all` (done 2026-12-04, 37 min, 285,621 train shots + links = 360,738) all train shots (extraction + `_fb --pool-shots`). About 40 min.
+  - [x] `lc` (done 2026-12-04, 24 runs) learning curve (24 runs). About 45 min.
+  - [x] D3 (done 2026-12-04: d3clip, d3v3, d3v3_train, d3clip_train, d3v3clip_train; reports `results/task14/further_d3_{dinov3,clip_full}_fb_d3.md`, `results/task14/v3/d3/`): `run_task14.sh d3clip` (CLIP full, needed for DINOv3+CLIP full), `run_task14.sh d3v3`, `run_task14.sh d3v3_train`, `run_task14b.sh d3v3clip_train`
+        (replaces `d3dinoclip_train`); `run_task14.sh d3clip_train` (CLIP alone, unchanged).
+- [x] Step 3, CPU, done 2026-12-04, all outputs in `results/task14/v3/` (readings in NOTES "Task 14"):
+      `run_task14b.sh evals` (30 evaluate.py tables; the call reproduces `results/eval_after_test.csv` byte for byte on the DINO v1 files),
+      `blackout_v3.{csv,md}` (eval_blackout + blackout_report, 7 modes), `retrieval_v3.{csv,md}` (`retrieval.py --dino dinov3`, same 6,400 anchors as task 9) and
+      `retrieval_v3_vs_v1.md` (`retrieval_compare.py`, control row 0), task 13 on the symlink shadow root (`v3_shadow.py`, 13 tables in `v3/task13/`, `dino` = DINOv3 there),
+      D3 reports (`results/task14/further_d3_{dinov3,clip_full}_fb_d3.md`, `v3/d3/`), `kf3eval` for DINO v1 (`results/task14/eval_kf3_*`) and DINOv3 (`v3/eval/eval_kf3_*`).
 
 ## Needs the user
 

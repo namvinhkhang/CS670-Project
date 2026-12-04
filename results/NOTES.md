@@ -572,3 +572,69 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
 - DINOv3 ViT-B/16 (`facebook/dinov3-vitb16-pretrain-lvd1689m`, same size as DINO v1 ViT-B/16), img_1 only, as an extra family: DINOv3 counts as better than
   DINO v1 if the val AUC of DINOv3 `_fb` exceeds DINO `_fb` by more than 0.005 on the same pairs. If it is better, ask the user before any rerun of the
   analyses built on DINO v1 (blackout, D3, retrieval, poster). Cosine and DINOv3+CLIP `_fb` are reported alongside, descriptive.
+- Result `dinov3` (2026-12-03, `results/task14/eval_dinov3_val.csv`, `eval_dinov3_{cos,fb,clip_fb}_test.csv`). Encoder check: `pooler_output` = normed CLS
+  (token 0 of 1 CLS + 4 registers + 196 patches), verified against the transformers source and one frame. Full extraction 183,305 vectors, 768-d, mean random-pair cosine 0.124.
+  Val rule: DINOv3 `_fb` val AUC 0.8395 against DINO `_fb` 0.8166 (+0.0229, threshold 0.005): **DINOv3 is better under the rule.** Per the rule, ask the user
+  before any rerun built on DINO v1. Val, descriptive: cosine 0.7599 vs 0.7347, DINOv3+CLIP `_fb` 0.8463 vs DINO+CLIP `_fb` 0.8285 (also above Qwen `_fb` 0.8292
+  and VLM 4B 0.8263, `eval_after_val.csv`, `eval_vlm4b_val.csv`).
+  Test, paired v3 minus v1 (balanced accuracy / AUC, CI by movie): cosine 0.6954 / 0.7587, +0.0223 [+0.0172, +0.0270] / +0.0257; `_fb` 0.7626 / 0.8400,
+  +0.0261 [+0.0207, +0.0313] / +0.0251; DINOv3+CLIP `_fb` 0.7668 / 0.8450, +0.0206 [+0.0157, +0.0254] / +0.0192. The gain holds on neighbor and far negatives
+  for all three (`_fb` neighbor +0.0235, far +0.0286). A newer self-supervised encoder of the same size helps by about 0.02 to 0.03 everywhere.
+- User decision 2026-12-03 (after the val rule): full step 3, redo everything DINO v1 went through with DINOv3 in place of DINO v1 and DINOv3+CLIP in place
+  of DINO+CLIP, settings frozen (no new grid, no new fallback screening). Runner `scripts/run_task14b.sh` (new file, so `run_task14.sh` is never edited mid-run).
+- Step 3 blackout (2026-12-04, `results/task14/v3/blackout_v3.md` + `.csv`, tag `t8v3`, 7 modes in one run, `blackout_report.py` LABEL got the DINOv3 names).
+  Sanity: pretrained AUC change on the 1,049 untouched pairs 0.0000. Main 8b contrast, retrained, person minus person_shift AUC: DINOv3 plain +0.011 [+0.007, +0.016],
+  `_fb` +0.008 [+0.004, +0.012], DINOv3+CLIP plain +0.012 [+0.007, +0.016], `_fb` +0.007 [+0.003, +0.012] (DINO v1: +0.025, +0.022, +0.021, +0.018). Same sign, CIs
+  above zero, about half the size. Pretrained person minus person_shift: -0.009 to -0.002 (v1 DINO +0.010, +0.013). Retrained keep minus keep_shift +0.002 to +0.004,
+  CIs touching zero (v1 DINO +0.004). Reading: "people regions carry less same-scene signal than an equal area elsewhere" still holds for a retrained DINOv3, but
+  smaller; with DINOv3 the people region is closer to an average region. Report and poster must say so when the DINO numbers are swapped.
+- Step 3 retrieval (2026-12-04, `results/task14/v3/retrieval_v3.md` + `.csv`, `retrieval.py --dino dinov3 --models-dir results/task14/v3/task9 results/task9`, run on CPU).
+  Same 6,400 anchors as task 9 (random, temporal, CLIP and Qwen rows identical to `results/retrieval.md`). mAP / hit@1: DINOv3+CLIP `_fb` 0.371 / 0.760 (DINO+CLIP 0.338 / 0.748),
+  DINOv3 `_fb` 0.363 / 0.761 (DINO 0.319 / 0.740), cosine DINOv3 0.318 / 0.754 (DINO 0.275 / 0.734). Qwen `_fb` minus DINOv3+CLIP `_fb` mAP -0.060 [-0.067, -0.053].
+  Paired v3 minus v1 per anchor not computed yet (reports phase).
+- Step 3 evals (2026-12-04, `scripts/run_task14b.sh evals` -> `results/task14/v3/eval/eval_*.csv`, 30 tables; the evaluate.py call reproduces `eval_after_test.csv` byte for byte on
+  the DINO v1 files). Test, balanced accuracy against the VLM 2B (paired, CI by movie):
+  plain DINOv3 +0.011 [+0.004, +0.017] (DINO v1 tie), DINOv3+CLIP +0.013 [+0.007, +0.020]; `_fb` DINOv3 0.7626, +0.024 [+0.017, +0.030] (DINO v1 -0.002, tie),
+  DINOv3+CLIP 0.7668, +0.028 [+0.021, +0.034] (DINO+CLIP +0.007), Qwen +0.013 [+0.007, +0.019] (unchanged); `_fbc` DINOv3+CLIP 0.7693, +0.030 [+0.024, +0.037].
+  **Verdict changes**: with DINOv3 even the plain MLP beats the zero-shot VLM 2B, and the best learned model is DINOv3+CLIP, not Qwen (val AUC 0.8463 vs 0.8292).
+  Plain -> `_fb`: DINOv3 +0.013 [+0.010, +0.016], DINOv3+CLIP +0.015 [+0.011, +0.018] (DINO v1 about +0.010). `_fbc` minus `_fb`: all +0.003 / +0.003 (bal CIs cross 0,
+  AUC +0.003 [+0.001, +0.006] / +0.003 [+0.000, +0.005]), far +0.007 / +0.005, other_movie -0.037 / -0.044: the centering pattern is unchanged.
+  **Place audit changes**: DINOv3 trained on the same 60 place movies beats place features, plain +0.021 [+0.011, +0.032], `_fb` +0.032 [+0.020, +0.043] balanced accuracy
+  (DINO v1: -0.002 and +0.012, ties). Place features no longer tie the generic encoder at equal data.
+  Task 11 with DINOv3 (detector-box slices): three keyframes +0.008 (cosine) to +0.014 balanced accuracy, AUC +0.011 to +0.012 for every DINOv3 scorer (DINO v1 +0.008 to +0.014,
+  same); 50% resolution no change, 25% AUC -0.003 (`_fb`, DINOv3+CLIP `_fb`); all train shots AUC +0.002 / +0.003, balanced accuracy +0.000 / +0.003 (same as v1);
+  DINOv3+CLIP full frame minus crop: AUC +0.003 plain, +0.002 `_fb`, balanced accuracy inside the noise (the full-frame CLIP gain of task 11 mostly vanishes once DINOv3 is in the pair).
+- Step 3 task 13 (2026-12-04, `results/task14/v3/task13/further_*.md`, 13 tables). Method: `scripts/v3_shadow.py` builds a symlink root (`results/task14/v3/root`) in which every DINO v1
+  input is the DINOv3 file under the v1 name and every v1 DINO file that was not redone is absent; the further_* scripts run unchanged with `--root` on it. In these tables
+  `dino` = DINOv3 and `dino_clip` = DINOv3+CLIP. Self-check in the builder: no link to a v1 DINO file, no link to a file a script writes (A1 `preds_lr_*`).
+  First readings (cells from the generated tables): A1 DINOv3 `_fb` vs LR on cosine + histogram +0.047 [+0.040, +0.055], DINOv3+CLIP `_fb` +0.051 (v1 +0.035 to +0.046,
+  same reading). C1 with the 4B (`further_c1_vlm4b.md`, ensemble preds in `results/task14/v3/ens/`): val AUC 4B + Qwen `_fb` + DINOv3+CLIP `_fb` 0.8551; test balanced accuracy 0.781,
+  +0.014 [+0.010, +0.017] over DINOv3+CLIP `_fb` (now the val-best single model), +0.034 over the 4B (v1 ens3: 0.771). Remaining readings of A2 to D2 and the color lure: reports phase.
+- Step 3 D3 for DINOv3 (2026-12-04, `results/task14/further_d3_dinov3_fb_d3.md`, `run_task14.sh d3v3 d3v3_train`; all 8 region extractions pass check). Retrained, all test pairs,
+  region minus moved mask (balanced accuracy / AUC): structure -0.010 [-0.015, -0.005] / -0.010 [-0.014, -0.007] (DINO v1 +0.003 / +0.005), person -0.004 [-0.009, +0.000] / -0.005
+  [-0.009, -0.002] (v1 +0.008 / +0.010), nature -0.001 / -0.002, objects -0.003 / -0.001 (v1 about 0). **D3 reading changes for DINOv3**: removing structure (walls, floors,
+  buildings) costs a retrained DINOv3 more than removing an equal area elsewhere, so structure holds more same-scene signal than an average region; the people advantage of
+  DINO v1 is gone (pixel masks; the box-based 8b contrast for DINOv3 is still +0.008 AUC, `blackout_v3.md`). Pretrained: structure minus shift -0.009 (v1 +0.021), person -0.028 (v1 -0.018).
+  Absolute retrained losses follow area as before: structure -0.041, person -0.026, nature -0.008, objects -0.006.
+- D3 for CLIP full frame (2026-12-04, `results/task14/further_d3_clip_full_fb_d3.md`, no DINO, so this is the planned D3-families row). Retrained, all pairs, region minus moved mask
+  (balanced accuracy / AUC): person +0.017 [+0.012, +0.023] / +0.019 [+0.014, +0.024], structure -0.000 / +0.002, nature -0.001 / +0.000, objects +0.003 / +0.001. CLIP full frame
+  behaves like DINO v1 (people less informative than an equal area elsewhere, about twice the DINO v1 size), not like DINOv3.
+- D3 for DINOv3+CLIP full `_fb` (2026-12-04, `results/task14/v3/d3/further_d3_dinov3_clip_full_fb_d3.md`, replaces the planned DINO+CLIP full row). Retrained, all pairs,
+  region minus moved mask (balanced accuracy / AUC): structure -0.006 [-0.010, -0.001] / -0.009 [-0.012, -0.005], person -0.001 [-0.005, +0.003] / -0.002, nature -0.002 / -0.002,
+  objects +0.001 / +0.000. Same as DINOv3 alone: structure above an average region, people no longer below it. D3 across families: DINO v1 and CLIP full show the people effect
+  (+0.008, +0.017 balanced accuracy), DINOv3 and DINOv3+CLIP show a structure effect (-0.010, -0.006) and no people effect.
+- Retrieval DINOv3 minus DINO v1, paired per anchor (2026-12-04, `scripts/retrieval_compare.py` -> `results/task14/v3/retrieval_v3_vs_v1.md`; control row CLIP `_fb` minus itself = 0):
+  mAP cosine +0.043 [+0.038, +0.050], `_fb` +0.045 [+0.039, +0.050], DINOv3+CLIP `_fb` +0.033 [+0.029, +0.037]; hit@1 +0.020, +0.021, +0.012 (all CIs above 0).
+- User decisions 2026-12-04: (1) headline model = DINOv3+CLIP `_fb` (val AUC rule: 0.8463 vs Qwen `_fb` 0.8292 and DINOv3 `_fb` 0.8395; replaces the Qwen / DINO+CLIP tie);
+  (2) poster hero chart = all scorers on three keyframes (after vlm2 and kf3eval), with the one-keyframe (img_1) result as bullet points. The report keeps img_1 as the
+  controlled main table unless told otherwise.
+- User decision 2026-12-04: poster becomes LANDSCAPE, 36 x 24 in (was 24 x 36 portrait). `build_poster.py` page size, grid (columns), figure widths and the one-page check
+  change with it; `poster/README.md` and the speaker notes follow.
+- Result kf3eval (2026-12-04; DINOv3 rows `results/task14/v3/eval/eval_kf3_{test,val}.csv`, pre-registered DINO v1 rows `results/task14/eval_kf3_{test,val}.csv`). Three keyframes
+  for every headline scorer, test balanced accuracy / AUC: VLM 4B 0.7563 / 0.8404, DINOv3+CLIP `_fb` 0.7789 / 0.8563, DINOv3 `_fb` 0.7714 / 0.8506, Qwen `_fb` 0.7625 / 0.8414,
+  CLIP full `_fb` 0.7365, DINOv3 cosine 0.7031, histogram 0.6880, ensemble (4B + Qwen + DINOv3+CLIP, refit on three keyframes) 0.7906 / 0.8695.
+  Paired against the 4B on three keyframes: DINOv3+CLIP `_fb` +0.023 [+0.017, +0.029] (AUC +0.016), DINOv3 `_fb` +0.015 [+0.010, +0.021], Qwen `_fb` +0.006 [+0.000, +0.013]
+  (AUC +0.001, tie), ensemble +0.034. With DINO v1 (pre-registered table): DINO+CLIP `_fb` +0.002 [-0.005, +0.009] (tie), DINO `_fb` -0.007 [-0.013, -0.000].
+  **Verdict on three keyframes**: with DINOv3 the learned MLP beats the VLM 4B even when both see the same three frames; with DINO v1 it only tied.
+  One against three keyframes (img_1 vs mean of three): VLM 4B +0.010 [+0.007, +0.012], histogram +0.008, CLIP full `_fb` +0.015, ensemble +0.010; MLPs +0.009 to +0.014 (task 11
+  and `eval_kf3_dinov3*`). Val (descriptive, three keyframes): DINOv3+CLIP `_fb` AUC 0.8569 highest single model, consistent with the headline choice.

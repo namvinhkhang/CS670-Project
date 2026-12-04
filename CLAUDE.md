@@ -160,13 +160,13 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-03, after task 13)
+## Status and plan (updated 2026-12-04, after task 14 experiments)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
 CLIP 8b blackout rows confounded by its center crop; color-lure AUCs follow rho. Committed (ddb7668).
 
-Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Everything through task 11 is committed and pushed (last b43ed74, check `git log`); prediction archives are uploaded. Commit only when the user says so.
+Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Tasks 0 to 14 (experiments) are committed (check `git log`); prediction archives are uploaded by `scripts/pack_preds.sh`. Commit only when the user says so.
 
 Test results, 64 test movies, 33,268 main pairs (balanced accuracy / ROC-AUC, 5-seed ensembles). Plain (before): DINO cosine 0.673 / 0.733, histogram 0.680 / 0.742,
 zero-shot Qwen3-VL-2B 0.739 / 0.816, MLP DINO 0.727 / 0.803, CLIP 0.685 / 0.758, DINO+CLIP 0.735 / 0.813, Qwen emb. 0.734 / 0.812, place 0.703 / 0.775 (98 movies).
@@ -199,15 +199,22 @@ Task 12 done 2026-12-02 and committed with the base report (21ed8dd).
 Task 11 done 2026-12-03 (`results/task11.md`, committed b43ed74; NOTES "Task 11"): CLIP full frame +0.018 to +0.027 for CLIP alone (the crop caused most of the DINO-CLIP gap, CLIP blackout caveat settled);
 same-story neighbor negatives cost learned models and VLM 0.051 to 0.072; learning curve +0.005 to +0.010 AUC per doubling of train movies, not flattened; three keyframes +0.008 to +0.014 balanced
 accuracy for every scorer incl. Qwen; resolution 50% no change, 25% -0.005; all train shots for fresh pairs AUC +0.002 to +0.003, balanced accuracy unchanged. Trainer `set_scale` now chunked (OOM fix).
-Open for the user: (1) headline model: like-for-like val AUC Qwen `_fb` kf3 0.8432 vs DINO+CLIP `_fb` kf3 0.8408 (tie, tie-break to DINO+CLIP), img_1 only DINO+CLIP-full `_fb` 0.8341 vs Qwen `_fb` 0.8292;
-(2) Colab fallback (optional); (3) whether to adopt the val-fitted combiner (C1: VLM + Qwen `_fb` + DINO+CLIP `_fb` 0.767 test balanced accuracy, +0.020 over
-the best single model; the two MLPs alone 0.763) as a reported row; (4) F1 boundary AP (still "not decided") and G2 (needs 15 minutes of the user).
-Task 13 done 2026-12-03, NOT committed (`results/further_<id>.md`, NOTES "Task 13", `scripts/check_task13.py` passes; task13 archive packed, not uploaded). Findings:
+Open for the user: (1) Colab fallback (optional); (2) F1 boundary AP (still "not decided") and G2 (needs 15 minutes of the user). Decided: the C1 ensemble is a reported row (2026-12-03).
+Task 13 done 2026-12-03 (`results/further_<id>.md`, NOTES "Task 13", `scripts/check_task13.py` passes). Findings (DINO v1):
 MLP is not a reweighting of cosine + color (A1, +0.035 to +0.046) and reads mostly the product channel (A2); no cross-movie scale problem (B1); only scene length
 predicts hard movies (B2); shared place tag and shared characters raise false-same inside color bins, CLIP and the VLM react most to cast (B3); people carry
 movie identity, the rest of the frame the scene (D2); background color alone is far below the models (D1); grayscale costs every scorer (B4); VLM and MLP
 errors overlap about half, ensembles help (C1); on the 12 human items where both annotators contradict the label the models side with the people (C2).
- Next: fold task 11 and 13 into `report/report.md` (its CLIP statements must change).
+Task 14 experiments done 2026-12-04 (NOTES "Task 14", `results/task14/`, DINOv3 reruns in `results/task14/v3/`). DINOv3 ViT-B/16 won the pre-registered val rule (`_fb` val AUC
+0.8395 vs DINO v1 0.8166) and the user chose the full rerun: everything DINO v1 went through now exists with DINOv3 (DINOv3+CLIP in place of DINO+CLIP), settings frozen.
+**Decided 2026-12-04: headline model = DINOv3+CLIP `_fb`** (val AUC 0.8463; Qwen `_fb` 0.8292). img_1 test: DINOv3+CLIP `_fb` 0.7668 / 0.8450, +0.028 [+0.021, +0.034] over the VLM 2B;
+DINOv3 `_fb` 0.7626 (+0.024); even plain DINOv3 beats the VLM (+0.011). Three keyframes for every headline scorer (`v3/eval/eval_kf3_test.csv`): VLM 4B 0.7563, DINOv3+CLIP `_fb` 0.7789
+(+0.023 [+0.017, +0.029] over the 4B; with DINO v1 a tie, `results/task14/eval_kf3_test.csv`), Qwen `_fb` 0.7625 (+0.006), ensemble 0.7906. Changed readings with DINOv3: place
+features lose to DINOv3 at equal data (+0.021 / +0.032); box blackout person minus moved mask halves (retrained AUC +0.007 to +0.012, v1 +0.018 to +0.025); D3 pixel masks: structure
+holds more than an equal area (retrained -0.010) and the people effect is gone for DINOv3 and DINOv3+CLIP (DINO v1 and CLIP full keep it, +0.008 / +0.017); retrieval mAP +0.033 to
++0.045 (DINOv3+CLIP `_fb` 0.371 / hit@1 0.760). Unchanged: fallback gain, centering pattern, three-keyframe, resolution and all-train-shot results, task 13 A1 reading.
+Poster decided 2026-12-04: LANDSCAPE 36 x 24 in, hero chart = all scorers on three keyframes, img_1 result as bullets.
+ Next: write-up (tasks.md task 14 last item): readings, `report/report.md` (fold in tasks 11, 13, 4B, ensemble, 14), landscape poster, speaker notes, number checks.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -222,8 +229,8 @@ errors overlap about half, ensembles help (C1); on the 12 human items where both
   `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
 - Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
 - Task 12: `make_figures.py` (report figures to `report/figures/`), `proposal_numbers.py` (`results/proposal_numbers.md`, generated, rerun after result changes), `check_task12.py --root . --report report/report.md` (run after editing the report: every number must trace to a results file). The report is `report/report.md`.
-- Task 14: `run_task14.sh kf3x | vlm0 | vlm2 | kf3eval | dinov3` (three keyframes for the headline scorers, DINOv3 family). New flags: `pair_hist.py --keyframes`, `vlm_baseline.py --keyframe`, `make_baseline_preds.py --vlm f1 f2 f3` (averaged), `further_c1.py --suffix _kf3`; kf3 names in `EXTRA_SPECS`. D3 for more families: `run_task14.sh d3clip | d3clip_train | d3dinoclip_train | d3v3 | d3v3_train` (`further_d3.py --preds --label`). Mask check: `check_regions.py` -> `results/region_check.md` + by-eye sheet.
-- Poster: `make_poster_figures.py --root . --out poster/figures` (print-size figures from result CSVs), `build_poster.py --poster poster` (panels/*.md -> one-page 24x36 PDF via headless chromium, prints block heights in inches and fails on overflow). Edit text in `poster/panels/`, notes in `poster/speaker_notes.md`.
+- Task 14: `run_task14.sh kf3x | vlm0 | vlm2 | kf3eval | dinov3` (three keyframes for the headline scorers, DINOv3 family). New flags: `pair_hist.py --keyframes`, `vlm_baseline.py --keyframe`, `make_baseline_preds.py --vlm f1 f2 f3` (averaged), `further_c1.py --suffix _kf3`; kf3 names in `EXTRA_SPECS`. D3 for more families: `run_task14.sh d3clip | d3clip_train | d3v3 | d3v3_train` (`further_d3.py --preds --label`). DINOv3 reruns: `run_task14b.sh main | bx | bt_fb | bt_plain | x | t | all | lc | d3v3clip_train | evals | t13 | kf3eval` (outputs `results/task14/v3/`); `v3_shadow.py` (symlink root where DINO v1 inputs are the DINOv3 files, so `further_*.py --root` rerun unchanged; there `dino` = DINOv3); `retrieval.py --dino dinov3 --models-dir A B`; `retrieval_compare.py` (paired difference of two retrieval runs on identical anchors). Mask check: `check_regions.py` -> `results/region_check.md` + by-eye sheet.
+- Poster: `make_poster_figures.py --root . --out poster/figures` (print-size figures from result CSVs), `build_poster.py --poster poster` (panels/*.md -> one-page PDF (landscape 36x24 from 2026-12-04) via headless chromium, prints block heights in inches and fails on overflow). Edit text in `poster/panels/`, notes in `poster/speaker_notes.md`.
 - Task 11: `run_task11.sh` (steps clip, clip_blackout, clip_eval, lcurve, kf, lowres, alltrain, alltrain_qwen; one GPU step per background call, each under 2 h), `story_slices.py`
   (story ids -> `data/pair_slices_story.csv`, evaluate.py adds `story_*` slices when the columns exist), `learning_curve.py`, `mean_keyframes.py`, `task11_report.py` (tables + `results/task11_readings.md`
   -> `results/task11.md`). New flags: `extract_features.py --model clip_full --keyframe --downscale`, `train_pair_mlp.py --train-frac --subset-seed --pool-shots`, `build_retrieval_pool.py --drop-dark`,
@@ -273,6 +280,11 @@ errors overlap about half, ensembles help (C1); on the 12 human items where both
 - A shell loop that runs one Python process per pass (`run_task13.sh d3x`: 8 extractions) re-reads the Python file at every pass, so editing a script it calls (extract_features.py, blackout.py) changes the passes still to come: wait for the loop, or put new code in a new file.
 - Never edit a shell script while a background job runs it: bash reads the file by byte offset as it goes, so an insertion above the
   current position makes it resume mid-line. Appending at the end is safe; otherwise wait for the job (Python scripts are read once at start).
+
+- `.gitignore` with a directory pattern (`/results/task14/*/`) hides the result TABLES too, not only the bulky predictions: ignore by file pattern
+  (`**/preds_*`, `**/curves_*`, `**/model_*`) so tables the report cites stay tracked.
+- A symlink tree is the safe way to rerun scripts on swapped inputs (`v3_shadow.py`): leave out every file a script writes (else the write follows the link into the
+  real results) and every stale v1 file (so a missing input fails loudly). A rebuild that skips existing links must still count them (the first summary printed 0).
 
 ## Source of truth
 
