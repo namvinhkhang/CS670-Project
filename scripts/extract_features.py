@@ -7,6 +7,7 @@ Usage:
 
 Models and what is saved (raw, NOT normalized: L2-normalize at use time, `f / np.linalg.norm(f, axis=1, keepdims=True)`):
   dino  ViT-B/16, CLS token of the last layer (768-d). The HF processor resizes the whole frame to 224x224 (no crop).
+  dinov3  DINOv3 ViT-B/16 (LVD-1689M), CLS token after the final norm (768-d, register tokens dropped), same 224x224 resize, task 14.
   clip  ViT-B/16, projected image embedding (512-d). The processor resizes the short side to 224 and center-crops, so the
         left and right sides of a wide frame are cut.
   clip_full  the same CLIP model on the whole frame resized to 224x224 (no crop, squashed like dino), task 11.
@@ -84,8 +85,8 @@ def patch_embed_as_linear(pe: torch.nn.Module) -> None:
 
 def build_encoder(name: str, path: str, device: str, gpu_gib: float = 0.0) -> tuple[Callable[[Image.Image], Any], Callable[[list], np.ndarray], Callable]:
     """Return (prepare, encode, collate): per-image preprocessing, batch -> float32 numpy [b, d], and the collate fn."""
-    if name in ("dino", "clip", "clip_full"):
-        from transformers import AutoImageProcessor, CLIPModel, ViTModel
+    if name in ("dino", "dinov3", "clip", "clip_full"):
+        from transformers import AutoImageProcessor, AutoModel, CLIPModel, ViTModel
 
         # clip_full: exact 224x224 resize and no center crop, so CLIP sees the frame edges that the crop drops
         extra = {"do_center_crop": False, "size": {"height": 224, "width": 224}} if name == "clip_full" else {}
@@ -94,6 +95,9 @@ def build_encoder(name: str, path: str, device: str, gpu_gib: float = 0.0) -> tu
         if name == "dino":
             model = ViTModel.from_pretrained(path, add_pooling_layer=False).to(device).eval()
             run = lambda x: model(pixel_values=x).last_hidden_state[:, 0]
+        elif name == "dinov3":  # pooler_output = normed CLS (token 0; the 4 register tokens follow it)
+            model = AutoModel.from_pretrained(path, attn_implementation="sdpa").to(device).eval()
+            run = lambda x: model(pixel_values=x).pooler_output
         else:
             model = CLIPModel.from_pretrained(path).to(device).eval()
             run = lambda x: model.visual_projection(model.vision_model(pixel_values=x).pooler_output)
@@ -136,7 +140,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pairs", required=True)
     ap.add_argument("--frames", required=True)
-    ap.add_argument("--model", required=True, choices=["dino", "clip", "clip_full", "qwen"])
+    ap.add_argument("--model", required=True, choices=["dino", "dinov3", "clip", "clip_full", "qwen"])
     ap.add_argument("--model-path", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--batch-size", type=int, default=128)

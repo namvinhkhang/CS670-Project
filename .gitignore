@@ -36,6 +36,9 @@ __pycache__/
 /results/task9/
 /data/shot_stats/
 /data/regions/
-/results/task14/preds_*
-/results/task14/curves_*
-/results/task14/*/
+# task 14: predictions, curves and weights go in the task14 tarball; the tables stay tracked like results/*.csv
+/results/task14/**/preds_*
+/results/task14/**/curves_*
+/results/task14/**/model_*
+# symlink shadow root of scripts/v3_shadow.py (rebuilt in seconds, links only)
+/results/task14/v3/root/

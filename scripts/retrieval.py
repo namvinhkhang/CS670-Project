@@ -28,17 +28,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evaluate import md  # noqa: E402
 from train_pair_mlp import PairMLP, VRAM_FRACTION  # noqa: E402  (python -I drops the script dir from sys.path)
 
-FAMILIES = ("dino", "clip", "qwen")
-MODELS = {"mlp_dino_fb": "dino_fb", "mlp_clip_fb": "clip_fb", "mlp_dino_clip_fb": "dino_clip_fb", "mlp_qwen_fb": "qwen_fb"}
 METRICS = ("ap", "hit1", "hit5", "hit10")
-DIFFS = [("mlp_dino_fb", "cos_dino"), ("mlp_clip_fb", "cos_clip"), ("mlp_qwen_fb", "cos_qwen"),
-         ("mlp_qwen_fb", "mlp_dino_clip_fb"), ("mlp_dino_clip_fb", "mlp_dino_fb")]
 
 
-def load_movie(root: Path, movie: str, shots: np.ndarray) -> dict[str, np.ndarray]:
+def spec(dino: str = "dino") -> tuple[tuple[str, ...], dict[str, str], list[tuple[str, str]]]:
+    """Families, `_fb` models (method -> run name) and paired differences, with `dino` the DINO family (task 14: dinov3)."""
+    families = (dino, "clip", "qwen")
+    models = {f"mlp_{dino}_fb": f"{dino}_fb", "mlp_clip_fb": "clip_fb", f"mlp_{dino}_clip_fb": f"{dino}_clip_fb", "mlp_qwen_fb": "qwen_fb"}
+    diffs = [(f"mlp_{dino}_fb", f"cos_{dino}"), ("mlp_clip_fb", "cos_clip"), ("mlp_qwen_fb", "cos_qwen"),
+             ("mlp_qwen_fb", f"mlp_{dino}_clip_fb"), (f"mlp_{dino}_clip_fb", f"mlp_{dino}_fb")]
+    return families, models, diffs
+
+
+FAMILIES, MODELS, DIFFS = spec()  # task 9 defaults, also used by retrieval_failures.py
+
+
+def load_movie(root: Path, movie: str, shots: np.ndarray, families: tuple[str, ...] = FAMILIES) -> dict[str, np.ndarray]:
     """L2-normalized features of every family for the movie's shots, rows in `shots` order (all must exist)."""
     out = {}
-    for fam in FAMILIES:
+    for fam in families:
         f = np.load(root / fam / f"{movie}.npy").astype(np.float32)
         pos = {int(s): i for i, s in enumerate(np.load(root / fam / f"{movie}.shots.npy"))}
         f = f[[pos[int(s)] for s in shots]]
@@ -46,12 +54,14 @@ def load_movie(root: Path, movie: str, shots: np.ndarray) -> dict[str, np.ndarra
     return out
 
 
-def load_models(models_dir: Path, dev: str) -> dict[str, list[tuple[PairMLP, list[str]]]]:
-    """The 5 seed models of every `_fb` family, best-epoch weights (with their train-pair standardization), eval mode."""
+def load_models(models_dir: Path | list[Path], dev: str, models: dict[str, str] = MODELS) -> dict[str, list[tuple[PairMLP, list[str]]]]:
+    """The 5 seed models of every `_fb` family, best-epoch weights (with their train-pair standardization), eval mode.
+    `models_dir` may be several directories (task 14: DINOv3 models in their own dir), searched together."""
+    dirs = [models_dir] if isinstance(models_dir, Path) else models_dir
     out = {}
-    for method, name in MODELS.items():
-        files = sorted(models_dir.glob(f"model_{name}_?.pt"))
-        assert len(files) == 5, f"{name}: expected 5 seed models in {models_dir}, found {len(files)}"
+    for method, name in models.items():
+        files = sorted(f for d in dirs for f in d.glob(f"model_{name}_?.pt"))
+        assert len(files) == 5, f"{name}: expected 5 seed models in {dirs}, found {len(files)}"
         ms = []
         for f in files:
             ck = torch.load(f, map_location=dev, weights_only=True)
@@ -66,7 +76,7 @@ def load_models(models_dir: Path, dev: str) -> dict[str, list[tuple[PairMLP, lis
 def mlp_scores(models: list[tuple[PairMLP, list[str]]], feats: dict[str, np.ndarray], anchors: np.ndarray, dev: str,
                chunk: int = 4) -> np.ndarray:
     """Mean logit over seeds of every (anchor, shot) pair: [n_anchors, n_shots]."""
-    out = np.zeros((len(anchors), len(feats["dino"])), dtype=np.float32)
+    out = np.zeros((len(anchors), len(next(iter(feats.values())))), dtype=np.float32)
     for m, fams in models:
         x = torch.from_numpy(np.concatenate([feats[f] for f in fams], axis=1)).to(dev)  # families concatenated after normalization
         for k in range(0, len(anchors), chunk):
@@ -92,7 +102,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pool", required=True)
     ap.add_argument("--pool-features", required=True, type=Path)
-    ap.add_argument("--models-dir", required=True, type=Path)
+    ap.add_argument("--models-dir", required=True, type=Path, nargs="+", help="one or more dirs with model_<run>_<seed>.pt")
+    ap.add_argument("--dino", default="dino", help="DINO feature family (task 14: dinov3); method names follow it")
     ap.add_argument("--out-csv", required=True)
     ap.add_argument("--out-md", required=True)
     ap.add_argument("--anchors-per-movie", type=int, default=100)
@@ -108,14 +119,15 @@ def main() -> None:
     if dev == "cuda":
         torch.cuda.set_per_process_memory_fraction(VRAM_FRACTION)  # same 50% cap as the trainer
     pool = pd.read_csv(a.pool)
-    models = load_models(a.models_dir, dev)
+    families, model_names, diffs = spec(a.dino)
+    models = load_models(a.models_dir, dev, model_names)
     rng = np.random.default_rng(a.seed)
     movies = sorted(pool.movie.unique())[: a.limit or None]
     rows = []
     for mi, movie in enumerate(movies):
         g = pool[pool.movie == movie].sort_values("shot")
         shots, scene = g.shot.to_numpy(), g.scene.to_numpy()
-        feats = load_movie(a.pool_features, movie, shots)
+        feats = load_movie(a.pool_features, movie, shots, families)
         size = pd.Series(scene).map(pd.Series(scene).value_counts()).to_numpy()
         eligible = np.flatnonzero(size >= 2)
         if a.anchor_sampling == "shot":  # every eligible shot equally likely, so long scenes dominate
@@ -123,7 +135,7 @@ def main() -> None:
         else:  # scene first (every scene with 2+ shots equally likely), then one random shot of it
             picked = rng.choice(np.unique(scene[eligible]), min(a.anchors_per_movie, len(np.unique(scene[eligible]))), replace=False)
             anchors = np.sort([rng.choice(np.flatnonzero(scene == sc)) for sc in picked])
-        scores = {f"cos_{f}": feats[f][anchors] @ feats[f].T for f in FAMILIES}
+        scores = {f"cos_{f}": feats[f][anchors] @ feats[f].T for f in families}
         scores.update({m: mlp_scores(ms, feats, anchors, dev) for m, ms in models.items()})
         scores["random"] = rng.random((len(anchors), len(shots)))
         scores["temporal"] = -np.abs(shots[anchors][:, None] - shots[None, :]).astype(np.float64)  # closest index first, ties by order
@@ -136,7 +148,7 @@ def main() -> None:
         print(f"{mi + 1}/{len(movies)} {movie}: {len(shots)} shots, {len(anchors)} anchors", flush=True)
     d = pd.DataFrame(rows)
     d.to_csv(a.out_csv, index=False)
-    methods = ["random", "temporal", "cos_dino", "cos_clip", "cos_qwen", *MODELS]
+    methods = ["random", "temporal", *(f"cos_{f}" for f in families), *model_names]
 
     # movie bootstrap: per-movie sums of every metric, resampled movies give weighted means (anchors per movie are capped, not equal)
     cols = [f"{m}__{k}" for m in methods for k in METRICS]
@@ -162,7 +174,7 @@ def main() -> None:
     out = head + ["## Overall", "", md(t), ""]
 
     dr = []
-    for x, y in DIFFS:
+    for x, y in diffs:
         row = {}
         for k, name in zip(METRICS, t.columns):
             i, j = cols.index(f"{x}__{k}"), cols.index(f"{y}__{k}")
@@ -170,7 +182,7 @@ def main() -> None:
             row[name] = f"{point[i] - point[j]:+.3f} [{np.percentile(dv, 2.5):+.3f}, {np.percentile(dv, 97.5):+.3f}]"
         dr.append(row)
     out += ["## Paired differences (same anchors, same movie resamples)", "",
-            md(pd.DataFrame(dr, index=pd.Index([f"{x} - {y}" for x, y in DIFFS], name="difference"))), ""]
+            md(pd.DataFrame(dr, index=pd.Index([f"{x} - {y}" for x, y in diffs], name="difference"))), ""]
 
     bins = pd.cut(d.n_rel, [0, 1, 4, 9, 10**6], labels=["1", "2-4", "5-9", "10+"])
     for k, name in (("ap", "mAP"), ("hit1", "hit@1")):
