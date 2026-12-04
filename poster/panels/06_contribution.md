@@ -1,7 +1,7 @@
 ## 6 · Contribution
 
 - **Task:** scene membership from two unordered frames; scene segmentation [1, 3–5] needs shots in order.
-- **Evidence:** every scorer on identical pairs, CIs over movies.
-- **Mechanism:** an area-matched blackout control puts the signal in the background.
+- **Evidence:** every scorer on identical pairs, CIs over movies, nothing chosen on test.
+- **Mechanism:** area-matched blackouts put the signal in the background.
 
-<!-- sources: report/report.md related work -->
+<!-- sources: report/report.md related work and section 5.2 -->

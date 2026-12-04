@@ -2,8 +2,8 @@
 
 ![](../figures/p4_blackout.png)
 
-- Retrained without people, models lose 0.037 to 0.047 AUC; without the same area elsewhere, 0.048 to 0.064.
-- For CLIP and Qwen, people mark the movie (its cast); the rest of the frame marks the scene.
-- Walls, sky or props alone count no more than their area (DINO).
+- Retrained without people, every model loses less than with the same mask moved (+0.007 to +0.023 AUC).
+- Walls, floors and buildings carry more than an equal area (DINOv3).
+- People mark the movie (its cast), not the scene.
 
-<!-- sources: results/blackout_b.csv, blackout_q.csv, task11/blackout_b_clipfull.csv (re_person, re_person_shift, subset all); results/further_d2_readings.md; further_d3.md (retrained, g minus shift) -->
+<!-- sources: results/task14/v3/blackout_v3.md (re_person_minus_person_shift AUC: DINOv3 _fb +0.008, DINOv3+CLIP _fb +0.007); results/blackout_q.md (Qwen _fb +0.011); results/task11.md (clip_full_fb +0.023); results/task14/v3/d3 and report 5.2 (structure minus shift retrained DINOv3 _fb -0.010, DINOv3+CLIP full -0.006); results/task14/v3/task13/further_d2.md (movie AUC person minus shift -0.010 to -0.026 for CLIP, Qwen, DINOv3+CLIP) -->

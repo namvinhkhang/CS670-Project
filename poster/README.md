@@ -1,6 +1,6 @@
 # Poster: Two Frames, One Scene?
 
-Material for a 24 x 36 in portrait conference poster (CS 670, UMass Amherst). Edit the text in `panels/`, rebuild, and the draft PDF shows whether everything still fits on one page.
+Material for a 36 x 24 in landscape conference poster (CS 670, UMass Amherst). Edit the text in `panels/`, rebuild, and the draft PDF shows whether everything still fits on one page.
 
 ## Files
 
@@ -9,7 +9,7 @@ Material for a 24 x 36 in portrait conference poster (CS 670, UMass Amherst). Ed
 | `panels/00_header.md` ... `08_footer.md` | poster text, one file per block, in reading order. Hidden `<!-- sources -->` comments name the results file behind every number |
 | `figures/p*.png` / `.pdf` | figures at print size (PNG 300 dpi, PDF vector), made by `scripts/make_poster_figures.py` |
 | `figures/p7_humans.png` | backup chart (people vs. models on 75 pairs), not on the poster: show it on a laptop or tablet during Q&A |
-| `poster_draft.pdf` | assembled draft, 24 x 36 in, one page (print proof or a starting point) |
+| `poster_draft.pdf` | assembled draft, 36 x 24 in landscape, one page (print proof or a starting point) |
 | `poster_preview.png` | the draft at 96 dpi |
 | `speaker_notes.md` | Q&A crib sheet: data, features, training, `_fb`, evaluation, results, failures, tough questions |
 
@@ -22,30 +22,27 @@ Rebuild (movienet interpreter, from the project root):
 
 `build_poster.py` prints the word count and the height of every block in inches, and fails if the page overflows.
 
-## Layout (portrait, 24 in wide x 36 in tall)
+## Layout (landscape, 36 in wide x 24 in tall, decided 2026-12-04)
 
-Margins 0.75 in left and right, two columns of 10.9 in with a 0.7 in gutter. Measured heights of the current draft (inches):
+Margins 0.75 in left and right, three columns of about 10.97 in with a 0.8 in gutter (thin grey rules between columns). Measured heights of the current draft (inches):
 
 ```
-+--------------------------------------------------------------+
-| HEADER (navy, full width): title, subtitle, authors     4.4  |
-| TAKE-HOME banner (full width)                            1.6  |
-+------------------------------+-------------------------------+
-| 1 The question  + p1_task    | 2 Method + p2_pipeline        |
-|   Setup (4 bullets)     7.3  |   hypothesis, 2 bullets  6.7  |
-+------------------------------+-------------------------------+
-| 3 RESULTS band: p3_results (13.4 in) | 4 bullets         6.0  |
-+------------------------------+-------------------------------+
-| 4 Background, not people     | 5 Where it fails              |
-|   p4_blackout, 2 bullets 7.8 |   p5_failure_curves           |
-| 6 Contribution, 3 bullets 3.5|   p6_failure_examples         |
-|                              |   3 bullets             11.9  |
-+------------------------------+-------------------------------+
-| FOOTER: Limitations | References + thanks             3.0  |
-+--------------------------------------------------------------+
++------------------------------------------------------------------------------------------+
+| HEADER (navy, full width): title, subtitle, authors + affiliation on one line       3.05 |
+| TAKE-HOME banner (full width, 2 lines)                                               1.51 |
++-----------------------------+-----------------------------+------------------------------+
+| 1 The question + p1_task    | 3 Results + p3_results      | 5 Where it fails             |
+|   Setup (4 bullets)    6.77 |   (3 keyframes), 3 bullets  |   p5_failure_curves          |
+| 2 Method + p2_pipeline      |   (1 keyframe, search) 8.21 |   p6_failure_examples        |
+|   hypothesis, 3 bullets 6.78| 4 Background, not people    |   3 bullets            12.80 |
+| Limitations, 3 bullets 2.67 |   p4_blackout, 3 bullets    | 6 Contribution, 3 bullets    |
+|                             |                        8.31 |                         3.52 |
++-----------------------------+-----------------------------+------------------------------+
+| FOOTER: References + thanks (full width)                                            1.67 |
++------------------------------------------------------------------------------------------+
 ```
 
-Spare height is about 0.25 in (left column). Anything added (a QR code, logos) needs an equal cut. A landscape 36 x 24 version also works with three 10.9 in columns (3 x 10.9 + 2 x 0.7 + 2 x 0.75 = 35.6 in) using the same figures, except `p3_results`, which would need a 10.9 in width.
+The columns end at 16.99 in; spare height is about 0.07 in (column 1), 0.12 in (column 2) and 0.3 in (column 3). Anything added (a QR code, logos) needs an equal cut. The page is exactly 24.00 in tall, so `build_poster.py` fails on any added line.
 
 ## Typography
 
@@ -53,13 +50,13 @@ Sans-serif only (Arial / Helvetica; Liberation Sans in the figures, same metrics
 
 | element | size |
 |---|---|
-| title | 120 pt bold (guideline: 72 minimum, 158 ideal; 158 pt would be 26.5 in wide, wider than the page) |
-| subtitle / authors / affiliation | 40 / 40 / 32 pt |
+| title | 100 pt bold (guideline: 72 minimum) |
+| subtitle / authors and affiliation (one line) | 36 / 32 pt |
 | take-home banner | 32 pt |
 | section headings | 46 pt bold (guideline 42 to 56) |
 | body bullets | 26 pt (guideline 24 to 36) |
 | figure ticks / axis labels / in-figure text | 24 / 26 / 21 to 28 pt at 100% scale |
-| footer: limitations / references | 24 / 20 pt (captions 18 to 24) |
+| footer references | 20 pt (captions 18 to 24); limitations moved into column 1 at body size |
 
 Figures are drawn at the exact size they occupy, so their font sizes are true. Do not shrink a figure below 85% (in-figure text would drop under 18 pt).
 
@@ -72,31 +69,33 @@ Figures are drawn at the exact size they occupy, so their font sizes are true. D
 | subtitle | #B9D6F2 on navy | 10.2 : 1 |
 | text on the light figure boxes (#DCEBF7, #F5DDEB, #EEEEEE, #FCE3D3) | #1A1A1A | 13.6 to 15.0 : 1 |
 
-Scorer kinds use Okabe-Ito colors (colorblind safe) and never color alone: untrained baselines grey with dots, zero-shot VLM pink with `//` hatching, learned MLP solid blue, ensemble orange with `xx` hatching. In the blackout chart, people = solid blue, moved mask = orange with `//`. Line charts add a marker shape and a line style per scorer (square dotted, triangle dashed, circle solid, diamond dash-dot). Every bar carries its value as text.
+Scorer kinds use Okabe-Ito colors (colorblind safe) and never color alone: untrained baselines grey with dots, zero-shot VLM pink with `//` hatching, learned MLP solid blue, ensemble orange with `xx` hatching. In the blackout chart, people = solid blue, moved mask = orange with `//`. Line charts add a marker shape and a line style per scorer (square dotted, triangle dashed, circle dash-dot, diamond solid). Every bar carries its value as text.
 
 ## Word count
 
-507 words of panel text including references and the header (guideline 300 to 800). The speaker notes are separate.
+529 words of panel text including references and the header (guideline 300 to 800). The speaker notes are separate.
 
 ## Figures
 
-| file | size (in) | panel | shows | data |
+All result figures use the DINOv3 runs (task 14).
+
+| file | size (in) | panel | shows | data (under `results/`) |
 |---|---|---|---|---|
 | p1_task | 10.9 x 2.1 | 1 | a same-scene pair and an adjacent-scene pair (val movies) | `frames/` |
 | p2_pipeline | 10.9 x 3.8 | 2 | encoder, pair feature, MLP; baselines and VLM | `frames/` |
-| p3_results | 13.4 x 5.2 | 3 | test balanced accuracy with 95% CI, AUC column | `eval_after_test.csv`, `eval_vlm4b_test.csv`, `task11/eval_clipfull_fb_test.csv` |
-| p4_blackout | 10.9 x 5.0 | 4 | example masks; AUC lost after retraining, people vs. moved mask | `blackout_b.csv`, `blackout_q.csv`, `task11/blackout_b_clipfull.csv` |
-| p5_failure_curves | 10.9 x 3.9 | 5 | recall on same-scene pairs by shot distance and color similarity | `eval_vlm4b_test.csv`, `eval_after_test.csv` |
-| p6_failure_examples | 10.9 x 4.1 | 5 | three test pairs that VLM 4B, MLP Qwen and MLP DINO+CLIP all get wrong | `frames/` |
-| p7_humans | 10.9 x 4.4 | backup | people vs. models on the 75 pairs both people answered, Wilson CIs | `human_check/` |
+| p3_results | 10.9 x 4.9 | 3 | every scorer on three keyframes per shot: test balanced accuracy with 95% CI, AUC column | `task14/v3/eval/eval_kf3_test.csv` |
+| p4_blackout | 10.9 x 5.0 | 4 | example masks; AUC lost after retraining, people vs. moved mask (DINOv3, CLIP full frame, DINOv3+CLIP, Qwen) | `task14/v3/blackout_v3.csv`, `task11/blackout_b_clipfull.csv`, `blackout_q.csv` |
+| p5_failure_curves | 10.9 x 3.9 | 5 | recall on same-scene pairs by shot distance and color similarity, one keyframe | `task14/v3/eval/eval_after_test_vs_vlm4b.csv` |
+| p6_failure_examples | 10.9 x 4.1 | 5 | three test pairs that VLM 4B, MLP DINOv3, MLP DINOv3+CLIP and MLP Qwen all get wrong | `frames/` |
+| p7_humans | 10.9 x 4.4 | backup | people vs. models (Qwen, DINOv3+CLIP, VLM 4B and 2B) on the 75 pairs both people answered, Wilson CIs | `human_check/`, `task14/preds_dinov3_clip_fb_*.csv` |
 
-The CLIP row is the full-frame run (task 11). The report's main table still shows the center-cropped CLIP (0.700); update the report or say so if asked.
+The CLIP rows are the full-frame runs (task 11); the report's main table shows the center-cropped CLIP (0.700) and says so.
 
 ## Before printing
 
 - [ ] Add the UMass logo to the header (right side), and a QR code to the report or repository if one will be public.
 - [ ] Confirm the course name and author order; fill in acknowledgment names (instructor, TAs) if wanted.
-- [x] D3 added (panel 4, third bullet; the Evidence bullet in panel 6 was cut to one line to make room). Spare height is now about 0.25 in in the left column.
+- [x] Rebuilt 2026-12-04: landscape, DINOv3 numbers, three-keyframe hero chart, one-keyframe results as bullets. Every visible number checked against its table cell.
 - [ ] Movie frames on the poster come from MovieNet keyframes; academic poster use, credit MovieNet [2].
 - [ ] Print proof: open `poster_draft.pdf` at 100% and check one figure with a ruler (p1 should be 10.9 in wide).
 

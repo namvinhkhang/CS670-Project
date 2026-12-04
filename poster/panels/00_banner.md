@@ -1,3 +1,3 @@
-> **Take-home:** an MLP on frozen image features ties a 4B vision-language model (0.75 balanced accuracy); combined, 0.77. Both use the background, not the people, and miss scenes that change place or color.
+> **Take-home:** a small MLP on frozen DINOv3 + CLIP features beats a 4B vision-language model at same-scene detection (0.779 vs. 0.756 balanced accuracy, three keyframes); combined, 0.791. The MLPs lean on the background more than on the people, and all models miss scenes that change place or color.
 
-<!-- sources: results/eval_vlm4b_test.csv (qwen_fb 0.7515, vlm4b 0.7467, ens3_vlm4b 0.7715); results/blackout_b.csv, blackout_q.csv, task11/blackout_b_clipfull.csv; results/eval_vlm4b_test.csv gap and sim slices -->
+<!-- sources: results/task14/v3/task14.md three-keyframe table and readings kf3 (dinov3_clip_fb_kf3 0.7789, vlm4b_kf3 0.7563, ens3_vlm4b_kf3 0.7906; eval_kf3_test.csv); results/task14/v3/blackout_v3.md, results/blackout_q.md, results/task11.md (person minus moved mask, retrained); results/task14/v3/eval/eval_after_v3.md gap and sim slices (VLM included) -->
