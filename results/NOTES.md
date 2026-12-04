@@ -653,3 +653,30 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   Checks: `check_task12.py` passes on the report, the speaker notes and the visible poster text; 62 poster and notes claims matched cell by cell to their CSVs; `check_task13.py`
   passes after task 14 got its own `## 14.` heading in tasks.md (as a `###` inside task 13 its log-only numbers, e.g. per-seed val AUCs, failed the task 13 check).
   Open for the user: `proposal_numbers.py` and the proposal doc still carry DINO v1 numbers; verify reference [15] (DINOv3, arXiv:2508.10104) before submission.
+
+## Qwen3-VL-Embedding-8B pilot (2026-12-04, user request; `scripts/qwen8b_pilot.py`, table `results/qwen8b_pilot/compare.md`)
+
+- Does not fit in bf16: weights 15.17 GiB (language-model linears 12.94, token embeddings 1.16, vision 1.07), card 15.92 GiB, desktop 0.89 GiB.
+- Published quantized uploads checked (Hugging Face, about 50 repos): compressed-tensors FP8, W8A16 and W8A8 expand to bf16 on the first forward in transformers
+  on ROCm (the FP8 kernel path exists only for CUDA SM89+, XPU and MPS), so they save no VRAM here; 4-bit and NVFP4 lose more than needed; MLX, OpenVINO and
+  bitsandbytes are out. GGUF Q8_0 + f16 mmproj through llama.cpp is the only usable upload: `scripts/install_llamacpp.sh` (Vulkan backend, not HIP, which
+  would link the system ROCm suspected in the freeze), client `qwen8b_pilot.py gguf`. Run 2026-12-04, see the GGUF bullet below.
+- Own int8 version (W8A16): the 252 language-model linears in int8, symmetric absmax, one fp32 scale per group of input columns, round to nearest; forward
+  dequantizes in fp32 and rounds once to bf16, activations stay bf16. Vision encoder and norms bf16 on the GPU; the token-embedding table stays in RAM (a row lookup,
+  no layer runs off the GPU).
+- Pilot set: 256 main val pairs (128 same, 128 different, seed 0), 510 frames. Reference: exact bf16 8B with 6 GiB of weights on the GPU and the rest streamed from
+  RAM (`extract_features.py --gpu-gib`; it had never worked for Qwen, accelerate refused the embedder's `.to(cuda)`, fixed), 10.97 img/s at batch 32.
+- Against the bf16 reference (batch 32), cosine mean / p1 / min: per-row scales 0.99575 / 0.99273 / 0.98728, group 128 0.99798 / 0.99579 / 0.99385, group 64
+  0.99842 / 0.99748 / 0.99688, group 32 0.99872 / 0.99767 / 0.99725. bf16 noise floor (same model at batch 8) 0.99919 / 0.99731 / 0.99652. Pair-cosine max abs
+  difference: group 32 0.0138, noise floor 0.0157. Pair AUC 0.8300 to 0.8322 in every row (no difference at 256 pairs).
+- Chosen: group 32. Its tails sit inside the bf16 batch noise; only the mean is slightly off (1 - cos 0.00128 against 0.00081). GPTQ not tried (no room left
+  above the noise floor); group 16 would need 1.6 GiB of fp32 scales.
+- Speed and memory, group 32: 19.52 img/s at batch 32 (2B 52.6, so 0.371 of its speed), torch peak 10.12 GiB, reserved 11.08 under the 0.7 cap, card total
+  12.1 GiB. Projected main extraction (183,305 frames): 2.61 h. Full run not started (needs the user's go).
+- GGUF Q8_0 (2026-12-04, `gorse-io/Qwen3-VL-Embedding-8B-GGUF`, Q8_0 + f16 mmproj, llama.cpp b12457 Vulkan on the RX 9070 XT, `--pooling last`, same 510 frames and
+  prompt): cosine to bf16 mean / p1 / min 0.99553 / 0.99018 / 0.98934, pair-cosine Spearman 0.9989, max abs difference 0.0257, pair AUC 0.8290, 8.94 img/s including
+  HTTP and base64 (one client, 4 server slots), card total 12.0 GB. About the per-row int8 level, below own int8 group 32 (0.99872). Image grids match the transformers
+  processor exactly (prompt lengths 166 x 265, 134 x 136, 126 x 80 frames in both), so the gap is weights and kernels (Q8_0 also rounds the token embeddings; f16 vision,
+  Vulkan matmuls), not resizing. Image markers: mtmd adds them itself, adding them in the prompt (`--wrap-vision`) gives 0.97886. Build note: tag b12457 fails on the
+  embedded chat UI (it downloads the newest UI bundle), so the script builds with `-DLLAMA_USE_PREBUILT_UI=OFF`; headers came from `pacman -S vulkan-headers spirv-headers`.
+- Verdict: own int8 group 32 is closer to bf16 and 2.2 times faster than GGUF Q8_0 here, and runs in the same transformers pipeline as the 2B; use it for a full run.

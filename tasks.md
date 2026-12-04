@@ -421,6 +421,9 @@ job"). Start a step only when the user says go. Done so far: code and runner pre
 4. Qwen3-VL-Embedding-8B last, only on the user's go: compared with Embedding-2B (8B `_fb` val AUC above 2B `_fb` + 0.005). Weights 16 GB do
    not fit the card, so part of them sit in RAM (`extract_features.py --gpu-gib`); speed not measured (guess 4 h or more per extraction, 2B 58 min).
    Scope: one result row on img_1, plus three keyframes if it wins. No blackout or D3 sweep (14 more extractions, days of GPU). Runner step to add.
+   - [x] Pilot (2026-12-04, user request, NOTES "Qwen3-VL-Embedding-8B pilot"): own int8 weights, group 32, cosine to exact bf16 0.99872 mean (bf16 batch noise
+     0.99919), 19.52 img/s, 12.1 GiB card total, main extraction projected 2.61 h. GGUF Q8_0 (llama.cpp Vulkan): 0.99553, 8.94 img/s, so own int8 g32 wins.
+   - [ ] Full extraction and `_fb` MLPs: only on the user's go (needs `extract_features.py --model qwen8b_int8` or a runner on `qwen8b_pilot.py` code).
 
 **Why.** (a) The MLPs gain +0.011 to +0.014 from three keyframes (task 11: Qwen `_fb` 0.762, DINO+CLIP `_fb` 0.758) but the VLM only ever saw img_1, so
 "MLP ties the VLM" is only tested on one keyframe. Put the remaining headline scorers on three keyframes. (b) We use DINO v1 (2021, ImageNet-1k);

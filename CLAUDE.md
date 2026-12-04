@@ -245,6 +245,8 @@ speaker notes rewritten. All checks pass (check_task12 on report, notes and post
   `further_c1.py` (VLM vs MLP errors, combiner), `further_c2.py` (annotator agreement), `further_d1_frames.py` (per-shot full/background/person histograms and V stats ->
   `data/shot_stats/`, 21 s), `further_d1.py`, `further_d2.py` (movie identity under blackout); GPU steps `run_task13.sh a2|gray|b4`; `check_task13.py --root .` (every number
   in readings, NOTES and tasks.md task 13 sections is in a generated table). New flags: `train_pair_mlp.py --channels product|diff|both`, `extract_features.py --gray`.
+- Qwen3-VL-Embedding-8B pilot: `qwen8b_pilot.py ref|int8|gguf|compare` (exact bf16 reference with RAM offload, own W8A16 int8 with `--group-sizes`, llama.cpp client,
+  table `results/qwen8b_pilot/compare.md`); `install_llamacpp.sh build|download|serve` (Vulkan llama.cpp b12457 in `~/opt/llama.cpp`, built without the chat UI, + Q8_0 GGUF in `~/models/`; GGUF lost to own int8 g32, NOTES).
 - Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn, learning-curve subsets, with `--train-shots data/train_shots.csv` the all-train-shot pool; run after
   touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
@@ -292,6 +294,11 @@ speaker notes rewritten. All checks pass (check_task12 on report, notes and post
   (`**/preds_*`, `**/curves_*`, `**/model_*`) so tables the report cites stay tracked.
 - A symlink tree is the safe way to rerun scripts on swapped inputs (`v3_shadow.py`): leave out every file a script writes (else the write follows the link into the
   real results) and every stale v1 file (so a missing input fails loudly). A rebuild that skips existing links must still count them (the first summary printed 0).
+
+- accelerate wraps `.to` on each offloaded model INSTANCE and raises, so a class-level `.to` patch is shadowed: `extract_features.py --gpu-gib` crashed for Qwen until
+  the patch moved onto the loaded instance (2026-12-04). Try an untested code path on a tiny input before a long run.
+- Quantized checkpoints on Hugging Face (compressed-tensors FP8, W8A16, W8A8) expand to bf16 in transformers on ROCm and save no VRAM; quantize in-house
+  (`qwen8b_pilot.py`, `_Int8Linear`) and keep the weights int8 in memory. Switching quantization variants in one process fragments the allocator (OOM at the cap): one variant per process.
 
 ## Source of truth
 
