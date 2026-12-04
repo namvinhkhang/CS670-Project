@@ -4,6 +4,7 @@ Two shots from one movie: **same scene or not?**
 
 ![](../figures/p1_task.png)
 
+- Use: film editing and search, grouping photos taken at one place.
 - Hard: shot scale changes, and next scenes reuse sets.
 
 ### Setup

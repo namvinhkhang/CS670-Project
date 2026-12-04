@@ -8,7 +8,7 @@ Material for a 36 x 24 in landscape conference poster (CS 670, UMass Amherst). E
 |---|---|
 | `panels/00_header.md` ... `08_footer.md` | poster text, one file per block, in reading order. Hidden `<!-- sources -->` comments name the results file behind every number |
 | `figures/p*.png` / `.pdf` | figures at print size (PNG 300 dpi, PDF vector), made by `scripts/make_poster_figures.py` |
-| `figures/p7_humans.png` | backup chart (people vs. models on 75 pairs), not on the poster: show it on a laptop or tablet during Q&A |
+| `figures/p7_humans.png` | people vs. models on the 75 pairs both people answered (panel 5, above the "Labels cap it" bullet) |
 | `poster_draft.pdf` | assembled draft, 36 x 24 in landscape, one page (print proof or a starting point) |
 | `poster_preview.png` | the draft at 96 dpi |
 | `speaker_notes.md` | Q&A crib sheet: data, features, training, `_fb`, evaluation, results, failures, tough questions |
@@ -29,20 +29,22 @@ Margins 0.75 in left and right, three columns of about 10.97 in with a 0.8 in gu
 ```
 +------------------------------------------------------------------------------------------+
 | HEADER (navy, full width): title, subtitle, authors + affiliation on one line       3.05 |
-| TAKE-HOME banner (full width, 2 lines)                                               1.51 |
 +-----------------------------+-----------------------------+------------------------------+
 | 1 The question + p1_task    | 3 Results + p3_results      | 5 Where it fails             |
-|   Setup (4 bullets)    6.77 |   (3 keyframes), 3 bullets  |   p5_failure_curves          |
-| 2 Method + p2_pipeline      |   (1 keyframe, search) 8.21 |   p6_failure_examples        |
-|   hypothesis, 3 bullets 6.78| 4 Background, not people    |   3 bullets            12.80 |
-| Limitations, 3 bullets 2.67 |   p4_blackout, 3 bullets    | 6 Contribution, 3 bullets    |
-|                             |                        8.31 |                         3.52 |
+|   use, hard; Setup     7.26 |   (3 keyframes), 4 bullets  |   p5_failure_curves          |
+| 2 Method + p2_pipeline      |   (1 keyframe, DINOv3 over  |   p6_failure_examples        |
+|   hypothesis, 3 bullets 6.78|   DINO, search)        9.80 |   2 bullets, p7_humans,      |
+| 6 Contribution, 3 bullets   | 4 Background, not people    |   labels bullet        15.62 |
+|                        3.52 |   p4_blackout, 3 bullets    | Limitations, 3 bullets 2.67  |
+|                             |                        8.31 |                              |
 +-----------------------------+-----------------------------+------------------------------+
 | FOOTER: References + thanks (full width)                                            1.67 |
 +------------------------------------------------------------------------------------------+
 ```
 
-The columns end at 16.99 in; spare height is about 0.07 in (column 1), 0.12 in (column 2) and 0.3 in (column 3). Anything added (a QR code, logos) needs an equal cut. The page is exactly 24.00 in tall, so `build_poster.py` fails on any added line.
+The take-home banner was removed (user, 2026-12-04); its height went to a taller hero chart (6.0 in), the "DINOv3 over DINO" bullet, the people vs. models chart
+(p7, now on the poster) and a use-case bullet. The columns end at 18.71 in; spare height is about 0.45 in in column 1 and close to zero in columns 2 and 3.
+Anything added (a QR code, logos) needs an equal cut. The page is exactly 24.00 in tall, so `build_poster.py` fails on any added line.
 
 ## Typography
 
@@ -52,7 +54,6 @@ Sans-serif only (Arial / Helvetica; Liberation Sans in the figures, same metrics
 |---|---|
 | title | 100 pt bold (guideline: 72 minimum) |
 | subtitle / authors and affiliation (one line) | 36 / 32 pt |
-| take-home banner | 32 pt |
 | section headings | 46 pt bold (guideline 42 to 56) |
 | body bullets | 26 pt (guideline 24 to 36) |
 | figure ticks / axis labels / in-figure text | 24 / 26 / 21 to 28 pt at 100% scale |
@@ -73,7 +74,7 @@ Scorer kinds use Okabe-Ito colors (colorblind safe) and never color alone: untra
 
 ## Word count
 
-529 words of panel text including references and the header (guideline 300 to 800). The speaker notes are separate.
+494 words of panel text including references and the header (guideline 300 to 800). The speaker notes are separate.
 
 ## Figures
 
@@ -83,11 +84,11 @@ All result figures use the DINOv3 runs (task 14).
 |---|---|---|---|---|
 | p1_task | 10.9 x 2.1 | 1 | a same-scene pair and an adjacent-scene pair (val movies) | `frames/` |
 | p2_pipeline | 10.9 x 3.8 | 2 | encoder, pair feature, MLP; baselines and VLM | `frames/` |
-| p3_results | 10.9 x 4.9 | 3 | every scorer on three keyframes per shot: test balanced accuracy with 95% CI, AUC column | `task14/v3/eval/eval_kf3_test.csv` |
+| p3_results | 10.9 x 6.0 | 3 | every scorer on three keyframes per shot: test balanced accuracy with 95% CI, AUC column | `task14/v3/eval/eval_kf3_test.csv` |
 | p4_blackout | 10.9 x 5.0 | 4 | example masks; AUC lost after retraining, people vs. moved mask (DINOv3, CLIP full frame, DINOv3+CLIP, Qwen) | `task14/v3/blackout_v3.csv`, `task11/blackout_b_clipfull.csv`, `blackout_q.csv` |
 | p5_failure_curves | 10.9 x 3.9 | 5 | recall on same-scene pairs by shot distance and color similarity, one keyframe | `task14/v3/eval/eval_after_test_vs_vlm4b.csv` |
 | p6_failure_examples | 10.9 x 4.1 | 5 | three test pairs that VLM 4B, MLP DINOv3, MLP DINOv3+CLIP and MLP Qwen all get wrong | `frames/` |
-| p7_humans | 10.9 x 4.4 | backup | people vs. models (Qwen, DINOv3+CLIP, VLM 4B and 2B) on the 75 pairs both people answered, Wilson CIs | `human_check/`, `task14/preds_dinov3_clip_fb_*.csv` |
+| p7_humans | 10.9 x 2.6 | 5 | people vs. models (Qwen, DINOv3+CLIP, VLM 4B) on the 75 pairs both people answered, Wilson CIs | `human_check/`, `task14/preds_dinov3_clip_fb_*.csv` |
 
 The CLIP rows are the full-frame runs (task 11); the report's main table shows the center-cropped CLIP (0.700) and says so.
 

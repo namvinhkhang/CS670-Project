@@ -6,6 +6,8 @@
 
 - Next scene is the hardest negative for DINOv3+CLIP (0.736, distant 0.798), harder in one story segment (−0.052).
 - Recall falls from 0.814 to 0.600 with shot distance and from 0.965 to 0.516 with color change; wide vs. close-up is the hardest framing (0.739).
-- **Labels cap it:** two people score 0.75 and 0.81 on 75 pairs, models 0.71 to 0.76 (a tie). Where both people contradict the label, MLP DINOv3+CLIP agrees with the label on only 1 of 12.
+![](../figures/p7_humans.png)
 
-<!-- sources (all MLP DINOv3+CLIP _fb, one keyframe): results/task14/v3/eval/eval_after_v3.md (neighbor 0.736, far 0.798; gap_1-2 0.814, gap_21+ 0.600; sim_ge0.7 0.965, sim_lt0.3 0.516); results/task14/v3/task14.md story (same-story minus different-story neighbor -0.052); results/task14/v3/eval/eval_det_slices_v3.md (wide+close 0.739, lowest cell); results/human_check/scores_vlm4b.md (both_answered_all: a 0.747, b 0.813, models 0.707 to 0.760; make_poster_figures prints DINOv3+CLIP 56/75 = 0.747); results/task14/v3/task13/further_c2.md (agree, both wrong: DINOv3+CLIP agrees with the label on 1/12) -->
+- **Labels cap it:** on 75 pairs both people answered, people and models tie. Where both people contradict the label, MLP DINOv3+CLIP agrees with the label on only 1 of 12.
+
+<!-- sources (all MLP DINOv3+CLIP _fb, one keyframe): results/task14/v3/eval/eval_after_v3.md (neighbor 0.736, far 0.798; gap_1-2 0.814, gap_21+ 0.600; sim_ge0.7 0.965, sim_lt0.3 0.516); results/task14/v3/task14.md story (same-story minus different-story neighbor -0.052); results/task14/v3/eval/eval_det_slices_v3.md (wide+close 0.739, lowest cell); figure p7_humans: results/human_check/scores_vlm4b.md (both_answered_all: a 0.747, b 0.813, qwen_fb 0.760, vlm4b 0.733) and DINOv3+CLIP 56/75 = 0.747 computed by make_poster_figures from preds and the val cutoff; results/task14/v3/task13/further_c2.md (agree, both wrong: DINOv3+CLIP agrees with the label on 1/12) -->

@@ -17,7 +17,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 2. Pipeline: encode each frame once, build an order-free pair feature, MLP outputs P(same).
 3. Hero chart (three keyframes per shot): grey = untrained, pink = zero-shot VLM, blue = our MLPs, orange = ensemble. One-keyframe results are the bullets under it.
 4. Blackout: removing people hurts less than removing the same amount of background.
-5. Failures: recall drops with distance and color change; three errors every headline scorer makes.
+5. Failures: recall drops with distance and color change; three errors every headline scorer makes; people vs. models on 75 pairs (a tie).
 6. Contribution: unordered-pair setting, controlled comparison, area-matched control, human ceiling.
 
 ## The task and why it matters
