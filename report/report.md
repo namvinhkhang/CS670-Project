@@ -119,7 +119,7 @@ We use all 318 MovieNet movies with scene labels and the official split (Table 1
 
 **Features.** CLIP is 0.063 below DINOv3 and adds only +0.004 [+0.001, +0.007] when concatenated with it. Place features, built for places, lose to DINOv3 even at equal data: a DINOv3 `_fb` trained on the same 60 training movies leads place `_fb` by +0.032 [+0.020, +0.043] (plain +0.021 [+0.011, +0.032]); DINO v1 had only tied with them (+0.012 [-0.001, +0.027]).
 
-**Ensemble.** The VLM and the MLPs fail on partly different pairs (both are wrong on 0.424 of the pairs that either gets wrong, for the 4B and MLP DINOv3+CLIP `_fb`), so a logistic combiner fit on validation helps: 0.781, +0.013 [+0.010, +0.016] over MLP DINOv3+CLIP `_fb` and +0.034 [+0.029, +0.039] over the 4B.
+**Ensemble.** The VLM and the MLPs fail on partly different pairs (both are wrong on 0.424 of the pairs that either gets wrong, for the 4B and MLP DINOv3+CLIP `_fb`), so a logistic combiner fit on validation helps: 0.781, +0.014 [+0.010, +0.017] over MLP DINOv3+CLIP `_fb` and +0.034 [+0.029, +0.039] over the 4B.
 
 **Centering (transductive ablation).** Per-movie centering changes the DINOv3 models by +0.003 overall, inside the noise; it helps on far negatives (+0.006 [+0.002, +0.011] for DINOv3) and costs other-movie accuracy (-0.037 and -0.044). It removes a movie-wide style, which helps within a movie and hurts across movies, as in the first study (other-movie -0.027 to -0.052).
 
