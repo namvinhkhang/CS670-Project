@@ -394,15 +394,15 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
       Fallback trigger was read on test; val gives the same decision (DINO+CLIP AUC +0.008 [-0.002, +0.018] vs VLM, `eval_before_val_vs_vlm.csv`), disclosed in `eval.md`.
       Color-lure readings reworded, helpers merged, trainer defaults = frozen setting, run records and task 9 weights added to `pack_preds.sh`.
 
-### P. Poster, 24 x 36 in portrait (2026-12-03, user request; CHANGED 2026-12-04: landscape 36 x 24 in, three-keyframe hero chart, see NOTES)
+### P. Poster, 24 x 36 in portrait (2026-12-03, user request; CHANGED 2026-12-04: landscape 36 x 24 in, three-keyframe hero chart, rebuilt in task 14 write-up)
 - [x] `poster/`: panel text `panels/*.md` (494 words incl. references, sources in hidden comments), figures at print size `figures/p1..p7` (`scripts/make_poster_figures.py`),
       one-page draft `poster_draft.pdf` + `poster_preview.png` (`scripts/build_poster.py`, prints block heights, fails on overflow), layout, fonts, colors and checklist in
       `poster/README.md`, Q&A crib sheet `poster/speaker_notes.md`. CLIP row is the full-frame run (0.722), the report table still has the crop (0.700).
 - [x] Add the D3 result to panel 4 when it lands. Done 2026-12-03: third bullet in panel 4, panel 6 Evidence bullet shortened, still one page.
 
-### 14. Three keyframes for the headline, DINOv3, D3 for more families (2026-12-03, user request; rules fixed before any result in NOTES "Task 14")
+## 14. Three keyframes for the headline, DINOv3, D3 for more families (2026-12-03, user request; rules fixed before any result in NOTES "Task 14")
 
-**Status: experiments DONE 2026-12-04 (all GPU and CPU steps below); write-up in progress.** Started on the user's go, 2026-12-03 ("continue task 14"). Earlier: the user took 14a and 14b off the queue on 2026-12-03 ("remove everything from DINOv3 onward, pre-download the model but no GPU
+**Status: DONE 2026-12-04 (experiments and write-up).** Started on the user's go, 2026-12-03 ("continue task 14"). Earlier: the user took 14a and 14b off the queue on 2026-12-03 ("remove everything from DINOv3 onward, pre-download the model but no GPU
 job"). Start a step only when the user says go. Done so far: code and runner prepared (no GPU run), DINOv3 weights downloaded
 (`/home/jerry/models/dinov3-vitb16`, `facebook/dinov3-vitb16-pretrain-lvd1689m`, 343 MB, gated, accessed with the user's HF login; DINOv3ViTModel,
 768-d, 4 register tokens, processor resizes the whole frame to 224x224 with no crop, like DINO v1).
@@ -506,8 +506,13 @@ Order: dinov3 first (shortest) or kf3x; vlm0 and vlm2 need nothing else; kf3eval
 - [x] `vlm0` (done 2026-12-04, 68 min, 37,268 pairs = the img_1 set, no NaN; total VRAM 12.4 GB, 9.16 pairs/s)
 - [x] `vlm2` (done 2026-12-04, 68 min, 37,268 pairs = the img_1 set, no NaN, 12.4 GB, 9.14 pairs/s)
 - [x] `kf3eval` (done 2026-12-04, v1 and DINOv3 tables, NOTES)
-- [ ] Write-up (user, 2026-12-04): readings for every regenerated table, `report/report.md` (headline DINOv3+CLIP `_fb`; fold in tasks 11, 13, 4B, ensemble, 14;
+- [x] Write-up (user, 2026-12-04; done 2026-12-04): readings for every regenerated table, `report/report.md` (headline DINOv3+CLIP `_fb`; fold in tasks 11, 13, 4B, ensemble, 14;
       img_1 stays the main table), poster LANDSCAPE 36 x 24 in with the three-keyframe hero chart and img_1 bullets, speaker notes; every number traced (check scripts) and re-read twice.
+      Result: `results/task14/v3/task14.md` (16 sections, `scripts/task14_report.py`), `eval_{before,after}_v3.md`, `eval_det_slices_v3.md` (+ story eval, learning curve, `run_task14b.sh reports`);
+      report rewritten (Table 2 img_1 with DINO v1 reference rows, Table 3 three keyframes, Table 4 retrieval, sections 5.1 to 5.4 on DINOv3), figures with `make_figures.py --dino dinov3`;
+      poster landscape (three 10.97 in columns, 529 words, exactly one 36 x 24 page), hero = all eight scorers on three keyframes, blackout and failure figures on DINOv3; speaker notes rewritten.
+      Checks: `check_task12.py` passes on the report (206 numbers), the speaker notes (127) and the visible poster text (23); a cell-by-cell script matched 62 poster and notes claims to their CSV cells; `check_task13.py` passes
+      (task 14 moved to its own `## 14.` heading, it had sat inside the task 13 section and its log-only numbers failed the check).
 - [x] `d3clip`, then `d3clip_train` and `d3dinoclip_train`, readings (runs done 2026-12-04, readings in NOTES; `d3dinoclip_train` replaced by `run_task14b.sh d3v3clip_train`)
 - [x] `d3v3`, `d3v3_train` (DINOv3 won the rule and the user chose the full step 3, 2026-12-03) (runs done 2026-12-04, readings in NOTES; `d3dinoclip_train` replaced by `run_task14b.sh d3v3clip_train`)
 - [x] Step 3, GPU, all steps done 2026-12-04 (`scripts/run_task14b.sh <step> > logs/task14b_<step>.log 2>&1`, outputs `results/task14/v3/<task>/`, names as DINO v1 with dino -> dinov3),

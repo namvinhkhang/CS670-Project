@@ -160,7 +160,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-04, after task 14 experiments)
+## Status and plan (updated 2026-12-04, after the task 14 write-up)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
@@ -214,7 +214,9 @@ features lose to DINOv3 at equal data (+0.021 / +0.032); box blackout person min
 holds more than an equal area (retrained -0.010) and the people effect is gone for DINOv3 and DINOv3+CLIP (DINO v1 and CLIP full keep it, +0.008 / +0.017); retrieval mAP +0.033 to
 +0.045 (DINOv3+CLIP `_fb` 0.371 / hit@1 0.760). Unchanged: fallback gain, centering pattern, three-keyframe, resolution and all-train-shot results, task 13 A1 reading.
 Poster decided 2026-12-04: LANDSCAPE 36 x 24 in, hero chart = all scorers on three keyframes, img_1 result as bullets.
- Next: write-up (tasks.md task 14 last item): readings, `report/report.md` (fold in tasks 11, 13, 4B, ensemble, 14), landscape poster, speaker notes, number checks.
+Write-up DONE 2026-12-04 (tasks 0 to 14 complete): `results/task14/v3/task14.md` + `eval_{before,after}_v3.md` + `eval_det_slices_v3.md` (readings), `report/report.md` rewritten on DINOv3
+(Table 2 img_1, Table 3 three keyframes, Table 4 retrieval), report figures with `make_figures.py --dino dinov3`, poster rebuilt landscape (three columns, exactly one 36 x 24 page, 529 words),
+speaker notes rewritten. All checks pass (check_task12 on report, notes and poster text; check_task13). Open for the user: proposal doc and `proposal_numbers.py` still DINO v1; verify ref [15] (DINOv3).
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -229,6 +231,8 @@ Poster decided 2026-12-04: LANDSCAPE 36 x 24 in, hero chart = all scorers on thr
   `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
 - Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
 - Task 12: `make_figures.py` (report figures to `report/figures/`), `proposal_numbers.py` (`results/proposal_numbers.md`, generated, rerun after result changes), `check_task12.py --root . --report report/report.md` (run after editing the report: every number must trace to a results file). The report is `report/report.md`.
+- Task 14 write-up: `run_task14b.sh reports` (story eval, det contrast, eval_report before/after, eval_det_slices `--models`, task14_report); `task14_report.py --root . --readings results/task14/v3/task14_readings.md --out results/task14/v3/task14.md`;
+  `make_figures.py --eval-dir results/task14/v3/eval --blackout results/task14/v3/blackout_v3.csv --dino dinov3` (report figures on DINOv3); `eval_det_slices.py --models name=Label ...`.
 - Task 14: `run_task14.sh kf3x | vlm0 | vlm2 | kf3eval | dinov3` (three keyframes for the headline scorers, DINOv3 family). New flags: `pair_hist.py --keyframes`, `vlm_baseline.py --keyframe`, `make_baseline_preds.py --vlm f1 f2 f3` (averaged), `further_c1.py --suffix _kf3`; kf3 names in `EXTRA_SPECS`. D3 for more families: `run_task14.sh d3clip | d3clip_train | d3v3 | d3v3_train` (`further_d3.py --preds --label`). DINOv3 reruns: `run_task14b.sh main | bx | bt_fb | bt_plain | x | t | all | lc | d3v3clip_train | evals | t13 | kf3eval` (outputs `results/task14/v3/`); `v3_shadow.py` (symlink root where DINO v1 inputs are the DINOv3 files, so `further_*.py --root` rerun unchanged; there `dino` = DINOv3); `retrieval.py --dino dinov3 --models-dir A B`; `retrieval_compare.py` (paired difference of two retrieval runs on identical anchors). Mask check: `check_regions.py` -> `results/region_check.md` + by-eye sheet.
 - Poster: `make_poster_figures.py --root . --out poster/figures` (print-size figures from result CSVs), `build_poster.py --poster poster` (panels/*.md -> one-page PDF (landscape 36x24 from 2026-12-04) via headless chromium, prints block heights in inches and fails on overflow). Edit text in `poster/panels/`, notes in `poster/speaker_notes.md`.
 - Task 11: `run_task11.sh` (steps clip, clip_blackout, clip_eval, lcurve, kf, lowres, alltrain, alltrain_qwen; one GPU step per background call, each under 2 h), `story_slices.py`
@@ -281,6 +285,9 @@ Poster decided 2026-12-04: LANDSCAPE 36 x 24 in, hero chart = all scorers on thr
 - Never edit a shell script while a background job runs it: bash reads the file by byte offset as it goes, so an insertion above the
   current position makes it resume mid-line. Appending at the end is safe; otherwise wait for the job (Python scripts are read once at start).
 
+- `check_task12.py` only proves a number exists somewhere: the report once quoted the two-way ensemble row (+0.013) for the three-way ensemble (+0.014). For every
+  "value [lo, hi]" in prose, list the table rows that hold the triple and read the row label (scratch audit script, done 2026-12-04 for report and notes).
+- Section-scoped checks follow heading levels: task 14 written as `###` inside `## 13.` of tasks.md made `check_task13.py` scan it. Give each task its own `##` heading.
 - `.gitignore` with a directory pattern (`/results/task14/*/`) hides the result TABLES too, not only the bulky predictions: ignore by file pattern
   (`**/preds_*`, `**/curves_*`, `**/model_*`) so tables the report cites stay tracked.
 - A symlink tree is the safe way to rerun scripts on swapped inputs (`v3_shadow.py`): leave out every file a script writes (else the write follows the link into the
