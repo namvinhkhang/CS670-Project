@@ -18,9 +18,9 @@ from pathlib import Path
 from PIL import Image
 
 DPI = 300
-# three 10.9 in columns under a full-width header and take-home banner (landscape, decided 2026-12-04)
-LAYOUT = {"header": ["00_header.md"], "banner": ["00_banner.md"], "c1": ["01_question.md", "02_method.md", "07_limits.md"],
-          "c2": ["03_results.md", "04_signal.md"], "c3": ["05_failures.md", "06_contribution.md"], "footer": ["08_footer.md"]}
+# three 10.9 in columns under a full-width header (landscape, decided 2026-12-04; take-home banner removed 2026-12-04)
+LAYOUT = {"header": ["00_header.md"], "c1": ["01_question.md", "02_method.md", "06_contribution.md"],
+          "c2": ["03_results.md", "04_signal.md"], "c3": ["05_failures.md", "07_limits.md"], "footer": ["08_footer.md"]}
 CSS = """
 @page { size: 36in 24in; margin: 0 }
 * { box-sizing: border-box; margin: 0; padding: 0 }
@@ -31,8 +31,7 @@ header { background: #0B2545; color: #FFFFFF; padding: 0.2in 0.75in 0.15in; text
 header h1 { font-size: 100pt; line-height: 1.0; letter-spacing: -1pt }
 header h3 { font-size: 36pt; font-weight: 400; margin: 0.04in 0 0.06in; color: #B9D6F2 }
 header p { font-size: 32pt }
-.banner { margin: 0.2in 0.75in 0; padding: 0.18in 0.35in; background: #DCEBF7; border-left: 0.2in solid #0072B2; font-size: 32pt }
-main { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 0.8in; padding: 0.2in 0.75in 0; align-content: start }
+main { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 0.8in; padding: 0.3in 0.75in 0; align-content: start }
 main > div + div { border-left: 3pt solid #DDDDDD; margin-left: -0.4in; padding-left: 0.4in }
 h2 { font-size: 46pt; color: #0B2545; margin-bottom: 0.12in; line-height: 1.1 }
 h3 { font-size: 34pt; color: #0B2545; margin: 0.15in 0 0.06in }
@@ -48,7 +47,7 @@ footer h3 { font-size: 26pt; margin-top: 0 }
 # writes the height of each block (inches) into the title, read back with --dump-dom to show what to cut when the page overflows
 MEASURE = ("<script>onload=()=>{const h=s=>[...document.querySelectorAll(s)].map(e=>+(e.getBoundingClientRect().height/96).toFixed(2));"
            "document.title=JSON.stringify({page:+(document.documentElement.scrollHeight/96).toFixed(2),header:h('header'),"
-           "banner:h('.banner'),main:h('main > *'),sections:h('main section'),footer:h('footer')})}</script>")
+           "main:h('main > *'),sections:h('main section'),footer:h('footer')})}</script>")
 
 
 def inline(s: str) -> str:
@@ -101,7 +100,7 @@ def main() -> None:
         part[k] = "\n".join(blocks) if k == "footer" else "\n".join(f"<section>{b}</section>" for b in blocks)
     n_body = len(words)
     page = (f"<!doctype html><meta charset='utf-8'><title>Poster draft</title><style>{CSS}</style>"
-            f"<header>{part['header']}</header><div class='banner'>{part['banner']}</div>"
+            f"<header>{part['header']}</header>"
             f"<main><div>{part['c1']}</div><div>{part['c2']}</div><div>{part['c3']}</div></main><footer>{part['footer']}</footer>{MEASURE}")
     out = a.poster / "poster_draft.html"
     out.write_text(page)

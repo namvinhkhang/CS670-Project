@@ -131,7 +131,7 @@ def fig_results(res: Path, out: Path) -> pd.DataFrame:
         assert r.n_pos == r.n_neg == 16634, (label, r.n_pos)  # every row on the same 33,268 test pairs
         rows.append({"label": label, "kind": kind, **r[["bal", "bal_lo", "bal_hi", "auc"]].to_dict()})
     t = pd.DataFrame(rows)
-    fig, ax = plt.subplots(figsize=(COL_W, 4.9))
+    fig, ax = plt.subplots(figsize=(COL_W, 6.0))
     y = np.arange(len(t))[::-1]
     for yi, r in zip(y, t.itertuples()):
         fill, hatch, _ = KIND[r.kind]
@@ -145,7 +145,7 @@ def fig_results(res: Path, out: Path) -> pd.DataFrame:
     ax.set_xticks(np.arange(0.5, 0.801, 0.05))
     ax.set_ylim(-0.6, len(t) - 0.3)
     ax.set_xlabel("Balanced accuracy, 3 keyframes, 95% CI")
-    fig.subplots_adjust(left=0.31, right=0.99, top=0.94, bottom=0.16)
+    fig.subplots_adjust(left=0.31, right=0.99, top=0.95, bottom=0.13)
     save(fig, out, "p3_results")
     return t
 
@@ -230,7 +230,7 @@ def fig_humans(root: Path, res: Path, out: Path) -> pd.DataFrame:
     yv, val = d.label.to_numpy(), ((d.split == "val") & (d.main == 1)).to_numpy()
     rows = [(f"Person {w.upper()}", "person", lab[w].to_numpy()) for w in "ab"]
     for name, kind, spec in (("MLP · Qwen-Emb", "mlp", "results/preds_qwen_fb_?.csv"), ("MLP · DINOv3+CLIP", "mlp", "results/task14/preds_dinov3_clip_fb_?.csv"),
-                             ("VLM 4B zero-shot", "vlm", "results/preds_base_vlm4b.csv"), ("VLM 2B zero-shot", "vlm", "results/preds_base_vlm.csv")):
+                             ("VLM 4B zero-shot", "vlm", "results/preds_base_vlm4b.csv")):  # the scorers on the poster
         sc = load_model(f"x={root / spec}", len(d))[1]
         m = val & ~np.isnan(sc)
         rows.append((name, kind, (sc[key.pair_id.to_numpy()] >= val_cutoff(sc[m], yv[m])).astype(float)))  # cutoff from val, never test
@@ -240,7 +240,7 @@ def fig_humans(root: Path, res: Path, out: Path) -> pd.DataFrame:
         lo, hi = wilson(right, int(both.sum()))
         t.append({"who": name, "kind": kind, "right": right, "n": int(both.sum()), "acc": right / both.sum(), "lo": lo, "hi": hi})
     t = pd.DataFrame(t)
-    fig, ax = plt.subplots(figsize=(COL_W, 4.4))
+    fig, ax = plt.subplots(figsize=(COL_W, 2.6))
     y = np.arange(len(t))[::-1]
     style = {**{k: v[:2] for k, v in KIND.items()}, "person": ("#F0E442", "\\\\")}
     for yi, r in zip(y, t.itertuples()):
@@ -251,7 +251,7 @@ def fig_humans(root: Path, res: Path, out: Path) -> pd.DataFrame:
     ax.set_yticks(y, t.who)
     ax.set_xlim(0.5, 0.95)
     ax.set_xlabel(f"Accuracy, {int(both.sum())} test pairs both people answered")
-    fig.subplots_adjust(left=0.32, right=0.98, top=0.97, bottom=0.22)
+    fig.subplots_adjust(left=0.32, right=0.98, top=0.98, bottom=0.33)
     save(fig, out, "p7_humans")
     return t
 
