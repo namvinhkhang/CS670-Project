@@ -17,7 +17,9 @@ Positives against all negatives, against neighbor-scene negatives, against far n
 | MLP Qwen emb. | 0.734 (±0.009) | 0.706 (±0.011) | 0.762 (±0.010) | 0.851 (±0.010) |
 | MLP place (98 movies) | 0.703 (±0.015) | 0.679 (±0.019) | 0.729 (±0.014) | 0.781 (±0.021) |
 
-TODO reading
+Before the fallbacks, the plain DINOv3 MLPs already beat the zero-shot VLM: MLP DINOv3+CLIP 0.752 and MLP DINOv3 0.750 against 0.739; MLP Qwen is 0.734, the place MLP 0.703 (own 98 movies), MLP CLIP 0.685.
+DINOv3 cosine (0.695) is above the histogram (0.680); with DINO v1 the cosine was below the histogram (0.673).
+Neighbor-scene negatives are the hardest tier for every model (MLP DINOv3+CLIP 0.723 neighbor, 0.781 far, 0.836 other-movie).
 
 ## Overall and negative tier, ROC-AUC
 
@@ -34,7 +36,9 @@ Same pairs, threshold free.
 | MLP Qwen emb. | 0.812 (±0.010) | 0.781 (±0.013) | 0.844 (±0.009) |
 | MLP place (98 movies) | 0.775 (±0.017) | 0.740 (±0.024) | 0.812 (±0.014) |
 
-TODO reading
+By AUC MLP DINOv3+CLIP (0.833) and MLP DINOv3 (0.828) are above the VLM (0.816), MLP Qwen (0.812) is level with it.
+The order is the same by AUC and by balanced accuracy for every model.
+Neighbor AUC is 0.068 below far AUC for MLP DINOv3+CLIP (0.798 against 0.866).
 
 ## Near-identical different-scene pairs removed, balanced accuracy
 
@@ -51,7 +55,9 @@ Column = histogram-similarity cutoff above which a different-scene pair counts a
 | MLP Qwen emb. | 0.741 (±0.009) | 0.739 (±0.009) | 0.736 (±0.009) | 0.735 (±0.009) | 0.735 (±0.009) | 0.734 (±0.009) | 0.734 (±0.009) | 0.734 (±0.009) |
 | MLP place (98 movies) | 0.713 (±0.016) | 0.709 (±0.016) | 0.706 (±0.015) | 0.705 (±0.015) | 0.704 (±0.015) | 0.703 (±0.015) | 0.703 (±0.015) | 0.703 (±0.015) |
 
-TODO reading
+Dropping the near-identical negatives at cutoff 0.60 (880 negatives removed) raises balanced accuracy by 0.007 to 0.010 for every scorer except the histogram itself (+0.019, it defines the flag).
+From 0.80 upward 27 or fewer negatives are flagged and the numbers stop moving.
+The order of the models is unchanged, except that the histogram passes MLP CLIP at cutoffs 0.60 and 0.65 (0.699 against 0.692, 0.690 against 0.689), which is circular.
 
 ## Same-scene pairs by shot gap inside the scene, recall
 
@@ -68,7 +74,9 @@ Share of same-scene pairs called same, by the number of shots between the two fr
 | MLP Qwen emb. | 0.814 (±0.014) | 0.760 (±0.017) | 0.704 (±0.026) | 0.621 (±0.043) |
 | MLP place (98 movies) | 0.713 (±0.029) | 0.639 (±0.028) | 0.580 (±0.059) | 0.485 (±0.073) |
 
-TODO reading
+Recall falls with the shot gap: MLP DINOv3 0.793 at 1 to 2 shots and 0.614 at 21 or more, MLP Qwen 0.814 to 0.621, MLP DINOv3+CLIP 0.755 to 0.543, VLM 0.715 to 0.518.
+The learned models lose 0.18 to 0.23 between the closest and the farthest bin, the VLM 0.197.
+Recall moves with each model's cutoff (plain MLP DINOv3+CLIP has lower recall than MLP DINOv3 in every bin at higher balanced accuracy), so compare models on balanced accuracy.
 
 ## Same-scene pairs by scene length, recall
 
@@ -85,7 +93,8 @@ Share of same-scene pairs called same, by the number of shots in the scene.
 | MLP Qwen emb. | 0.822 (±0.023) | 0.787 (±0.016) | 0.758 (±0.020) | 0.696 (±0.033) |
 | MLP place (98 movies) | 0.739 (±0.042) | 0.687 (±0.030) | 0.627 (±0.038) | 0.567 (±0.047) |
 
-TODO reading
+Recall is lower in long scenes: MLP DINOv3 0.798 at 2 to 3 shots and 0.677 at 30 or more, MLP Qwen 0.822 to 0.696, MLP DINOv3+CLIP 0.751 to 0.621, VLM 0.706 to 0.605.
+The drop is 0.10 to 0.17 (the place MLP drops most, 0.172, on its own pairs); DINOv3 cosine has no trend.
 
 ## Same-scene pairs by color-histogram similarity, recall
 
@@ -102,7 +111,8 @@ Share of same-scene pairs called same, by HSV similarity of the pair (the histog
 | MLP Qwen emb. | 0.571 (±0.036) | 0.716 (±0.023) | 0.830 (±0.020) | 0.950 (±0.015) |
 | MLP place (98 movies) | 0.399 (±0.040) | 0.593 (±0.037) | 0.776 (±0.035) | 0.953 (±0.021) |
 
-TODO reading
+Recall depends strongly on color similarity: MLP DINOv3 0.498 below histogram similarity 0.3 and 0.963 above 0.7, VLM 0.401 and 0.949, DINOv3 cosine 0.282 and 0.942.
+MLP Qwen holds up best below 0.3 (0.571); the histogram row is circular.
 
 ## Shot scale of the two shots, balanced accuracy
 
@@ -119,7 +129,8 @@ Largest person box share of the frame on img_1, cut at terciles of the train sho
 | MLP Qwen emb. | 0.744 (±0.015) | 0.750 (±0.026) | 0.761 (±0.022) | 0.731 (±0.024) | 0.753 (±0.027) | 0.730 (±0.024) | 0.716 (±0.034) | 0.739 (±0.021) | 0.743 (±0.018) |
 | MLP place (98 movies) | 0.741 (±0.022) | 0.759 (±0.062) | 0.720 (±0.060) | 0.718 (±0.037) | 0.765 (±0.061) | 0.728 (±0.036) | 0.722 (±0.069) | 0.749 (±0.038) | 0.726 (±0.024) |
 
-TODO reading
+Only 27% of pairs have MovieNet boxes on both shots (cells of about 1,000 to 2,000 pairs, CI half-width about 0.02 to 0.035).
+Wide against close-up is the lowest of the six scale cells for MLP DINOv3 (0.723), MLP DINOv3+CLIP (0.723), MLP CLIP, the place MLP, DINOv3 cosine and the histogram; for the VLM and MLP Qwen close+close is lowest (0.726, 0.716).
 
 ## People in view (img_1 boxes), balanced accuracy
 
@@ -136,7 +147,8 @@ Number of person boxes per shot (3 means 3 or more), unordered pair of the two s
 | MLP Qwen emb. | 0.706 (±0.021) | 0.740 (±0.018) | 0.756 (±0.022) | 0.785 (±0.036) | 0.788 (±0.032) | 0.765 (±0.051) |
 | MLP place (98 movies) | 0.740 (±0.041) | 0.720 (±0.038) | 0.748 (±0.044) | 0.674 (±0.072) | 0.704 (±0.108) | 0.802 (±0.064) |
 
-TODO reading
+Cells hold 417 to 3,306 pairs, so most differences are inside the noise.
+Two people on each shot is the highest cell for most models (MLP DINOv3+CLIP 0.839, VLM 0.824, MLP DINOv3 0.820); MLP Qwen peaks at 2+3 (0.788, against 0.785 at 2+2) and the place MLP at 3+3.
 
 ## Paired differences
 
@@ -159,4 +171,6 @@ Difference in balanced accuracy and AUC on identical pairs, both models scored o
 | MLP Qwen emb. | zero-shot VLM | -0.005 [-0.010, +0.001] | -0.004 [-0.012, +0.002] | -0.005 [-0.012, +0.001] | -0.003 [-0.007, +0.001] |
 | MLP place (98 movies) | zero-shot VLM | -0.023 [-0.035, -0.011]* | -0.017 [-0.033, -0.002]* | -0.029 [-0.040, -0.016]* | -0.029 [-0.040, -0.019]* |
 
-TODO reading
+Plain MLP DINOv3 beats the zero-shot VLM by +0.011 [+0.004, +0.017] and MLP DINOv3+CLIP by +0.013 [+0.007, +0.020] (AUC +0.012 and +0.017); MLP Qwen is level with it (-0.005 [-0.010, +0.001]).
+With DINO v1 no plain model clearly beat the VLM; with DINOv3 the fallbacks are no longer needed to pass it, they add to the margin (`eval_after_v3.md`).
+Adding CLIP to DINOv3 is +0.003 [-0.001, +0.006] in balanced accuracy (AUC +0.004, CI clear of 0). Place against DINOv3 on the same 60 movies: +0.021 [+0.011, +0.032] for DINOv3 (`task14.md`).
