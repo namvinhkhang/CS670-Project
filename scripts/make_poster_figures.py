@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Figures for the 24x36 in portrait poster, drawn at their print size so every font size is a true point size.
+"""Figures for the 36x24 in landscape poster, drawn at their print size so every font size is a true point size.
 
 Usage:
   /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/make_poster_figures.py --root . --out poster/figures
 
-Every number comes from a CSV another script wrote (eval_*_test.csv, blackout_*.csv, task11/, human_check/), no model is run.
+Every number comes from a CSV another script wrote (task14/v3/eval/, blackout_*.csv, task11/, human_check/), no model is run.
+Headline encoder is DINOv3 (task 14); the hero chart shows every scorer on three keyframes per shot.
 Fonts: Liberation Sans (Arial metrics), ticks 24 pt, labels 26 pt, in-figure text 22 to 28 pt (poster minimum for captions is 18 pt).
 Colors: one Okabe-Ito color AND one hatch per kind of scorer, so the groups stay apart in grayscale and for colorblind readers.
 Writes <name>.png (300 dpi) and <name>.pdf for each figure; the widths match the column widths in poster/README.md.
@@ -38,19 +39,21 @@ COL_W = 10.9  # inches, one poster column (README layout)
 # kind -> (fill, hatch, legend label)
 KIND = {"base": ("#BBBBBB", "..", "Untrained baseline"), "vlm": ("#CC79A7", "//", "Zero-shot VLM"),
         "mlp": ("#0072B2", "", "Learned MLP, frozen features"), "ens": ("#D55E00", "xx", "Ensemble (VLM 4B + 2 MLPs)")}
-# (row label, kind, csv under results/, model key in that csv); CLIP is the full-frame run of task 11 (the crop understated it)
-HERO = [("Color histogram", "base", "eval_after_test.csv", "hist"),
-        ("DINO cosine", "base", "eval_after_test.csv", "dino_cos"),
-        ("VLM 2B zero-shot", "vlm", "eval_vlm4b_test.csv", "vlm"),
-        ("VLM 4B zero-shot", "vlm", "eval_vlm4b_test.csv", "vlm4b"),
-        ("MLP · CLIP", "mlp", "task11/eval_clipfull_fb_test.csv", "full"),
-        ("MLP · DINO", "mlp", "eval_after_test.csv", "dino"),
-        ("MLP · DINO+CLIP", "mlp", "eval_after_test.csv", "dino_clip"),
-        ("MLP · Qwen-Emb", "mlp", "eval_after_test.csv", "qwen"),
-        ("Ensemble", "ens", "eval_vlm4b_test.csv", "ens3_vlm4b")]
+# (row label, kind, csv under results/, model key in that csv): all scorers on three keyframes per shot (task 14);
+# CLIP is the full-frame run (the center crop understated it, task 11)
+KF3 = "task14/v3/eval/eval_kf3_test.csv"
+HERO = [("Color histogram", "base", KF3, "hist_kf3"),
+        ("DINOv3 cosine", "base", KF3, "dinov3_cos_kf3"),
+        ("VLM 4B zero-shot", "vlm", KF3, "vlm4b_kf3"),
+        ("MLP · CLIP", "mlp", KF3, "clip_full_fb_kf3"),
+        ("MLP · Qwen-Emb", "mlp", KF3, "qwen_fb_kf3"),
+        ("MLP · DINOv3", "mlp", KF3, "dinov3_fb_kf3"),
+        ("MLP · DINOv3+CLIP", "mlp", KF3, "dinov3_clip_fb_kf3"),
+        ("Ensemble", "ens", KF3, "ens3_vlm4b_kf3")]
+V3_IMG1 = "task14/v3/eval/eval_after_test_vs_vlm4b.csv"  # one keyframe (img_1), `_fb` MLPs, DINOv3, VLM 4B
 TASK_PAIRS = [(136982, "Same scene"), (8401, "Different scene (the next one)")]  # val movies, picked by eye
 FAIL_PAIRS = [(55530, "Missed: framing\nand color change"), (132064, "Missed: one scene,\ntwo places"),
-              (147501, "Wrong 'same': next\nscene, same street")]  # test pairs all three scorers get wrong, picked by eye
+              (147501, "Wrong 'same': next\nscene, same street")]  # test pairs every headline scorer gets wrong (VLM 4B, DINOv3, DINOv3+CLIP, Qwen `_fb`), picked by eye
 BLACKOUT_PAIR = (136982, "b")
 ASPECT = 240 / 397  # height / width of a 240p MovieNet keyframe
 
@@ -109,7 +112,7 @@ def fig_pipeline(root: Path, pairs: pd.DataFrame, out: Path) -> None:
     ax.set_ylim(0, H)
     ym = 2.45  # main lane height
     arrow(ax, 1.78, 2.05, ym)
-    box(ax, 2.05, 1.6, 2.05, 1.7, "Frozen\nencoder\nDINO · CLIP\nQwen-Emb", "#DCEBF7")
+    box(ax, 2.05, 1.6, 2.05, 1.7, "Frozen\nencoder\nDINOv3\nCLIP · Qwen", "#DCEBF7")
     arrow(ax, 4.1, 4.45, ym)
     box(ax, 4.45, 1.6, 2.45, 1.7, "pair feature\nf(A) × f(B)\n|f(A) − f(B)|\n(order-free)", "#FFFFFF")
     arrow(ax, 6.9, 7.25, ym)
@@ -128,21 +131,21 @@ def fig_results(res: Path, out: Path) -> pd.DataFrame:
         assert r.n_pos == r.n_neg == 16634, (label, r.n_pos)  # every row on the same 33,268 test pairs
         rows.append({"label": label, "kind": kind, **r[["bal", "bal_lo", "bal_hi", "auc"]].to_dict()})
     t = pd.DataFrame(rows)
-    fig, ax = plt.subplots(figsize=(13.4, 5.2))
+    fig, ax = plt.subplots(figsize=(COL_W, 4.9))
     y = np.arange(len(t))[::-1]
     for yi, r in zip(y, t.itertuples()):
         fill, hatch, _ = KIND[r.kind]
         ax.barh(yi, r.bal - 0.5, left=0.5, height=0.72, color=fill, hatch=hatch, edgecolor=INK, lw=1.5)
         ax.errorbar(r.bal, yi, xerr=[[r.bal - r.bal_lo], [r.bal_hi - r.bal]], color=INK, capsize=6, lw=2.2, capthick=2.2)
         ax.text(r.bal_hi + 0.004, yi, f"{r.bal:.3f}", va="center", fontsize=24, fontweight="bold" if r.kind == "ens" else "normal")
-        ax.text(0.842, yi, f"{r.auc:.3f}", va="center", fontsize=22, color="#444444")
-    ax.text(0.842, len(t) - 0.45, "AUC", va="bottom", fontsize=22, fontweight="bold", color="#444444")
+        ax.text(0.858, yi, f"{r.auc:.3f}", va="center", fontsize=22, color="#444444")
+    ax.text(0.858, len(t) - 0.45, "AUC", va="bottom", fontsize=22, fontweight="bold", color="#444444")
     ax.set_yticks(y, t.label)
-    ax.set_xlim(0.5, 0.875)
+    ax.set_xlim(0.5, 0.9)
     ax.set_xticks(np.arange(0.5, 0.801, 0.05))
     ax.set_ylim(-0.6, len(t) - 0.3)
-    ax.set_xlabel("Test balanced accuracy (chance 0.50), 95% CI over movies")
-    fig.subplots_adjust(left=0.22, right=0.98, top=0.93, bottom=0.18)
+    ax.set_xlabel("Balanced accuracy, 3 keyframes, 95% CI")
+    fig.subplots_adjust(left=0.31, right=0.99, top=0.94, bottom=0.16)
     save(fig, out, "p3_results")
     return t
 
@@ -158,8 +161,8 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
         ax = img_ax(fig, im, 0.8 + k * (w + 0.3), 2.83, w)
         ax.set_title(title, fontsize=22, pad=5)
     # retrained `_fb` models, test main pairs: AUC lost against the unaltered frames
-    src = [("DINO", res / "blackout_b.csv", "dino_fb"), ("CLIP", res / "task11/blackout_b_clipfull.csv", "clip_full_fb"),
-           ("DINO+CLIP", res / "blackout_b.csv", "dino_clip_fb"), ("Qwen-Emb", res / "blackout_q.csv", "qwen_fb")]
+    src = [("DINOv3", res / "task14/v3/blackout_v3.csv", "dinov3_fb"), ("CLIP", res / "task11/blackout_b_clipfull.csv", "clip_full_fb"),
+           ("DINOv3+CLIP", res / "task14/v3/blackout_v3.csv", "dinov3_clip_fb"), ("Qwen-Emb", res / "blackout_q.csv", "qwen_fb")]
     rows = []
     for name, csv, run in src:
         b = pd.read_csv(csv)
@@ -176,7 +179,7 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
                yerr=[s.lost - s.lo, s.hi - s.lost], capsize=5, error_kw={"lw": 2, "capthick": 2})
     ax.set_xticks(x, [n for n, _, _ in src])
     ax.set_ylabel("AUC lost\n(retrained)")
-    ax.set_ylim(0, 0.085)
+    ax.set_ylim(0, 0.095)
     ax.set_yticks([0, 0.02, 0.04, 0.06, 0.08])
     ax.legend(loc="upper left", ncol=2, frameon=False, bbox_to_anchor=(0, 1.1))
     save(fig, out, "p4_blackout")
@@ -184,10 +187,9 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
 
 
 def fig_failures(res: Path, out: Path) -> None:
-    ev = pd.read_csv(res / "eval_vlm4b_test.csv")
-    cos = pd.read_csv(res / "eval_after_test.csv")
-    lines = [("DINO cosine", cos, "dino_cos", "#777777", "s", ":"), ("VLM 4B zero-shot", ev, "vlm4b", "#CC79A7", "^", "--"),
-             ("MLP · Qwen-Emb", ev, "qwen_fb", "#0072B2", "o", "-"), ("Ensemble", ev, "ens3_vlm4b", "#D55E00", "D", "-.")]
+    ev = pd.read_csv(res / V3_IMG1)
+    lines = [("DINOv3 cosine", ev, "dinov3_cos", "#777777", "s", ":"), ("VLM 4B zero-shot", ev, "vlm4b", "#CC79A7", "^", "--"),
+             ("MLP · Qwen-Emb", ev, "qwen", "#56B4E9", "o", "-."), ("MLP · DINOv3+CLIP", ev, "dinov3_clip", "#0072B2", "D", "-")]
     panels = [("Shots between the two", ["gap_1-2", "gap_3-7", "gap_8-20", "gap_21+"], ["1–2", "3–7", "8–20", "21+"]),
               ("Color similarity", ["sim_lt0.3", "sim_0.3-0.5", "sim_0.5-0.7", "sim_ge0.7"], ["<.3", ".3–.5", ".5–.7", "≥.7"])]
     fig, axes = plt.subplots(1, 2, figsize=(COL_W, 3.9), sharey=True)
@@ -227,7 +229,7 @@ def fig_humans(root: Path, res: Path, out: Path) -> pd.DataFrame:
     d = pd.read_csv(root / "data/pairs.csv")
     yv, val = d.label.to_numpy(), ((d.split == "val") & (d.main == 1)).to_numpy()
     rows = [(f"Person {w.upper()}", "person", lab[w].to_numpy()) for w in "ab"]
-    for name, kind, spec in (("MLP · Qwen-Emb", "mlp", "results/preds_qwen_fb_?.csv"), ("MLP · DINO+CLIP", "mlp", "results/preds_dino_clip_fb_?.csv"),
+    for name, kind, spec in (("MLP · Qwen-Emb", "mlp", "results/preds_qwen_fb_?.csv"), ("MLP · DINOv3+CLIP", "mlp", "results/task14/preds_dinov3_clip_fb_?.csv"),
                              ("VLM 4B zero-shot", "vlm", "results/preds_base_vlm4b.csv"), ("VLM 2B zero-shot", "vlm", "results/preds_base_vlm.csv")):
         sc = load_model(f"x={root / spec}", len(d))[1]
         m = val & ~np.isnan(sc)
