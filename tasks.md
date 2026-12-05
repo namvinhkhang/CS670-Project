@@ -423,7 +423,11 @@ job"). Start a step only when the user says go. Done so far: code and runner pre
    Scope: one result row on img_1, plus three keyframes if it wins. No blackout or D3 sweep (14 more extractions, days of GPU). Runner step to add.
    - [x] Pilot (2026-12-04, user request, NOTES "Qwen3-VL-Embedding-8B pilot"): own int8 weights, group 32, cosine to exact bf16 0.99872 mean (bf16 batch noise
      0.99919), 19.52 img/s, 12.1 GiB card total, main extraction projected 2.61 h. GGUF Q8_0 (llama.cpp Vulkan): 0.99553, 8.94 img/s, so own int8 g32 wins.
-   - [ ] Full extraction and `_fb` MLPs: only on the user's go (needs `extract_features.py --model qwen8b_int8` or a runner on `qwen8b_pilot.py` code).
+   - [x] Full extraction and `_fb` MLPs (2026-12-04, user's go; `scripts/run_qwen8b.sh`, tables `results/qwen8b/qwen8b.md`, NOTES "Qwen3-VL-Embedding-8B full run"):
+     extraction `extract_features.py --int8-group 32` per split (train 90 min, val 31 min, test 31 min, 20 img/s), plain and `_fb` MLPs at the frozen settings.
+     Val rule PASS: 8B `_fb` AUC 0.8440 against 2B `_fb` 0.8292 (+0.0148). Test: 8B `_fb` 0.762 / 0.842, +0.011 [+0.006, +0.015] balanced accuracy over the
+     2B `_fb` (AUC +0.015 [+0.011, +0.018]); neighbor +0.005 [-0.000, +0.011], far +0.016 [+0.011, +0.021]. Plain 8B 0.754 ties the 2B `_fb` (+0.003 [-0.001, +0.007]).
+     Three keyframes for the 8B ("if it wins") moved to task 15.
 
 **Why.** (a) The MLPs gain +0.011 to +0.014 from three keyframes (task 11: Qwen `_fb` 0.762, DINO+CLIP `_fb` 0.758) but the VLM only ever saw img_1, so
 "MLP ties the VLM" is only tested on one keyframe. Put the remaining headline scorers on three keyframes. (b) We use DINO v1 (2021, ImageNet-1k);
@@ -536,6 +540,19 @@ Order: dinov3 first (shortest) or kf3x; vlm0 and vlm2 need nothing else; kf3eval
       `retrieval_v3_vs_v1.md` (`retrieval_compare.py`, control row 0), task 13 on the symlink shadow root (`v3_shadow.py`, 13 tables in `v3/task13/`, `dino` = DINOv3 there),
       D3 reports (`results/task14/further_d3_{dinov3,clip_full}_fb_d3.md`, `v3/d3/`), `kf3eval` for DINO v1 (`results/task14/eval_kf3_*`) and DINOv3 (`v3/eval/eval_kf3_*`).
 
+## 15. Two headline models: DINOv3+CLIP `_fb` and Qwen3-VL-Embedding-8B `_fb` (decided 2026-12-04, user; not started)
+
+**Why.** On val the 8B `_fb` (AUC 0.8440) is within the 0.005 tie margin of DINOv3+CLIP `_fb` (0.8463), and the user chose to name both as the headline
+instead of letting the tie go to the simpler model. The 8B test evaluation so far uses the 2B `_fb` as reference, so the 8B has no paired CI against the
+VLMs or DINOv3+CLIP yet (plain subtraction on test: 0.005 below DINOv3+CLIP `_fb`, 0.023 above the VLM 2B; `results/qwen8b/qwen8b.md`).
+
+- [ ] Rerun the test evaluation with the 8B as reference: `evaluate.py --ref qwen8b_fb --diff-all` with the VLM 2B, VLM 4B, DINOv3+CLIP `_fb`, DINOv3 `_fb`,
+      Qwen 2B `_fb`, the plain 8B and both cosines (paired CIs on identical pairs, all slices). Val diagnostics with the same reference.
+- [ ] Three keyframes for the 8B (task 14 item 4 scope, "plus three keyframes if it wins"): extract `img_0` and `img_2` with `--int8-group 32 --keyframe`
+      (about 2.6 h each), `_fb` on the mean of three, add it to the three-keyframe table against the VLM 4B; decide with the user whether the ensemble gets the 8B.
+- [ ] Write-up: report (`report/report.md` tables 2 and 3, abstract, conclusion), poster, speaker notes and README name both headline models; rerun
+      `make_figures.py`, `make_poster_figures.py`, `build_poster.py` and `check_task12.py` on report, notes and poster text.
+
 ## Needs the user
 
 - [x] Ask the instructor: does "setting" mean the same scene segment or the same physical place? Settled by the user 2026-12-02: same scene segment. No question sent, see NOTES.
@@ -546,3 +563,4 @@ Order: dinov3 first (shortest) or kf3x; vlm0 and vlm2 need nothing else; kf3eval
 - [x] Review and commit the task 7a files, the fallback code and the fallback results. Done: everything through task 11 is committed and pushed (last b43ed74).
 
 - [x] Choose the headline model for the write-up after 7b. Decided 2026-12-02: val AUC rule, see NOTES (Qwen `_fb` headline, DINO+CLIP `_fb` a tie).
+      Replaced 2026-12-04 by DINOv3+CLIP `_fb` (task 14), then the same day by two headline models, DINOv3+CLIP `_fb` and Qwen3-VL-Embedding-8B `_fb` (task 15).

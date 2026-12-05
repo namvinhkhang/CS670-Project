@@ -680,3 +680,21 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   Vulkan matmuls), not resizing. Image markers: mtmd adds them itself, adding them in the prompt (`--wrap-vision`) gives 0.97886. Build note: tag b12457 fails on the
   embedded chat UI (it downloads the newest UI bundle), so the script builds with `-DLLAMA_USE_PREBUILT_UI=OFF`; headers came from `pacman -S vulkan-headers spirv-headers`.
 - Verdict: own int8 group 32 is closer to bf16 and 2.2 times faster than GGUF Q8_0 here, and runs in the same transformers pipeline as the 2B; use it for a full run.
+
+## Qwen3-VL-Embedding-8B full run (2026-12-04, user's go; `scripts/run_qwen8b.sh`, tables `results/qwen8b/qwen8b.md`)
+
+- Extraction: own int8 weights, group 32 (`extract_features.py --int8-group 32 --splits <split>`, batch 32, 0.7 cap), 4096-d raw last-token states in
+  `features/qwen8b/` (normalized at use time like the 2B). Train 108,188 frames in 5,420 s, val 37,687 in 1,871 s, test 37,430 in 1,887 s, 20 img/s steady;
+  relative weight error mean 0.00554, max 0.00736. Card total 13.5 GB during extraction (pilot 12.1 GiB), nothing else on the GPU. All 318 movies, every value finite.
+- MLPs at the frozen settings, 5 seeds, test never scored before the rule (`--eval-splits train val --save-model`): plain picks epoch 1 for every seed (per-seed val
+  AUC 0.8324 to 0.8341), so the frozen lr overfits these features at once; `_fb` picks epochs 15 to 46 (0.8381 to 0.8390). Test predictions come from the saved
+  val-chosen weights (`--score-saved`), no retraining.
+- Rule (fixed in tasks.md before any 8B result): PASS, 8B `_fb` val AUC 0.8440 against 2B `_fb` 0.8292 + 0.005 (difference +0.0148); plain 8B 0.8353 against 0.8117.
+- Test (64 movies, 33,268 main pairs): 8B `_fb` 0.762 / 0.842 (balanced accuracy / AUC), 2B `_fb` 0.751 / 0.828; paired 8B `_fb` minus 2B `_fb` +0.011 [+0.006, +0.015]
+  (AUC +0.015 [+0.011, +0.018]), neighbor +0.005 [-0.000, +0.011] (AUC +0.011), far +0.016 [+0.011, +0.021]. Plain 8B 0.754 ties the 2B `_fb` (+0.003 [-0.001, +0.007]).
+  Cosine without training: 8B 0.704 / 0.772 against 2B 0.670 / 0.728, so the features themselves are better, not only the MLP on top.
+- Against the headline: DINOv3+CLIP `_fb` 0.767 / 0.845 on the same pairs; VLM 2B 0.739 / 0.816. The evaluation used the 2B `_fb` as reference, so the 8B has no paired
+  CI against these yet (task 15).
+- User decision 2026-12-04: the headline becomes two models, DINOv3+CLIP `_fb` and Qwen3-VL-Embedding-8B `_fb` (val AUC 0.8463 and 0.8440, inside the 0.005 tie margin;
+  the old rule would give the tie to the simpler DINOv3+CLIP). Task 15 holds the follow-through: test evaluation with the 8B as reference, three keyframes for the 8B
+  (task 14 item 4 scope "if it wins"), and the report, poster, notes and README rewritten on two headline models. Until then the report and poster still name one model.
