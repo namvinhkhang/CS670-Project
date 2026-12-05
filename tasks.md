@@ -373,16 +373,16 @@ Recommended first batch: A1, B1, C1 (minutes, they say whether the gap is calibr
   Mask check (`scripts/check_regions.py`, `results/region_check.md`): person pixels inside detector boxes 0.940 (chance 0.697); by eye 30 of 40 frames clean, 4 clear errors.
   Other families moved to task 14 (`d3clip`, `d3clip_train`, `d3dinoclip_train`; `d3v3` only if DINOv3 replaces DINO v1).
 
-### F. Boundary AP as a secondary, literature-facing metric (proposed 2026-12-02, not decided)
-- [ ] F1, boundary AP from the pair scorer. For each test movie take every pair of consecutive labeled shots (i, i+1), score it with the `_fb` models (and cosine and histogram baselines), boundary score = minus the same-scene score,
+### F. Boundary AP as a secondary, literature-facing metric (proposed 2026-12-02; DROPPED by the user 2026-12-05)
+- [-] F1 (dropped, not run), boundary AP from the pair scorer. For each test movie take every pair of consecutive labeled shots (i, i+1), score it with the `_fb` models (and cosine and histogram baselines), boundary score = minus the same-scene score,
       ground truth = a scene boundary between i and i+1. Mean over movies of per-movie AP (the MovieNet definition, MovieNet supplement C.5), plus mIoU if cheap. Features for all 105,420 test shots and the `_fb` weights already exist (`features_pool/`, `results/task9/model_*.pt`), so no extraction is needed.
       Label it clearly: no temporal context, frozen features, adjacent-shot pairs only, so it is NOT comparable with MS-LSTM 0.465, ShotCoL 53.4 or BaSSL 57.4 (they use context windows, trained boundary heads and pretraining). Use it as a reference row next to the temporal reference of task 9, never as a headline or to pick a model.
       Caveat: consecutive shots are mostly same-scene pairs (in the sample movie tt0047396, 122 boundaries over 791 consecutive pairs), so AP depends on a rare class and on how the scorer treats very similar adjacent shots. Count the boundary share on the test movies before quoting it.
 
 ### G. Follow-up from the task 10 recheck (2026-12-02)
 - [x] G1, false-same color lure: `scripts/false_same_color.py` -> `results/false_same_color.md`. False-same errors have somewhat higher color similarity than correct negatives (AUC 0.645 neighbor, 0.606 far), the histogram baseline gets 0.507 and 0.631 of them right, 6 of 20 sampled different-place errors are above its cutoff. Color is a part, not the main cause. Extended to all 17 models (`--models`, `false_same_color.csv`, readings in `false_same_color_readings.md`): AUC above 0.5 for every model, highest for DINO and DINO cosine (neighbor 0.704 to 0.717), lowest for CLIP and Qwen (0.623 to 0.645), VLM 0.693. Audit: the above-0.5 AUCs and that order follow from score-color correlation (rho), only the VLM (DINO-level AUC at rho 0.267) and the `hist right` shares are informative.
-- [ ] G2, redo the retrieval human review with controls (top-1 failures, true top-1 hits, random far shots), because the "person-judged hit@1 about 0.87" figure has no control. Optional, about 15 minutes of the user's time, otherwise label the 0.87 uncontrolled in the write-up.
-  Sheet built 2026-12-03 (`make_retrieval_review.py` -> `results/retrieval_review/sheet.html`, 80 items: 40 new failures, 20 true top-1 hits, 20 random far shots, hidden key `key.csv`). Waiting for the user's labels (`labels.csv`), then `score_retrieval_review.py`.
+- [x] G2, redo the retrieval human review with controls (top-1 failures, true top-1 hits, random far shots), because the "person-judged hit@1 about 0.87" figure has no control. Optional, about 15 minutes of the user's time, otherwise label the 0.87 uncontrolled in the write-up.
+  Sheet built 2026-12-03 (`make_retrieval_review.py` -> `results/retrieval_review/sheet.html`, 80 items: 40 new failures, 20 true top-1 hits, 20 random far shots, hidden key `key.csv`). Done 2026-12-05: the user labeled all 80 (`labels.csv`), `results/retrieval_review/scores.md`. Same on failure 0.575, hit 0.950, far 0.050: the controls validate the rater. Corrected share of wrong top-1 shots read as the same scene s = 0.583 [0.389, 0.778]; person-judged hit@1 of the sheet's model 0.895 [0.846, 0.944] (label 0.748), so the uncontrolled 0.87 holds up. Report, speaker notes, README, NOTES updated.
 
 ### E. Related work check (2026-12-02)
 - [x] Done 2026-12-02 (CAT not readable, see NOTES section "Related work, read in full"). Read the papers in full and record in `results/NOTES.md` which of our findings agree or differ: Baraldi et al. 2015 (Siamese shot pairs), ShotCoL, ScN, BaSSL, CAT, MovieNet, REFRAMED (MovieNet over-segmentation claim), ComicScene154, scene bias in action recognition (Choi 2019, Zhou 2025).
@@ -564,6 +564,36 @@ VLMs or DINOv3+CLIP yet (plain subtraction on test: 0.005 below DINOv3+CLIP `_fb
   Done 2026-12-05: report (abstract, method incl. the 8B rule and tie, Tables 2 and 3 with the 8B and the 8B ensemble, findings, limitations, reproducibility, ref [9]), Figure 2 with the 8B
   (`make_figures.py --qwen8b results/qwen8b/eval_test_ref8b.csv`), poster hero chart (8B row, 8B ensemble) and bullets (one page, 494 words), speaker notes (incl. "why two headline models"),
   README. `check_task12.py` passes on report, speaker notes, poster text and README; every new CI triple traced to its table row. Slices, blackouts and retrieval keep the 2B (stated).
+
+## 16. The 8B through everything the 2B went through (noted 2026-12-05, user; run later)
+
+**Why.** The 8B `_fb` is a headline model, but centering, blackout, learning curve, all train shots, channel ablation, retrieval, story slices, color lure,
+task 13 and the human-check comparison exist only for the 2B (file check 2026-12-05). Same settings as the 2B runs, nothing tuned on test, outputs under `results/qwen8b/`.
+
+**VRAM rule for this task (user, 2026-12-05).** The 50% cap may be lifted for these jobs. Target 14.0 to 14.5 GB TOTAL (`rocm-smi --showmeminfo vram`, desktop included),
+never above. Pilot every GPU step on a few batches first, read rocm-smi during the pilot, then set `--vram-frac` / batch size so the total lands in that band.
+The trainer and `retrieval.py` hard-code `VRAM_FRACTION` (0.5): add a `--vram-frac` flag (default 0.5, so old runs are unchanged) before the runs that need more. One GPU job at a time.
+Reference: 8B extraction at `--vram-frac 0.7`, batch 32 used 13.5 GB total at 20 images/s.
+
+Costs below use the measured 20 images/s (8B extraction) and 10 s / 95 s per seed (8B plain / `_fb` MLP). One background step per GPU call, each under 2 h, extraction resumable per movie.
+Total about 11 h extraction + about 2 h training and scoring. New run script `scripts/run_task16.sh` (steps as below), modelled on the 2B scripts named in each item.
+
+- [ ] Write-up of the slices already computed: `results/qwen8b/eval_test_ref8b.csv` holds every 8B slice (gap, scene length, color similarity, shot scale, people, `ni_` sweep,
+      boxes, tiers). Readings into `qwen8b.md`. CPU, minutes.
+- [ ] Centering `_fbc` (as `run_task14b.sh main`): 5 seeds `--center`, paired against 8B `_fb`. About 8 min.
+- [ ] Channel ablation A2 (as `run_task13.sh a2`): `--channels product|diff`, plain and `_fb`. About 18 min.
+- [ ] Learning curve (as `run_task11.sh lcurve`): `--train-frac 0.25|0.5 --subset-seed 0|1|2`, plain and `_fb` (12 runs x 5 seeds). About 20 min (estimate).
+- [ ] Story slices, color lure (`false_same_color.py`), task 13 A1 / B1 / B3 / C2 and the human-check comparison (`score_human_check.py`, same 75 items): scoring only, on a symlink root
+      where `qwen` / `qwen_fb` point at the 8B files (as `run_task15.sh ens`). About 1 h CPU. D2 waits for the blackout features.
+- [ ] Person blackout (as `run_task8b.sh qwen`): 8B int8 g32 on `person` and `person_shift` masks, all 183,305 pair shots each (366,610 images, about 5.1 h, 3 steps),
+      then plain and `_fb` pretrained-on-original and retrained per mode (about 25 min), `eval_blackout.py --tol 0.5` + `blackout_report.py`, then D2. Main GPU cost; the reading that moved with DINOv3.
+- [ ] Retrieval (as `run_task9.sh extract retrieve`): 8B on the 105,420-shot test pool (`data/retrieval_shots.csv` -> `features_pool/qwen8b`, about 1.5 h), `retrieval.py` with the existing
+      `model_qwen8b_fb_*.pt`, paired against DINOv3+CLIP `_fb` (`retrieval_compare.py`, same 6,400 anchors). Shot- and scene-weighted.
+- [ ] All train shots (as `run_task11.sh alltrain_qwen`): 8B on the 285,621 train shots (`data/train_shots.csv` -> `features_alltrain/qwen8b`, val/test linked, about 4.0 h, 2 to 3 steps),
+      `_fb --pool-shots`, paired against 8B `_fb`. VRAM: the 360,738 x 4096 fp32 feature matrix is about 5.9 GB on the GPU, so this needs the raised cap; pilot one seed first.
+      Lowest value (the 2B gained only +0.002 to +0.003 AUC), run last.
+- [ ] Not by script: the error analysis and blind recheck rated the 2B's errors; the 8B needs a new rating round by people if wanted.
+- [ ] Afterwards: decide with the user whether the report's slice / blackout / retrieval / task 13 sections move to the 8B or the 8B goes in a supplement; `pack_preds.sh` (new group if needed).
 
 ## Needs the user
 

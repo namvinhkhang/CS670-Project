@@ -712,3 +712,21 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
 - Write-up on two headline models: report (abstract, method, Tables 2 and 3, ensemble, findings, limitations, reproducibility, ref [9]), poster (hero chart with the 8B and the 8B
   ensemble, results bullets, Qwen 2B labels on the panels that still use it), speaker notes, README. Report Figure 2 adds the 8B (`make_figures.py --qwen8b`).
 - Not run with the 8B (stated in the report): slices, blackouts, retrieval, task 13 analyses, human check. Those keep the 2B.
+
+## Write-up without DINO v1 (2026-12-05, user request)
+
+- Report, poster and speaker notes no longer show DINO v1 rows or DINOv3-versus-DINO comparisons. Kept on purpose, as method disclosure: the MLP settings and the fallbacks were
+  tuned on validation with the starting DINO ViT-B/16 features (grid 0.8022 to 0.8031, fallback 0.8031 to 0.8132), and DINOv3 replaced it by the pre-set rule (0.840 against 0.817).
+  DINO v1 results stay in `results/` (eval_*.md, task 13 files) for the record.
+- Human check with DINOv3+CLIP `_fb` (from `results/task14/v3/task13/further_c2.md`, groups of the 75 items both annotators answered): 50/54 + 1/12 + 5/9 = 56/75 = 0.747 (DINO+CLIP v1 had the same 0.747).
+- The retrieval failure reviews (task 9, 40 items; G2, 80 items) used the first retrieval run (DINO+CLIP v1); the report calls it "our first retrieval run".
+- F1 boundary AP dropped (user, 2026-12-05).
+
+## G2: blind retrieval review with controls (2026-12-05)
+
+- The user labeled the 80-item sheet (`results/retrieval_review/labels.csv`, all answered), scored by `score_retrieval_review.py` -> `results/retrieval_review/scores.md`.
+  Share answered same (unsure = not same): failure 0.575 [0.422, 0.715] (23/40), hit 0.950 [0.764, 0.991] (19/20), far 0.050 [0.009, 0.236] (1/20). Unsure: failure 0.225, far 0.100, hit 0.050.
+- The controls validate the rater (true hits confirmed, random far shots rejected), so the failure share is not leniency. Corrected share of wrong top-1 shots a person
+  calls the same scene: s = 0.583 [0.389, 0.778] (unsure dropped: 0.727 [0.548, 0.884]). Adjacent-scene failures 6/7 same, 2+ scenes away 17/33.
+- Person-judged hit@1 of the model that made the sheet (DINO+CLIP v1 `_fb`, label hit@1 0.748): corrected 0.895 [0.846, 0.944], uncontrolled 0.893. The earlier uncontrolled
+  estimate (about 0.87 from the task 9 review) holds up. The report quotes the shares and s only (no v1 hit@1), "our first retrieval run".

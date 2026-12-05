@@ -72,7 +72,8 @@ Shot 0 is often black.
   own `libhsa` found in `_rocm_sdk_core/lib`) ran hours of extraction, grids and training with no freeze. Sanity check before any
   GPU job: `/home/jerry/miniconda3/envs/movienet/bin/python -I -c "import torch;print(torch.__version__)"` prints `2.11.0+rocm7.13.0`.
   (The user also updated `linux-omarchy` 7.2.15-1 to 7.2.15-4 the same day. `conda activate` is not needed with the full path.)
-- GPU memory: UPDATED 2026-12-03, the user allows raising the 50% cap when a job needs it, as long as TOTAL VRAM (`rocm-smi --showmeminfo vram`, desktop
+- GPU memory: UPDATED 2026-12-05 for task 16 (8B parity runs): the cap may be lifted, target 14.0 to 14.5 GB TOTAL per rocm-smi, never above, set in a pilot.
+  UPDATED 2026-12-03, the user allows raising the 50% cap when a job needs it, as long as TOTAL VRAM (`rocm-smi --showmeminfo vram`, desktop
   included) stays well below 16 GB; check it during the pilot, and run no second GPU job next to a raised-cap one (Qwen3-VL-4B at 0.75: 13.0 GB total; Embedding-8B int8 at 0.7: 13.5 GB total).
   Earlier rule, still the default: the user's limit is 10 to 12 GB of the 16 GB (a full card crashed the GPU twice before this). `prepare()` in
   `scripts/train_pair_mlp.py` caps PyTorch at 50% (`torch.cuda.set_per_process_memory_fraction(0.5)`, about 8 GiB). MLP training
@@ -199,7 +200,7 @@ Task 12 done 2026-12-02 and committed with the base report (21ed8dd).
 Task 11 done 2026-12-03 (`results/task11.md`, committed b43ed74; NOTES "Task 11"): CLIP full frame +0.018 to +0.027 for CLIP alone (the crop caused most of the DINO-CLIP gap, CLIP blackout caveat settled);
 same-story neighbor negatives cost learned models and VLM 0.051 to 0.072; learning curve +0.005 to +0.010 AUC per doubling of train movies, not flattened; three keyframes +0.008 to +0.014 balanced
 accuracy for every scorer incl. Qwen; resolution 50% no change, 25% -0.005; all train shots for fresh pairs AUC +0.002 to +0.003, balanced accuracy unchanged. Trainer `set_scale` now chunked (OOM fix).
-Open for the user: (1) Colab fallback (optional); (2) F1 boundary AP (still "not decided") and G2 (needs 15 minutes of the user). Decided: the C1 ensemble is a reported row (2026-12-03).
+Open for the user: (1) Colab fallback (optional). G2 DONE 2026-12-05 (`results/retrieval_review/scores.md`: same on failures 0.575, hits 0.950, far 0.050; corrected s 0.583). F1 boundary AP DROPPED by the user 2026-12-05. Decided: the C1 ensemble is a reported row (2026-12-03).
 Task 13 done 2026-12-03 (`results/further_<id>.md`, NOTES "Task 13", `scripts/check_task13.py` passes). Findings (DINO v1):
 MLP is not a reweighting of cosine + color (A1, +0.035 to +0.046) and reads mostly the product channel (A2); no cross-movie scale problem (B1); only scene length
 predicts hard movies (B2); shared place tag and shared characters raise false-same inside color bins, CLIP and the VLM react most to cast (B3); people carry
@@ -224,6 +225,9 @@ Task 15 DONE 2026-12-05 (NOTES "Task 15", tables at the end of `results/qwen8b/q
 [-0.000, +0.010] (tie). Three keyframes: 8B 0.775 / 0.855, +0.019 over the 4B, tie with DINOv3+CLIP (+0.004). User 2026-12-05: the reported ensemble uses the 8B (VLM 4B + Qwen 8B + DINOv3+CLIP):
 img_1 0.783 / 0.862, three keyframes 0.793 / 0.872. Report, poster, speaker notes, README on two headline models; slices, blackouts, retrieval, task 13 keep the 2B (stated). Committed and pushed (c57eea7..);
 `qwen8b` archive group uploaded.
+Task 16 NOTED 2026-12-05 (not run): the 8B through every 2B analysis (centering, blackout, learning curve, all train shots, channels, retrieval, story, color lure, task 13,
+human check), about 11 h extraction + 2 h training, VRAM band 14.0 to 14.5 GB total. Plan and costs in `tasks.md` task 16.
+2026-12-05 (user): report, poster and speaker notes carry no DINO v1 rows or comparisons; only the tuning disclosure (settings tuned on DINO, DINOv3 by pre-set rule) stays (NOTES "Write-up without DINO v1"). DINO v1 results stay in `results/`.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 

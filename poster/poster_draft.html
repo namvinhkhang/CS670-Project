@@ -41,7 +41,7 @@ footer h3 { font-size: 26pt; margin-top: 0 }
 <div class="fig"><img src="figures/p2_pipeline.png" style="width:10.90in"></div>
 <ul><li>Frozen DINOv3, CLIP or Qwen-Emb (2B, 8B) per keyframe.</li>
 <li>MLP trained with fresh pairs each epoch and feature noise.</li>
-<li>Encoder chosen on val: DINOv3 0.840 AUC, DINO 0.817.</li>
+<li>Settings tuned once on val, then frozen for every encoder.</li>
 </ul></section>
 <section><h2>6 · Contribution</h2>
 <ul><li><b>Task:</b> scene membership from two unordered frames; scene segmentation [1, 3–5] needs shots in order.</li>
@@ -51,7 +51,6 @@ footer h3 { font-size: 26pt; margin-top: 0 }
 <div class="fig"><img src="figures/p3_results.png" style="width:10.90in"></div>
 <ul><li><b>Two MLPs tie, both beat the VLM 4B:</b> DINOv3+CLIP +0.023, Qwen-Emb 8B +0.019; ensemble +0.036.</li>
 <li><b>One keyframe:</b> 0.767 and 0.762 against 0.747 for the VLM 4B.</li>
-<li><b>DINOv3 over DINO:</b> +0.021 to +0.026 for each pair scorer.</li>
 <li><b>Search:</b> a same-scene shot ranks first for 76% of queries (random 4%).</li>
 </ul></section>
 <section><h2>4 · Background, not people</h2>

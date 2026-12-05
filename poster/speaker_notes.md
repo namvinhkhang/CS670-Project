@@ -1,7 +1,7 @@
 # Speaker notes: Two Frames, One Scene?
 
 Glance list for the poster session. Numbers are test results on 64 held-out movies unless marked val. Balanced accuracy is written "bal".
-Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marked "DINO v1". Two headline models (decided 2026-12-04): MLP DINOv3+CLIP `_fb` and MLP Qwen3-VL-Embedding-8B `_fb`. "Qwen" alone means the 2B embedding. Sources: `report/report.md` and the `results/` files in brackets.
+All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv3+CLIP `_fb` and MLP Qwen3-VL-Embedding-8B `_fb`. "Qwen" alone means the 2B embedding. Sources: `report/report.md` and the `results/` files in brackets.
 
 ## 30-second pitch
 
@@ -56,20 +56,17 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 ## Features (all frozen)
 
 - **DINOv3 ViT-B/16** (Siméoni et al., 2025): the successor of DINO, self-supervised (no labels), trained on a much larger image set (checkpoint `dinov3-vitb16-pretrain-lvd1689m`). 768-d CLS vector, whole frame resized to 224 x 224.
-- **DINO ViT-B/16** (Caron et al., ICCV 2021): the first study's encoder, same size. Kept as a reference row.
 - **CLIP ViT-B/16** (Radford et al., ICML 2021): image encoder trained to match images with their captions. 512-d vector. Semantic, language-like ("a kitchen at night").
 - **Qwen3-VL-Embedding-2B**: embedding model built on a 2B vision-language model, trained for retrieval. 2048-d, last-token pooling.
 - **Qwen3-VL-Embedding-8B**: the same embedding model at 8B, 4096-d. Weights quantized to int8 by us (groups of 32), because the published quantized checkpoints expand to bf16 on our AMD card and do not fit. Headline model, tied with DINOv3+CLIP.
 - **DINOv3+CLIP**: the two vectors concatenated (1,280-d). Headline model, tied with the Qwen 8B embedding.
-- **Place features** (provided by MovieNet, 2048-d): only 98 movies survive in the download. At equal data DINOv3 beats them: +0.032 [+0.020, +0.043] bal (`_fb`); DINO v1 had only tied them.
+- **Place features** (provided by MovieNet, 2048-d): only 98 movies survive in the download. At equal data DINOv3 beats them: +0.032 [+0.020, +0.043] bal (`_fb`).
 
-### Why DINOv3, and was that chosen fairly?
+### How the encoder and the headline were chosen
 
-- Added after the DINO v1 study with a rule written before the run: replace DINO if `_fb` val AUC is higher by more than 0.005.
-- Val AUC: DINOv3 `_fb` 0.840 against DINO `_fb` 0.817. Everything built on DINO was rerun with DINOv3, settings frozen (no new tuning).
+- DINOv3 replaced the DINO we started with by a rule written before its run (`_fb` val AUC higher by more than 0.005: 0.840 against 0.817), settings frozen.
 - Headline model by val AUC, ties within 0.005 to the simpler model: DINOv3+CLIP `_fb` 0.846, DINOv3 `_fb` 0.840, Qwen `_fb` 0.829.
 - The 8B embedding came last with its own rule (beat the 2B `_fb` by more than 0.005 val AUC: 0.844 against 0.829). It tied DINOv3+CLIP on val (0.844 against 0.846); we chose to name both instead of giving the tie to the simpler model.
-- On test DINOv3 beats DINO for every scorer: cosine +0.022, MLP `_fb` +0.026, with CLIP +0.021 bal.
 
 ### Why frozen?
 
@@ -85,13 +82,13 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - Pair features standardized with train-pair statistics (without that the net stalls).
 - MLP: one hidden layer of 256, ReLU, dropout 0.5, sigmoid output. Parameters: 0.39M (DINOv3), 0.66M (DINOv3+CLIP), 1.05M (Qwen), 2.10M (Qwen 8B).
 - AdamW, lr 1e-4, weight decay 0.1, batch 256, binary cross-entropy; epoch picked by val AUC.
-- Hyperparameters tuned on val only (on DINO v1): the grid was flat (spread 0.0009 AUC), so the problem is not tuning.
+- Hyperparameters tuned on val only (once, with the starting DINO features): the grid was flat (spread 0.0009 AUC), so the problem is not tuning.
 - 5 seeds per model; reported score = mean logit of the 5 seeds (seed spread only 0.0003 to 0.0006 AUC).
 
 ### What is `_fb`?
 
 - "Fallback" setting chosen in task 6 to fight overfitting: (1) fresh training pairs drawn every epoch from the train shots, same rules; (2) Gaussian noise (sd 0.5) on the standardized pair features during training; 100 epochs.
-- Chosen by val AUC among all fallbacks and combinations (24 configs, on DINO v1). Test never chose anything.
+- Chosen by val AUC among all fallbacks and combinations (24 configs, with the starting DINO features). Test never chose anything.
 - Gain over plain training (bal): DINOv3 0.750 to 0.763, DINOv3+CLIP 0.752 to 0.767, Qwen 0.734 to 0.751.
 - Every MLP on the poster is `_fb`.
 - `_fbc` adds per-movie centering (subtract each movie's mean feature). It needs the test movie's frames, so it is a transductive ablation only: +0.003 overall for DINOv3 (inside the noise), helps on distant negatives, costs other-movie rejection (-0.037 and -0.044).
@@ -99,7 +96,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 ## Baselines
 
 - Random: 0.50.
-- Cosine similarity of frozen features, one cutoff fitted on val: DINOv3 0.695 bal (AUC 0.759); DINO v1 0.673, CLIP 0.645, Qwen 0.670.
+- Cosine similarity of frozen features, one cutoff fitted on val: DINOv3 0.695 bal (AUC 0.759); CLIP 0.645, Qwen 0.670.
 - Color histogram: HSV 8x4x4 bins, histogram intersection: 0.680 bal (AUC 0.742). It beats every cosine except DINOv3: raw color is a strong cue for "same set".
 - Zero-shot VLM, Qwen3-VL-2B and 4B Instruct: both frames plus "Do these two movie frames come from the same scene? Answer Yes or No." Score = logit(Yes) minus logit(No), averaged over both frame orders, cutoff from val. One keyframe: 2B 0.739 (AUC 0.816), 4B 0.747 (AUC 0.832). Three keyframes: 4B 0.756 (AUC 0.840).
 - 4B: chosen by a rule written before any 4B result (val AUC +0.020 over 2B on the same 4,000 val pairs). 68 min for all pairs at 8.66 pairs/s, 13.0 GB total VRAM.
@@ -134,14 +131,12 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - AUC: DINOv3+CLIP minus VLM 4B +0.016 [+0.011, +0.021], Qwen 8B +0.014 [+0.009, +0.018]; Qwen 2B ties it (+0.001 [-0.004, +0.006]).
 - The two headline models tie: DINOv3+CLIP minus Qwen 8B +0.004 [+0.000, +0.008] bal (under the 0.005 margin), AUC +0.002 [-0.001, +0.005].
 - Val gives the same order (AUC: ensemble 0.864, DINOv3+CLIP 0.857, Qwen 8B 0.855, VLM 4B 0.835).
-- With DINO v1 instead of DINOv3, the best MLP only tied the 4B on three keyframes.
 
 ## Results: one keyframe (bullets on the poster, report Table 2)
 
 | scorer | bal | AUC |
 |---|---|---|
 | color histogram | 0.680 | 0.742 |
-| DINO v1 cosine | 0.673 | 0.733 |
 | DINOv3 cosine | 0.695 | 0.759 |
 | VLM 2B zero-shot | 0.739 | 0.816 |
 | VLM 4B zero-shot | 0.747 | 0.832 |
@@ -153,7 +148,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 | ensemble | 0.783 | 0.862 |
 
 - DINOv3+CLIP minus VLM 4B: +0.020 [+0.014, +0.026] bal (AUC +0.013); minus VLM 2B: +0.028 [+0.021, +0.034].
-- Even plain DINOv3 (no fallbacks) beats the 2B: +0.011 [+0.004, +0.017]. With DINO v1 no plain model did.
+- Even plain DINOv3 (no fallbacks) beats the 2B: +0.011 [+0.004, +0.017].
 - Qwen 8B `_fb` minus VLM 4B: +0.015 [+0.009, +0.022] (AUC +0.011); minus VLM 2B: +0.023 [+0.017, +0.029]; minus Qwen 2B `_fb`: +0.011 [+0.006, +0.015]. DINOv3+CLIP minus Qwen 8B: +0.005 [-0.000, +0.010], a tie.
 - Qwen 2B `_fb` ties the 4B (+0.005 [-0.002, +0.011]).
 - The VLM and the MLP make partly different errors: both are wrong on 0.424 of the pairs either gets wrong (0.449 for Qwen 8B), so the ensemble adds +0.016 [+0.012, +0.020] over DINOv3+CLIP and +0.021 [+0.017, +0.024] over Qwen 8B.
@@ -165,9 +160,8 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - Conditions: people blacked out; the same mask moved to another spot (exact same pixel count, seeded wrap-around shift); people kept and background blacked out.
 - Without retraining, every blackout costs 0.033 to 0.122 bal: a model trained on full frames is thrown off by any big black box. So we retrain on masked frames and compare with the equal-area control.
 - Retrained: removing people costs less AUC than removing the moved mask, for every model: DINOv3 +0.008 [+0.004, +0.012], DINOv3+CLIP +0.007, Qwen +0.011, CLIP full frame +0.023. Background pixels carry more scene signal than people pixels.
-- With DINOv3 the effect is about half its DINO v1 size (DINO +0.022, DINO+CLIP +0.018).
 - Why the control matters: a first random-box control covered less area (51.0% vs 55.9%) and was too weak. The moved mask fixes area and shape.
-- Region types (SegFormer-B2 on ADE20K): retrained DINOv3 loses more when structure (walls, floors, buildings) is removed than an equal area elsewhere (-0.010 [-0.015, -0.005]); people are now an average region (-0.004, a tie). DINO v1 and full-frame CLIP still find people less informative than an equal area. So DINOv3 reads the room itself.
+- Region types (SegFormer-B2 on ADE20K): retrained DINOv3 loses more when structure (walls, floors, buildings) is removed than an equal area elsewhere (-0.010 [-0.015, -0.005]); people are now an average region (-0.004, a tie). Full-frame CLIP still finds people less informative than an equal area. So DINOv3 reads the room itself.
 - People carry movie identity: removing them hurts telling movies apart more than the moved mask for CLIP, Qwen and DINOv3+CLIP (-0.010 to -0.026 movie AUC). The cast is constant over a movie, so it does not separate scenes.
 - CLIP caveat: its center crop breaks the area match (inside the crop the person mask hides 68.3% vs 56.0% for the moved mask), so the poster uses full-frame CLIP.
 
@@ -177,7 +171,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - Same story segment makes adjacent negatives harder still: -0.048 to -0.072 bal for the learned models and the VLM (DINOv3+CLIP -0.052).
 - Recall on same-scene pairs falls with shot distance: 0.814 (1 to 2 shots apart) to 0.600 (21+); Qwen 0.802 to 0.607, VLM 2B 0.715 to 0.518.
 - Long scenes: recall 0.813 in scenes of 2 to 3 shots, 0.685 at 30+. Movies with long scenes are harder overall (per-movie rho -0.434 test, -0.475 val).
-- Color change: below histogram similarity 0.3, recall is 0.538 for Qwen, 0.516 for DINOv3+CLIP, 0.401 for VLM 2B; above 0.7 it is 0.965. DINO v1 MLP was 0.392 below 0.3, so DINOv3 narrowed it.
+- Color change: below histogram similarity 0.3, recall is 0.538 for Qwen, 0.516 for DINOv3+CLIP, 0.401 for VLM 2B; above 0.7 it is 0.965.
 - Grayscale costs every scorer (retrained DINOv3 -0.016 bal), so color is signal too, not only a lure.
 - Shot scale (detector boxes): wide vs. close-up is the lowest cell for every model (DINOv3+CLIP 0.739 against 0.785 for same-scale pairs).
 - Near-identical different-scene pairs (color near-duplicates) explain at most 0.01 (0.767 to 0.776 when removed).
@@ -187,7 +181,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 ## Labels and human check
 
 - 100 test pairs (50 same, 25 adjacent, 25 distant), two annotators, same two frames the models see, blind to the label.
-- Can't tell: A 12, B 18. On the 75 pairs both answered: A 0.747, B 0.813; models 0.707 to 0.760 (Qwen 0.760, DINO+CLIP 0.747, VLM 4B 0.733, VLM 2B 0.707). With n = 75 these are a tie (Wilson CIs about +/- 0.1). The check was run with the DINO-era models.
+- Can't tell: A 12, B 18. On the 75 pairs both answered: A 0.747, B 0.813; models 0.707 to 0.760 (Qwen 0.760, DINOv3+CLIP 0.747, VLM 4B 0.733, VLM 2B 0.707). With n = 75 these are a tie (Wilson CIs about +/- 0.1). The check was run with the DINO-era models.
 - DINOv3+CLIP is right on 50/54 of the pairs both annotators got right, and agrees with the label on only 1/12 of the pairs where both annotators contradict it: it sides with the people.
 - Annotator agreement: kappa 0.757 on the 75 pairs.
 - Blind recheck of 50 model errors and 26 correct controls: the rater disagreed with the label on 16/40 errors vs. 2/23 controls (p = 0.009). The rater's scene answer follows their place answer 46/54 times.
@@ -200,7 +194,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - Training raises mAP over cosine (+0.045) but barely hit@1 (+0.007, a tie): appearance finds one scene mate, not all of them.
 - Reference using time (nearest shot index first, not a model): hit@1 0.940, mAP 0.836.
 - Qwen 2B is clearly below DINOv3+CLIP here (mAP 0.311), unlike on pairs. The 8B was not run on retrieval.
-- Human review of 40 retrieval failures (DINO era): 19 same, 11 different, 10 unsure.
+- Blind retrieval review with controls (80 items, tuning-phase model, one rater): "same" on 0.575 of wrong top-1 shots, 0.950 of correct top-1 shots, 0.050 of random far shots. Corrected: about 0.583 of wrong top-1 shots read as the same scene to a person.
 
 ## Extra checks (if asked)
 
@@ -210,14 +204,14 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - CLIP full frame vs. crop: CLIP alone gains (+0.022 for `_fb`); inside DINOv3+CLIP the crop no longer matters.
 - The MLP is not just cosine plus color: a logistic regression on DINOv3 cosine + histogram reaches 0.715, MLP DINOv3 `_fb` is +0.047 above it.
 - No cross-movie scale problem: per-movie AUC within -0.003 to +0.005 of pooled AUC; per-movie cutoffs do not help.
-- Color lure: false "same" errors are more color-similar than correct negatives for every model, but that follows from each score's correlation with color; DINOv3 scores track color less than DINO (rho 0.279 to 0.339 vs 0.333 to 0.410).
+- Color lure: false "same" errors are more color-similar than correct negatives for every model, but that follows from each score's correlation with color; DINOv3 scores correlate with color at rho 0.279 to 0.339.
 
 ## Limitations
 
 - At most three 240p keyframes per shot; no audio, subtitles or time.
 - Labels mix place and story; some pairs are ambiguous even to people.
 - One dataset (MovieNet), 64 test movies; CIs over movies are about +/- 0.01 bal.
-- DINOv3 was added after the DINO study (by a val rule fixed before its run); the human check used the DINO-era models.
+- The MLP settings were tuned with the starting DINO features before DINOv3 replaced it by a fixed val rule.
 - The VLM is zero-shot with one prompt; prompt tuning or fine-tuning might help it. Bigger VLMs (8B) not run.
 - The Qwen 8B embedding came last: it was run on pairs and three keyframes only, not on slices, blackouts, retrieval or the human check.
 

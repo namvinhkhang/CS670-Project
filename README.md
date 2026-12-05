@@ -141,7 +141,7 @@ Slice numbers below come from the DINO v1 evaluation (`results/eval.md`); the DI
 - **The MLP overfits to the train movies:** train AUC reaches 0.91 to 1.00 by epoch 20 while val and test AUC stay flat at 0.75 to 0.81 (DINO v1, task 6). The movie share of the feature variance is
   small (section 6, A3), so the overfit is to particular scenes and shots. More movies still help: +0.005 to +0.007 AUC per doubling for DINOv3, not flattened at 190 movies.
 - **Retrieval (task 9, `results/task14/v3/retrieval_v3.md`):** whole-movie pool, 6,400 anchors. DINOv3+CLIP `_fb` mAP 0.371 / hit@1 0.760, DINOv3 `_fb` 0.363 / 0.761,
-  Qwen `_fb` 0.311 / 0.690, random 0.039 / 0.037, temporal reference 0.836 / 0.940. A person called 19 of 40 retrieval failures the same scene.
+  Qwen `_fb` 0.311 / 0.690, random 0.039 / 0.037, temporal reference 0.836 / 0.940. Blind review with controls (`results/retrieval_review/scores.md`): a person calls 0.575 of wrong top-1 shots the same scene against 0.950 of true hits and 0.050 of random far shots, so about 0.583 of the failures read as the same scene.
 - **Human check (task 10, `results/human_check/scores.md`):** two annotators on 100 test pairs, kappa 0.757. On the same 75 items: annotators 0.747 and 0.813,
   Qwen `_fb` 0.760, DINO+CLIP `_fb` 0.747, VLM 0.707, a tie at that sample size. Blind recheck of 50 errors: the rater's scene answer is opposite to the label on 16 of 40 errors against 2 of 23 controls.
 - **Follow-ups (task 11, `results/task11.md`):** CLIP on the full frame gains +0.018 to +0.027 (its center crop caused most of the DINO-CLIP gap; next to DINOv3 the crop no longer matters);
