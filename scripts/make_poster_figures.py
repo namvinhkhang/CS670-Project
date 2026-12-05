@@ -42,14 +42,15 @@ KIND = {"base": ("#BBBBBB", "..", "Untrained baseline"), "vlm": ("#CC79A7", "//"
 # (row label, kind, csv under results/, model key in that csv): all scorers on three keyframes per shot (task 14);
 # CLIP is the full-frame run (the center crop understated it, task 11)
 KF3 = "task14/v3/eval/eval_kf3_test.csv"
+Q8 = "qwen8b/"  # task 15: the 8B (headline with DINOv3+CLIP) and the ensemble with the 8B in place of the 2B
 HERO = [("Color histogram", "base", KF3, "hist_kf3"),
         ("DINOv3 cosine", "base", KF3, "dinov3_cos_kf3"),
         ("VLM 4B zero-shot", "vlm", KF3, "vlm4b_kf3"),
         ("MLP · CLIP", "mlp", KF3, "clip_full_fb_kf3"),
-        ("MLP · Qwen-Emb", "mlp", KF3, "qwen_fb_kf3"),
+        ("MLP · Qwen-Emb 8B", "mlp", Q8 + "eval_kf3_test.csv", "qwen8b_fb_kf3"),
         ("MLP · DINOv3", "mlp", KF3, "dinov3_fb_kf3"),
         ("MLP · DINOv3+CLIP", "mlp", KF3, "dinov3_clip_fb_kf3"),
-        ("Ensemble", "ens", KF3, "ens3_vlm4b_kf3")]
+        ("Ensemble", "ens", Q8 + "eval_ens8b_kf3_test.csv", "ens3_8b")]
 V3_IMG1 = "task14/v3/eval/eval_after_test_vs_vlm4b.csv"  # one keyframe (img_1), `_fb` MLPs, DINOv3, VLM 4B
 TASK_PAIRS = [(136982, "Same scene"), (8401, "Different scene (the next one)")]  # val movies, picked by eye
 FAIL_PAIRS = [(55530, "Missed: framing\nand color change"), (132064, "Missed: one scene,\ntwo places"),
@@ -162,7 +163,7 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
         ax.set_title(title, fontsize=22, pad=5)
     # retrained `_fb` models, test main pairs: AUC lost against the unaltered frames
     src = [("DINOv3", res / "task14/v3/blackout_v3.csv", "dinov3_fb"), ("CLIP", res / "task11/blackout_b_clipfull.csv", "clip_full_fb"),
-           ("DINOv3+CLIP", res / "task14/v3/blackout_v3.csv", "dinov3_clip_fb"), ("Qwen-Emb", res / "blackout_q.csv", "qwen_fb")]
+           ("DINOv3+CLIP", res / "task14/v3/blackout_v3.csv", "dinov3_clip_fb"), ("Qwen 2B", res / "blackout_q.csv", "qwen_fb")]
     rows = []
     for name, csv, run in src:
         b = pd.read_csv(csv)
@@ -189,7 +190,7 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
 def fig_failures(res: Path, out: Path) -> None:
     ev = pd.read_csv(res / V3_IMG1)
     lines = [("DINOv3 cosine", ev, "dinov3_cos", "#777777", "s", ":"), ("VLM 4B zero-shot", ev, "vlm4b", "#CC79A7", "^", "--"),
-             ("MLP · Qwen-Emb", ev, "qwen", "#56B4E9", "o", "-."), ("MLP · DINOv3+CLIP", ev, "dinov3_clip", "#0072B2", "D", "-")]
+             ("MLP · Qwen-Emb 2B", ev, "qwen", "#56B4E9", "o", "-."), ("MLP · DINOv3+CLIP", ev, "dinov3_clip", "#0072B2", "D", "-")]
     panels = [("Shots between the two", ["gap_1-2", "gap_3-7", "gap_8-20", "gap_21+"], ["1–2", "3–7", "8–20", "21+"]),
               ("Color similarity", ["sim_lt0.3", "sim_0.3-0.5", "sim_0.5-0.7", "sim_ge0.7"], ["<.3", ".3–.5", ".5–.7", "≥.7"])]
     fig, axes = plt.subplots(1, 2, figsize=(COL_W, 3.9), sharey=True)
@@ -229,7 +230,7 @@ def fig_humans(root: Path, res: Path, out: Path) -> pd.DataFrame:
     d = pd.read_csv(root / "data/pairs.csv")
     yv, val = d.label.to_numpy(), ((d.split == "val") & (d.main == 1)).to_numpy()
     rows = [(f"Person {w.upper()}", "person", lab[w].to_numpy()) for w in "ab"]
-    for name, kind, spec in (("MLP · Qwen-Emb", "mlp", "results/preds_qwen_fb_?.csv"), ("MLP · DINOv3+CLIP", "mlp", "results/task14/preds_dinov3_clip_fb_?.csv"),
+    for name, kind, spec in (("MLP · Qwen-Emb 2B", "mlp", "results/preds_qwen_fb_?.csv"), ("MLP · DINOv3+CLIP", "mlp", "results/task14/preds_dinov3_clip_fb_?.csv"),
                              ("VLM 4B zero-shot", "vlm", "results/preds_base_vlm4b.csv")):  # the scorers on the poster
         sc = load_model(f"x={root / spec}", len(d))[1]
         m = val & ~np.isnan(sc)

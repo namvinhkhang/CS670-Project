@@ -59,18 +59,18 @@ def errbar(ax, x, r: pd.Series, val: str, **kw) -> None:
     ax.errorbar(x, r[val], yerr=[[r[val] - r[f"{val}_lo"]], [r[f"{val}_hi"] - r[val]]], capsize=2, **kw)
 
 
-def fig_tier(ev: pd.DataFrame, out: Path) -> None:
+def fig_tier(ev: pd.DataFrame, out: Path, models: list[tuple[str, str, str]]) -> None:
     """Balanced accuracy by negative tier, all models, with the 50% chance line."""
     tiers = ["all", "neighbor", "far", "other_movie"]
     names = ["all negatives", "neighbor scene", "far scene", "other movie (reference)"]
     fig, ax = plt.subplots(figsize=(10, 4.2))
-    w = 0.8 / len(MODELS)
-    for i, (m, lab, col) in enumerate(MODELS):
+    w = 0.8 / len(models)
+    for i, (m, lab, col) in enumerate(models):
         for j, t in enumerate(tiers):
             # the VLM was never scored on other-movie pairs, skip that cell
             if m == "vlm" and t == "other_movie":
                 continue
-            errbar(ax, j + (i - (len(MODELS) - 1) / 2) * w, cell(ev, m, "two", t), "bal", fmt="o", color=col,
+            errbar(ax, j + (i - (len(models) - 1) / 2) * w, cell(ev, m, "two", t), "bal", fmt="o", color=col,
                    ms=4, label=lab if j == 0 else None)
     ax.axhline(0.5, color="k", lw=0.8, ls="--")
     ax.text(3.45, 0.505, "chance", ha="right", fontsize=8)
@@ -200,6 +200,7 @@ def main() -> None:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--eval-dir", type=Path, default=None, help="dir of eval_after_test.csv and eval_after_det_test.csv (default --results)")
     ap.add_argument("--blackout", type=Path, nargs="*", default=[], help="extra blackout csvs (task 14: blackout_v3.csv)")
+    ap.add_argument("--qwen8b", type=Path, default=None, help="task 15: eval csv with qwen8b_fb rows (results/qwen8b/eval_test_ref8b.csv), added to the tier figure")
     ap.add_argument("--dino", default="dino", choices=list(ENCODER), help="DINO family of the eval and blackout csvs")
     a = ap.parse_args()
     if a.dino != "dino":
@@ -209,7 +210,12 @@ def main() -> None:
     ed = a.eval_dir or r
     ev = pd.read_csv(ed / "eval_after_test.csv")
     det = pd.read_csv(ed / "eval_after_det_test.csv")
-    fig_tier(ev, a.out / "fig_tier.png")
+    tier_ev, tier_models = ev, MODELS
+    if a.qwen8b:  # the 8B was run on the main tiers only, so it joins the tier figure and nothing else
+        q = pd.read_csv(a.qwen8b)
+        tier_ev = pd.concat([ev, q[q.model == "qwen8b_fb"].assign(model="qwen8b")])
+        tier_models = [(k, n + (" 2B" if k == "qwen" else ""), c) for k, n, c in MODELS] + [("qwen8b", "MLP Qwen emb. 8B", "#000000")]
+    fig_tier(tier_ev, a.out / "fig_tier.png", tier_models)
     fig_slices(ev, det, a.out / "fig_slices.png")
     fig_blackout(pd.read_csv(r / "blackout_b.csv"), pd.read_csv(r / "blackout_q.csv"), a.out / "fig_blackout.png",
                  [pd.read_csv(f) for f in a.blackout])
