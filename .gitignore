@@ -45,3 +45,7 @@ __pycache__/
 
 # Qwen3-VL-Embedding-8B pilot features (bulky); compare.md and the json stats stay tracked
 results/qwen8b_pilot/*.npy
+# Qwen3-VL-Embedding-8B run: predictions, curves and weights go in the qwen8b tarball; eval tables and decision.txt stay tracked
+/results/qwen8b/preds_*
+/results/qwen8b/curves_*
+/results/qwen8b/model_*
