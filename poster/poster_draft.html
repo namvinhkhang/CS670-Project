@@ -39,7 +39,7 @@ footer h3 { font-size: 26pt; margin-top: 0 }
 <section><h2>2 · Method</h2>
 <p><b>Hypothesis:</b> one frame's setting (place, light, set) marks its scene.</p>
 <div class="fig"><img src="figures/p2_pipeline.png" style="width:10.90in"></div>
-<ul><li>Keyframes per shot through DINOv3, CLIP or Qwen-Emb, frozen.</li>
+<ul><li>Frozen DINOv3, CLIP or Qwen-Emb (2B, 8B) per keyframe.</li>
 <li>MLP trained with fresh pairs each epoch and feature noise.</li>
 <li>Encoder chosen on val: DINOv3 0.840 AUC, DINO 0.817.</li>
 </ul></section>
@@ -49,8 +49,8 @@ footer h3 { font-size: 26pt; margin-top: 0 }
 <li><b>Mechanism:</b> area-matched blackouts put the signal in the background.</li>
 </ul></section></div><div><section><h2>3 · Results, 64 test movies</h2>
 <div class="fig"><img src="figures/p3_results.png" style="width:10.90in"></div>
-<ul><li><b>Beats the VLM 4B:</b> +0.023 [+0.017, +0.029]; ensemble +0.034.</li>
-<li><b>One keyframe:</b> MLP DINOv3+CLIP 0.767, VLM 4B 0.020 lower; three keyframes add 0.008 to 0.015 to every scorer.</li>
+<ul><li><b>Two MLPs tie, both beat the VLM 4B:</b> DINOv3+CLIP +0.023, Qwen-Emb 8B +0.019; ensemble +0.036.</li>
+<li><b>One keyframe:</b> 0.767 and 0.762 against 0.747 for the VLM 4B.</li>
 <li><b>DINOv3 over DINO:</b> +0.021 to +0.026 for each pair scorer.</li>
 <li><b>Search:</b> a same-scene shot ranks first for 76% of queries (random 4%).</li>
 </ul></section>

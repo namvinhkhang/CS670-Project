@@ -1,13 +1,13 @@
 # Speaker notes: Two Frames, One Scene?
 
 Glance list for the poster session. Numbers are test results on 64 held-out movies unless marked val. Balanced accuracy is written "bal".
-Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marked "DINO v1". Sources: `report/report.md` and the `results/` files in brackets.
+Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marked "DINO v1". Two headline models (decided 2026-12-04): MLP DINOv3+CLIP `_fb` and MLP Qwen3-VL-Embedding-8B `_fb`. "Qwen" alone means the 2B embedding. Sources: `report/report.md` and the `results/` files in brackets.
 
 ## 30-second pitch
 
 - Question: given two shots from one movie, are they the same scene? No order, no time stamps, just the frames.
-- Method: frozen image features (DINOv3, CLIP, Qwen embedding) plus a small MLP, against untrained similarity and a zero-shot vision-language model (VLM).
-- Result: the MLP on DINOv3 + CLIP beats a 4B VLM, 0.779 against 0.756 bal with three keyframes per shot; combining them gives 0.791.
+- Method: frozen image features (DINOv3, CLIP, Qwen embedding 2B and 8B) plus a small MLP, against untrained similarity and a zero-shot vision-language model (VLM).
+- Result: two MLPs tie at the top, on DINOv3 + CLIP and on the Qwen 8B embedding; both beat a 4B VLM, 0.779 and 0.775 against 0.756 bal with three keyframes per shot; combining the VLM and both gives 0.793.
 - Mechanism: the models lean on the background, not the people.
 - Failures: the next scene in the same set, big changes in framing or color, and scene labels that a person would also dispute.
 
@@ -59,7 +59,8 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - **DINO ViT-B/16** (Caron et al., ICCV 2021): the first study's encoder, same size. Kept as a reference row.
 - **CLIP ViT-B/16** (Radford et al., ICML 2021): image encoder trained to match images with their captions. 512-d vector. Semantic, language-like ("a kitchen at night").
 - **Qwen3-VL-Embedding-2B**: embedding model built on a 2B vision-language model, trained for retrieval. 2048-d, last-token pooling.
-- **DINOv3+CLIP**: the two vectors concatenated (1,280-d). This is the headline model.
+- **Qwen3-VL-Embedding-8B**: the same embedding model at 8B, 4096-d. Weights quantized to int8 by us (groups of 32), because the published quantized checkpoints expand to bf16 on our AMD card and do not fit. Headline model, tied with DINOv3+CLIP.
+- **DINOv3+CLIP**: the two vectors concatenated (1,280-d). Headline model, tied with the Qwen 8B embedding.
 - **Place features** (provided by MovieNet, 2048-d): only 98 movies survive in the download. At equal data DINOv3 beats them: +0.032 [+0.020, +0.043] bal (`_fb`); DINO v1 had only tied them.
 
 ### Why DINOv3, and was that chosen fairly?
@@ -67,6 +68,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - Added after the DINO v1 study with a rule written before the run: replace DINO if `_fb` val AUC is higher by more than 0.005.
 - Val AUC: DINOv3 `_fb` 0.840 against DINO `_fb` 0.817. Everything built on DINO was rerun with DINOv3, settings frozen (no new tuning).
 - Headline model by val AUC, ties within 0.005 to the simpler model: DINOv3+CLIP `_fb` 0.846, DINOv3 `_fb` 0.840, Qwen `_fb` 0.829.
+- The 8B embedding came last with its own rule (beat the 2B `_fb` by more than 0.005 val AUC: 0.844 against 0.829). It tied DINOv3+CLIP on val (0.844 against 0.846); we chose to name both instead of giving the tie to the simpler model.
 - On test DINOv3 beats DINO for every scorer: cosine +0.022, MLP `_fb` +0.026, with CLIP +0.021 bal.
 
 ### Why frozen?
@@ -81,7 +83,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - Pair feature: [f(A) x f(B), |f(A) - f(B)|] (elementwise product and absolute difference). Symmetric, so swapping A and B gives the same score.
 - Product channel works like a learnable cosine; difference channel shows where the two frames differ. Ablation (DINOv3 `_fb`): product only loses 0.009 bal, difference only 0.025, so the product channel carries most of it.
 - Pair features standardized with train-pair statistics (without that the net stalls).
-- MLP: one hidden layer of 256, ReLU, dropout 0.5, sigmoid output. Parameters: 0.39M (DINOv3), 0.66M (DINOv3+CLIP), 1.05M (Qwen).
+- MLP: one hidden layer of 256, ReLU, dropout 0.5, sigmoid output. Parameters: 0.39M (DINOv3), 0.66M (DINOv3+CLIP), 1.05M (Qwen), 2.10M (Qwen 8B).
 - AdamW, lr 1e-4, weight decay 0.1, batch 256, binary cross-entropy; epoch picked by val AUC.
 - Hyperparameters tuned on val only (on DINO v1): the grid was flat (spread 0.0009 AUC), so the problem is not tuning.
 - 5 seeds per model; reported score = mean logit of the 5 seeds (seed spread only 0.0003 to 0.0006 AUC).
@@ -101,7 +103,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - Color histogram: HSV 8x4x4 bins, histogram intersection: 0.680 bal (AUC 0.742). It beats every cosine except DINOv3: raw color is a strong cue for "same set".
 - Zero-shot VLM, Qwen3-VL-2B and 4B Instruct: both frames plus "Do these two movie frames come from the same scene? Answer Yes or No." Score = logit(Yes) minus logit(No), averaged over both frame orders, cutoff from val. One keyframe: 2B 0.739 (AUC 0.816), 4B 0.747 (AUC 0.832). Three keyframes: 4B 0.756 (AUC 0.840).
 - 4B: chosen by a rule written before any 4B result (val AUC +0.020 over 2B on the same 4,000 val pairs). 68 min for all pairs at 8.66 pairs/s, 13.0 GB total VRAM.
-- Ensemble: logistic regression on the scores of VLM 4B + MLP Qwen + MLP DINOv3+CLIP, fitted on val pairs: one keyframe 0.781 (AUC 0.860), three keyframes 0.791 (AUC 0.870).
+- Ensemble: logistic regression on the scores of VLM 4B + MLP Qwen 8B + MLP DINOv3+CLIP, fitted on val pairs: one keyframe 0.783 (AUC 0.862), three keyframes 0.793 (AUC 0.872). With the 2B embedding instead: 0.781 and 0.791.
 
 ## Evaluation
 
@@ -121,15 +123,17 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 | DINOv3 cosine | 0.703 | 0.770 | -0.053 |
 | VLM 4B zero-shot | 0.756 | 0.840 | |
 | MLP CLIP (full frame) | 0.737 | 0.817 | -0.020 |
-| MLP Qwen-Emb | 0.762 | 0.841 | +0.006 [+0.000, +0.013] |
+| MLP Qwen-Emb 2B | 0.762 | 0.841 | +0.006 [+0.000, +0.013] |
 | MLP DINOv3 | 0.771 | 0.851 | +0.015 [+0.010, +0.021] |
+| MLP Qwen-Emb 8B | 0.775 | 0.855 | +0.019 [+0.013, +0.025] |
 | MLP DINOv3+CLIP | 0.779 | 0.856 | +0.023 [+0.017, +0.029] |
-| ensemble (VLM 4B + 2 MLPs) | 0.791 | 0.870 | +0.034 [+0.029, +0.039] |
+| ensemble (VLM 4B + 2 MLPs) | 0.793 | 0.872 | +0.036 [+0.031, +0.042] |
 
 - Why three keyframes for the hero: a fair comparison needs the VLM and the MLPs to see the same frames. Feature models average the three normalized features of a shot; the VLM and the histogram average their scores over the three same-index frame pairs.
-- Three keyframes help every scorer by about the same amount (+0.008 to +0.015 bal; VLM 4B +0.010, DINOv3+CLIP +0.012), so the ranking matches one keyframe.
-- AUC: DINOv3+CLIP minus VLM 4B +0.016 [+0.011, +0.021]; Qwen ties it (+0.001 [-0.004, +0.006]).
-- Val gives the same order (AUC: ensemble 0.862, DINOv3+CLIP 0.857, VLM 4B 0.835).
+- Three keyframes help every scorer by about the same amount (+0.008 to +0.015 bal; VLM 4B +0.010, DINOv3+CLIP +0.012, Qwen 8B +0.013), so the ranking matches one keyframe.
+- AUC: DINOv3+CLIP minus VLM 4B +0.016 [+0.011, +0.021], Qwen 8B +0.014 [+0.009, +0.018]; Qwen 2B ties it (+0.001 [-0.004, +0.006]).
+- The two headline models tie: DINOv3+CLIP minus Qwen 8B +0.004 [+0.000, +0.008] bal (under the 0.005 margin), AUC +0.002 [-0.001, +0.005].
+- Val gives the same order (AUC: ensemble 0.864, DINOv3+CLIP 0.857, Qwen 8B 0.855, VLM 4B 0.835).
 - With DINO v1 instead of DINOv3, the best MLP only tied the 4B on three keyframes.
 
 ## Results: one keyframe (bullets on the poster, report Table 2)
@@ -142,15 +146,17 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 | VLM 2B zero-shot | 0.739 | 0.816 |
 | VLM 4B zero-shot | 0.747 | 0.832 |
 | MLP CLIP (crop), `_fb` | 0.700 | 0.773 |
-| MLP Qwen-Emb, `_fb` | 0.751 | 0.828 |
+| MLP Qwen-Emb 2B, `_fb` | 0.751 | 0.828 |
+| MLP Qwen-Emb 8B, `_fb` | 0.762 [0.751, 0.771] | 0.842 |
 | MLP DINOv3, `_fb` | 0.763 | 0.840 |
 | MLP DINOv3+CLIP, `_fb` | 0.767 [0.757, 0.776] | 0.845 |
-| ensemble | 0.781 | 0.860 |
+| ensemble | 0.783 | 0.862 |
 
 - DINOv3+CLIP minus VLM 4B: +0.020 [+0.014, +0.026] bal (AUC +0.013); minus VLM 2B: +0.028 [+0.021, +0.034].
 - Even plain DINOv3 (no fallbacks) beats the 2B: +0.011 [+0.004, +0.017]. With DINO v1 no plain model did.
-- Qwen `_fb` ties the 4B (+0.005 [-0.002, +0.011]).
-- The VLM and the MLP make partly different errors: both are wrong on 0.424 of the pairs either gets wrong, so the ensemble adds +0.014 [+0.010, +0.017] over DINOv3+CLIP.
+- Qwen 8B `_fb` minus VLM 4B: +0.015 [+0.009, +0.022] (AUC +0.011); minus VLM 2B: +0.023 [+0.017, +0.029]; minus Qwen 2B `_fb`: +0.011 [+0.006, +0.015]. DINOv3+CLIP minus Qwen 8B: +0.005 [-0.000, +0.010], a tie.
+- Qwen 2B `_fb` ties the 4B (+0.005 [-0.002, +0.011]).
+- The VLM and the MLP make partly different errors: both are wrong on 0.424 of the pairs either gets wrong (0.449 for Qwen 8B), so the ensemble adds +0.016 [+0.012, +0.020] over DINOv3+CLIP and +0.021 [+0.017, +0.024] over Qwen 8B.
 - CLIP adds only +0.004 to DINOv3. Size: DINOv3+CLIP uses two ViT-B encoders (about 86M parameters each) plus a 0.66M MLP, against a 4B-parameter VLM.
 
 ## What carries the signal (blackout)
@@ -193,7 +199,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - MLP DINOv3+CLIP: hit@1 0.760 (top result is a same-scene shot), mAP 0.371. DINOv3 cosine: hit@1 0.754, mAP 0.318. Random: hit@1 0.037, mAP 0.039.
 - Training raises mAP over cosine (+0.045) but barely hit@1 (+0.007, a tie): appearance finds one scene mate, not all of them.
 - Reference using time (nearest shot index first, not a model): hit@1 0.940, mAP 0.836.
-- Qwen is clearly below DINOv3+CLIP here (mAP 0.311), unlike on pairs.
+- Qwen 2B is clearly below DINOv3+CLIP here (mAP 0.311), unlike on pairs. The 8B was not run on retrieval.
 - Human review of 40 retrieval failures (DINO era): 19 same, 11 different, 10 unsure.
 
 ## Extra checks (if asked)
@@ -213,6 +219,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - One dataset (MovieNet), 64 test movies; CIs over movies are about +/- 0.01 bal.
 - DINOv3 was added after the DINO study (by a val rule fixed before its run); the human check used the DINO-era models.
 - The VLM is zero-shot with one prompt; prompt tuning or fine-tuning might help it. Bigger VLMs (8B) not run.
+- The Qwen 8B embedding came last: it was run on pairs and three keyframes only, not on slices, blackouts, retrieval or the human check.
 
 ## Contribution vs. prior work
 
@@ -229,6 +236,7 @@ Main numbers use DINOv3 (task 14, decided 2026-12-04); DINO v1 numbers are marke
 - **Is the VLM comparison fair?** Same pairs, same frames (three keyframes for both in the hero chart), val-fitted cutoff. It is zero-shot with a fixed prompt, a strong baseline but not tuned; the MLP is trained on 190 movies.
 - **Did you pick DINOv3 because it won on test?** No. The replacement rule (val AUC margin 0.005) was written before the run; val decided (0.840 vs 0.817).
 - **Did you tune on test?** No. Every cutoff, epoch, fallback, the 4B decision, the encoder and the headline model came from val.
+- **Why two headline models?** On val they are 0.002 AUC apart (0.846 and 0.844), inside our 0.005 tie margin, and on test they tie too. One is two small encoders (DINOv3 + CLIP, about 172M parameters), the other one 8B embedding model: the same accuracy from very different features.
 - **Why does the histogram beat most cosines?** Same set means same palette and light; cosine in a generic feature space is sensitive to viewpoint and framing. Only DINOv3 cosine (0.695) is above the histogram (0.680).
 - **Why is CLIP weakest?** Partly its center crop: full frame raises CLIP alone by +0.022. DINOv3 still leads it by a wide margin.
 - **Why is the adjacent scene hard?** Often the same set or location, and the story label changes while the place does not.
