@@ -10,6 +10,7 @@
 #   xtest    extract the test shots (37,430 frames, about 0.5 h), only after PASS
 #   score    rescore every pair with the saved val-chosen weights (no retraining) and write the cosine baselines, only after PASS
 #   testeval evaluate.py on test with paired differences against the 2B `_fb`, only after PASS
+#   report   val and test tables -> results/qwen8b/qwen8b.md (the cells NOTES and the README quote)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=/home/jerry/miniconda3/envs/movienet/bin/python
@@ -70,6 +71,55 @@ EOF
         "qwen=results/preds_qwen_?.csv" "qwen8b=$OUT/preds_qwen8b_?.csv" "qwen_cos=$OUT/preds_base_qwen_cos.csv" \
         "qwen8b_cos=$OUT/preds_base_qwen8b_cos.csv" "vlm=results/preds_base_vlm.csv" "dinov3_clip_fb=results/task14/preds_dinov3_clip_fb_?.csv" \
         --ref qwen_fb --diff-all --out "$OUT/eval_test.csv" ;;
+    report)
+      "$PY" -I - "$OUT" <<'EOF'
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, "scripts")  # -I drops the cwd; run_qwen8b.sh runs from the project root
+from evaluate import md
+
+out = Path(sys.argv[1])
+LABEL = {"qwen_cos": "Qwen 2B cosine", "qwen8b_cos": "Qwen 8B cosine", "vlm": "zero-shot VLM 2B", "qwen": "MLP Qwen 2B",
+         "qwen8b": "MLP Qwen 8B", "qwen_fb": "MLP Qwen 2B `_fb`", "qwen8b_fb": "MLP Qwen 8B `_fb`", "dinov3_clip_fb": "MLP DINOv3+CLIP `_fb`"}
+TIERS = ["all", "neighbor", "far", "other_movie"]
+
+
+def ci(r: pd.Series, m: str, sign: str = "") -> str:
+    return "" if pd.isna(r[m]) else f"{r[m]:{sign}.3f} [{r[m + '_lo']:{sign}.3f}, {r[m + '_hi']:{sign}.3f}]"
+
+
+def table(ev: pd.DataFrame, models: list[str], cell, tiers: list[str]) -> str:
+    rows = {LABEL.get(m, m): [cell(ev.loc[(m, t)]) if (m, t) in ev.index else "" for t in tiers] for m in models}
+    df = pd.DataFrame(rows, index=tiers).T
+    df.index.name = "model"
+    return md(df)
+
+
+val = pd.read_csv(out / "eval_val.csv").set_index(["model", "slice"])
+test = pd.read_csv(out / "eval_test.csv").set_index(["model", "slice"])
+mods = [m for m in LABEL if m in test.index.get_level_values(0)]
+diffs = [m for m in dict.fromkeys(test.index.get_level_values(0)) if m.startswith("diff_")]
+parts = [
+    "# Qwen3-VL-Embedding-8B (own int8 weights) against the 2B",
+    "Task 14 item 4, `scripts/run_qwen8b.sh`. 5-seed mean logits, cutoff = max balanced accuracy on val pairs. Rule fixed before any result: the 8B counts "
+    "as better if its `_fb` val AUC is above the 2B `_fb` val AUC + 0.005.",
+    "## Rule (val)", (out / "decision.txt").read_text().strip(),
+    "## Val, balanced accuracy / ROC-AUC (no CIs, diagnostics)",
+    table(val, [m for m in ("qwen", "qwen_fb", "qwen8b", "qwen8b_fb") if m in val.index.get_level_values(0)],
+          lambda r: f"{r['bal']:.3f} / {r['auc']:.3f}", TIERS[:3]),
+    "## Test, balanced accuracy [95% CI, movies resampled]", table(test, mods, lambda r: ci(r, "bal"), TIERS),
+    "## Test, ROC-AUC [95% CI]", table(test, mods, lambda r: ci(r, "auc"), TIERS[:3]),
+    "## Test, paired differences against MLP Qwen 2B `_fb` (identical pairs), balanced accuracy",
+    table(test, diffs, lambda r: ci(r, "bal", "+"), TIERS[:3]),
+    "## Test, paired differences against MLP Qwen 2B `_fb`, ROC-AUC", table(test, diffs, lambda r: ci(r, "auc", "+"), TIERS[:3]),
+]
+(out / "qwen8b.md").write_text("\n\n".join(parts) + "\n")
+print(f"wrote {out / 'qwen8b.md'}")
+EOF
+      ;;
     *) echo "unknown step $step"; exit 1 ;;
   esac
 done

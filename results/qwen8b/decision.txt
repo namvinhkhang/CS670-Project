@@ -1,0 +1,1 @@
+PASS: 8B _fb val AUC 0.8440 vs 2B _fb 0.8292 + 0.005 (difference +0.0148); plain 8B 0.8353 vs 2B 0.8117
