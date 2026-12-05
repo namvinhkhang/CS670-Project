@@ -160,7 +160,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-04, after the Qwen3-VL-Embedding-8B run; headline now two models, task 15 open)
+## Status and plan (updated 2026-12-05, task 15 done: two headline models in report, poster, notes, README; not yet committed)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
@@ -219,8 +219,11 @@ Write-up DONE 2026-12-04 (tasks 0 to 14 complete): `results/task14/v3/task14.md`
 speaker notes rewritten. All checks pass (check_task12 on report, notes and poster text; check_task13). Open for the user: proposal doc and `proposal_numbers.py` still DINO v1; verify ref [15] (DINOv3).
 Qwen3-VL-Embedding-8B DONE 2026-12-04 (task 14 item 4, `run_qwen8b.sh`, `results/qwen8b/qwen8b.md`, NOTES "Qwen3-VL-Embedding-8B full run"): own int8 g32 features (`features/qwen8b/`,
 4096-d), val rule PASS (8B `_fb` 0.8440 vs 2B `_fb` 0.8292), test 8B `_fb` 0.762 / 0.842, +0.011 [+0.006, +0.015] over the 2B `_fb`. **Decided 2026-12-04: headline = TWO models,
-DINOv3+CLIP `_fb` and Qwen 8B `_fb`** (val 0.8463 / 0.8440, a tie). Task 15 (not started): test evaluation with `--ref qwen8b_fb` (the current one has the 2B `_fb` as reference, so no
-paired CI of the 8B against the VLMs or DINOv3+CLIP yet), three keyframes for the 8B, report / poster / notes / README on two headline models. Report and poster still name one model.
+DINOv3+CLIP `_fb` and Qwen 8B `_fb`** (val 0.8463 / 0.8440, a tie).
+Task 15 DONE 2026-12-05 (NOTES "Task 15", tables at the end of `results/qwen8b/qwen8b.md`): 8B `_fb` minus VLM 2B +0.023, minus VLM 4B +0.015 [+0.009, +0.022]; DINOv3+CLIP minus 8B +0.005
+[-0.000, +0.010] (tie). Three keyframes: 8B 0.775 / 0.855, +0.019 over the 4B, tie with DINOv3+CLIP (+0.004). User 2026-12-05: the reported ensemble uses the 8B (VLM 4B + Qwen 8B + DINOv3+CLIP):
+img_1 0.783 / 0.862, three keyframes 0.793 / 0.872. Report, poster, speaker notes, README on two headline models; slices, blackouts, retrieval, task 13 keep the 2B (stated). Not committed yet;
+the `qwen8b` archive group is stale (run `scripts/pack_preds.sh` when committing).
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -253,7 +256,9 @@ paired CI of the 8B against the VLMs or DINOv3+CLIP yet), three keyframes for th
   table `results/qwen8b_pilot/compare.md`); `install_llamacpp.sh build|download|serve` (Vulkan llama.cpp b12457 in `~/opt/llama.cpp`, built without the chat UI, + Q8_0 GGUF in `~/models/`; GGUF lost to own int8 g32, NOTES).
 - Qwen3-VL-Embedding-8B run: `int8_qwen.py` (shared int8 module: `Int8Linear`, `RamEmbedding`, `build`), `extract_features.py --int8-group 32 --splits train|val|test`, `run_qwen8b.sh
   xtrain | xval | train | decide | xtest | score | testeval | report` (test steps refuse to run unless `results/qwen8b/decision.txt` says PASS), `train_pair_mlp.py --eval-splits train val`
-  (test never scored) and `--score-saved` (rescore all pairs with the saved val-chosen weights).
+  (test never scored) and `--score-saved` (rescore all pairs with the saved val-chosen weights). `run_qwen8b.sh refeval` (task 15: 8B `_fb` as reference, test and val).
+- Task 15: `run_task15.sh x0train|x0val|x0test|x2train|x2val|x2test | mean | train | eval | ens` (8B keyframes 0/2 to `features_kf{0,2}/qwen8b`, mean to `features_kf3/qwen8b`, `_fb`
+  on three keyframes, kf3 table with the 8B, ensemble with the 8B via `further_c1.py` on the symlink root `results/qwen8b/root`); `make_figures.py --qwen8b <eval csv>` adds the 8B to Figure 2.
 - Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn, learning-curve subsets, with `--train-shots data/train_shots.csv` the all-train-shot pool; run after
   touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),

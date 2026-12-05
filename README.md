@@ -4,14 +4,14 @@ CS670 course project (UMass Amherst). Given two shots from one movie, decide whe
 Each shot is its middle keyframe, turned into a frozen DINOv3, CLIP or Qwen3-VL-Embedding feature, and a small MLP on
 order-free pair features predicts P(same scene). The analysis is the main deliverable: what makes it work, and what stops it.
 
-**Where things stand:** tasks 0 to 14 are done: pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
-human check, error analysis, follow-ups, the further analysis (section 6), the DINOv3 rerun and the write-up (`report/report.md`, poster).
+**Where things stand:** tasks 0 to 15 are done: pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
+human check, error analysis, follow-ups, the further analysis (section 6), the DINOv3 rerun, the Qwen3-VL-Embedding-8B run and the write-up (`report/report.md`, poster) on two headline models.
 Headline: two models that tie on validation AUC (0.8463 and 0.8440), decided 2026-12-04. The MLP on DINOv3+CLIP features reaches 0.767
 balanced accuracy and 0.845 ROC-AUC on the middle keyframe of the test movies, +0.028 [+0.021, +0.034] over the zero-shot Qwen3-VL-2B
 baseline (0.739 / 0.816) and far above random (0.50); with three keyframes per shot 0.779, +0.023 [+0.017, +0.029] over the zero-shot
-Qwen3-VL-4B shown the same three frames. The MLP on Qwen3-VL-Embedding-8B features (own int8 weights) reaches 0.762 / 0.842, +0.011
-[+0.006, +0.015] over the 2B embedding. Open (task 15): paired CIs of the 8B against the VLMs, the 8B on three keyframes, and the report
-and poster on two headline models (they still name DINOv3+CLIP alone).
+Qwen3-VL-4B shown the same three frames. The MLP on Qwen3-VL-Embedding-8B features (own int8 weights) reaches 0.762 / 0.842, +0.023
+[+0.017, +0.029] over the 2B VLM and +0.015 [+0.009, +0.022] over the 4B; with three keyframes 0.775, +0.019 [+0.013, +0.025] over the 4B.
+The two headline models tie on test as well (DINOv3+CLIP minus 8B: +0.005 [-0.000, +0.010] on one keyframe, +0.004 [+0.000, +0.008] on three).
 
 **Read first:** [section 2](#2-current-progress) for results, [section 6](#6-further-analysis-why-it-works-and-where-it-fails) for why,
 `results/task14/v3/task14.md` and `results/eval.md` for the full tables, `results/NOTES.md` for decisions and surprises, `tasks.md` for the task-by-task log.
@@ -102,7 +102,8 @@ three keyframes, paired differences). The DINO v1 versions of every table are in
 | MLP place features, `_fb` | 0.704 | 0.779 | |
 
 Against the zero-shot VLM 2B (paired on identical pairs, balanced accuracy): DINOv3+CLIP `_fb` +0.028 [+0.021, +0.034], and even plain DINOv3 is ahead
-(+0.011 [+0.004, +0.017]). Against the 4B: DINOv3+CLIP `_fb` +0.020 [+0.014, +0.026], Qwen `_fb` ties (+0.005 [-0.002, +0.011]).
+(+0.011 [+0.004, +0.017]). Against the 4B: DINOv3+CLIP `_fb` +0.020 [+0.014, +0.026], Qwen 8B `_fb` +0.015 [+0.009, +0.022], Qwen 2B `_fb` ties (+0.005 [-0.002, +0.011]).
+The two headline models tie: DINOv3+CLIP `_fb` minus Qwen 8B `_fb` +0.005 [-0.000, +0.010] (AUC +0.003 [-0.001, +0.006]); 8B-referenced tables at the end of `results/qwen8b/qwen8b.md`.
 DINOv3 against DINO v1 (`_fb`): +0.026 [+0.021, +0.031]. With DINO v1 the best models (Qwen `_fb` 0.751, DINO+CLIP `_fb` 0.746) passed the 2B VLM only narrowly.
 
 ### Results, three keyframes per shot (every scorer sees all three)
@@ -113,13 +114,15 @@ DINOv3 against DINO v1 (`_fb`): +0.026 [+0.021, +0.031]. With DINO v1 the best m
 | Cosine similarity, DINOv3 | 0.703 | 0.770 |
 | Zero-shot Qwen3-VL-4B-Instruct | 0.756 | 0.840 |
 | MLP CLIP full frame, `_fb` | 0.737 | 0.817 |
-| MLP Qwen embeddings, `_fb` | 0.762 | 0.841 |
+| MLP Qwen embeddings 2B, `_fb` | 0.762 | 0.841 |
+| **MLP Qwen3-VL-Embedding-8B, `_fb`** | **0.775** | **0.855** |
 | MLP DINOv3, `_fb` | 0.771 | 0.851 |
 | **MLP DINOv3+CLIP, `_fb`** | **0.779** | **0.856** |
-| Ensemble (VLM 4B + DINOv3+CLIP `_fb` + Qwen `_fb`, fitted on val) | 0.791 | 0.870 |
+| Ensemble (VLM 4B + DINOv3+CLIP `_fb` + Qwen 8B `_fb`, fitted on val) | 0.793 | 0.872 |
 
-DINOv3+CLIP `_fb` minus the VLM 4B: +0.023 [+0.017, +0.029]; ensemble +0.034 [+0.029, +0.039]. Three keyframes help every scorer by about the same
-amount (+0.008 to +0.015), so the ranking matches the one-keyframe table.
+Minus the VLM 4B: DINOv3+CLIP `_fb` +0.023 [+0.017, +0.029], Qwen 8B `_fb` +0.019 [+0.013, +0.025], ensemble +0.036 [+0.031, +0.042] (with the 2B embedding
+in place of the 8B the ensemble is 0.791, user choice 2026-12-05: the reported ensemble uses the 8B). Three keyframes help every scorer by about the same
+amount (+0.008 to +0.015; 8B +0.013), so the ranking matches the one-keyframe table.
 
 ### What we found
 
@@ -154,6 +157,8 @@ as better only if its `_fb` val AUC beats the 2B `_fb` by more than 0.005; test 
 It passed: 8B `_fb` val AUC 0.8440 against 0.8292 (+0.0148). On test (`results/qwen8b/qwen8b.md`) the 8B `_fb` is +0.011 [+0.006, +0.015] above the 2B `_fb`
 (AUC +0.015 [+0.011, +0.018]), clear on far negatives (+0.016 [+0.011, +0.021]) and borderline on neighbor negatives (+0.005 [-0.000, +0.011]). Without training
 the 8B cosine is already 0.704 against 0.670 for the 2B, so the features themselves are better. Full extraction: 2.5 h at 20 img/s for 183,305 frames.
+Task 15 (`scripts/run_task15.sh`, 2026-12-05): keyframes 0 and 2 extracted the same way, `_fb` on the mean of three, and the ensemble refit with the 8B.
+The 8B was not run on slices, blackouts, retrieval or the task 13 analyses (those use the 2B).
 
 ### Done and missing
 
@@ -173,14 +178,13 @@ the 8B cosine is already 0.704 against 0.670 for the 2B, so the features themsel
 | 13: further analysis (section 6) | done | `results/further_*.md` (readings in `further_*_readings.md`) |
 | 14: three keyframes for every headline scorer, VLM 4B, DINOv3 rerun of everything, D3 for more families, write-up and poster | done | `results/task14/v3/task14.md`, `report/report.md`, `poster/` |
 | 14, item 4: Qwen3-VL-Embedding-8B, own int8 | done (val rule passed) | `results/qwen8b/qwen8b.md`, `results/qwen8b_pilot/compare.md` |
-| 15: two headline models (8B-referenced evaluation, 8B on three keyframes, report and poster) | not started | `tasks.md` |
+| 15: two headline models (8B-referenced evaluation, 8B on three keyframes, ensemble with the 8B, report and poster) | done | `results/qwen8b/qwen8b.md`, `scripts/run_task15.sh`, `report/report.md`, `poster/` |
 
 ### Next steps
 
-1. **Task 15:** test evaluation with the 8B `_fb` as reference, the 8B on three keyframes, then the report, poster and notes on two headline models.
-2. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes, DINOv3 as the DINO family).
+1. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes, DINOv3 as the DINO family).
    `scripts/proposal_numbers.py` still carries DINO v1 numbers.
-3. **References:** verify reference [15] (DINOv3) in the report before submission.
+2. **References:** verify reference [15] (DINOv3) in the report before submission.
 
 ### Open questions
 
@@ -261,7 +265,7 @@ Not in git (ignored, see `.gitignore`): `frames/`, `annotation.v1/`, `place_feat
 | Follow-ups (task 11) | `run_task11.sh`, `story_slices.py`, `learning_curve.py`, `mean_keyframes.py`, `task11_report.py`, `clip_crop_area.py` |
 | Further analysis (task 13) | `further_common.py` plus one script per item (`further_a1.py` to `further_d3.py`, `further_d1_frames.py`), `run_task13.sh` (GPU steps), `check_task13.py` (every quoted number is in a table), `check_regions.py` (D3 masks) |
 | Three keyframes and DINOv3 (task 14) | `run_task14.sh`, `run_task14b.sh`, `task14_report.py`, `v3_shadow.py` (reruns the task 13 scripts on DINOv3 through a symlink root) |
-| Qwen3-VL-Embedding-8B | `int8_qwen.py` (own int8 weights), `qwen8b_pilot.py` (pilot and comparison), `install_llamacpp.sh` (Vulkan llama.cpp for the GGUF check), `run_qwen8b.sh` (extract, train, val rule, test) |
+| Qwen3-VL-Embedding-8B | `int8_qwen.py` (own int8 weights), `qwen8b_pilot.py` (pilot and comparison), `install_llamacpp.sh` (Vulkan llama.cpp for the GGUF check), `run_qwen8b.sh` (extract, train, val rule, test, 8B-referenced evaluation `refeval`), `run_task15.sh` (8B on three keyframes, ensemble with the 8B) |
 | Write-up | `make_figures.py`, `proposal_numbers.py`, `check_task12.py` (every number in the report traces to a results file), `make_poster_figures.py`, `build_poster.py` |
 | Housekeeping | `pack_preds.sh` (pack and upload prediction CSVs, see below), `selfcheck.py` (sampler rules, headline cells, trainer checks), `test_qwen_embed.py`, `test_qwen_instruct.py` (smoke tests) |
 

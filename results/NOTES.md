@@ -698,3 +698,17 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
 - User decision 2026-12-04: the headline becomes two models, DINOv3+CLIP `_fb` and Qwen3-VL-Embedding-8B `_fb` (val AUC 0.8463 and 0.8440, inside the 0.005 tie margin;
   the old rule would give the tie to the simpler DINOv3+CLIP). Task 15 holds the follow-through: test evaluation with the 8B as reference, three keyframes for the 8B
   (task 14 item 4 scope "if it wins"), and the report, poster, notes and README rewritten on two headline models. Until then the report and poster still name one model.
+
+## Task 15: two headline models (2026-12-05; `scripts/run_qwen8b.sh refeval`, `scripts/run_task15.sh`, tables at the end of `results/qwen8b/qwen8b.md`)
+
+- 8B as reference (test, img_1, model minus 8B `_fb`, balanced accuracy / AUC): VLM 2B -0.023 [-0.029, -0.017] / -0.027 [-0.031, -0.022], VLM 4B -0.015 [-0.022, -0.009] /
+  -0.011 [-0.015, -0.006], DINOv3+CLIP `_fb` +0.005 [-0.000, +0.010] / +0.003 [-0.001, +0.006] (tie; neighbor +0.006 [+0.001, +0.013]), DINOv3 `_fb` +0.001 [-0.005, +0.006].
+- Three keyframes for the 8B: `img_0` and `img_2` extracted as `img_1` (own int8 g32, 0.7 cap, 12.9 GB card total, 20 images/s), `_fb` on the mean of three (5 seeds, best val AUC 0.850
+  each). Test 0.775 / 0.855, +0.013 [+0.010, +0.015] over its img_1 (inside the +0.008 to +0.015 of the other scorers); minus VLM 4B +0.019 [+0.013, +0.025] / +0.014 [+0.009, +0.018];
+  DINOv3+CLIP `_fb` minus 8B +0.004 [+0.000, +0.008] (unrounded lower bound 0.0002, under the 0.005 margin) / AUC +0.002 [-0.001, +0.005]: a tie on three keyframes too.
+- Ensemble (user decision 2026-12-05): the reported ensemble swaps the 2B for the 8B (VLM 4B + Qwen 8B `_fb` + DINOv3+CLIP `_fb`, logistic regression on the VLM 4B's val pairs,
+  `further_c1.py` unchanged on the symlink root `results/qwen8b/root`, where `qwen_fb` = 8B and `dino*` = DINOv3). Test img_1 0.783 / 0.862, three keyframes 0.793 / 0.872, +0.036 over
+  the VLM 4B in both; over the 2B ensemble +0.002 (AUC CI clear of zero, balanced accuracy only on img_1). Error overlap with the 4B: 8B 0.449, DINOv3+CLIP 0.424.
+- Write-up on two headline models: report (abstract, method, Tables 2 and 3, ensemble, findings, limitations, reproducibility, ref [9]), poster (hero chart with the 8B and the 8B
+  ensemble, results bullets, Qwen 2B labels on the panels that still use it), speaker notes, README. Report Figure 2 adds the 8B (`make_figures.py --qwen8b`).
+- Not run with the 8B (stated in the report): slices, blackouts, retrieval, task 13 analyses, human check. Those keep the 2B.

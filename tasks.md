@@ -540,18 +540,30 @@ Order: dinov3 first (shortest) or kf3x; vlm0 and vlm2 need nothing else; kf3eval
       `retrieval_v3_vs_v1.md` (`retrieval_compare.py`, control row 0), task 13 on the symlink shadow root (`v3_shadow.py`, 13 tables in `v3/task13/`, `dino` = DINOv3 there),
       D3 reports (`results/task14/further_d3_{dinov3,clip_full}_fb_d3.md`, `v3/d3/`), `kf3eval` for DINO v1 (`results/task14/eval_kf3_*`) and DINOv3 (`v3/eval/eval_kf3_*`).
 
-## 15. Two headline models: DINOv3+CLIP `_fb` and Qwen3-VL-Embedding-8B `_fb` (decided 2026-12-04, user; not started)
+## 15. Two headline models: DINOv3+CLIP `_fb` and Qwen3-VL-Embedding-8B `_fb` (decided 2026-12-04, user; done 2026-12-05)
 
 **Why.** On val the 8B `_fb` (AUC 0.8440) is within the 0.005 tie margin of DINOv3+CLIP `_fb` (0.8463), and the user chose to name both as the headline
 instead of letting the tie go to the simpler model. The 8B test evaluation so far uses the 2B `_fb` as reference, so the 8B has no paired CI against the
 VLMs or DINOv3+CLIP yet (plain subtraction on test: 0.005 below DINOv3+CLIP `_fb`, 0.023 above the VLM 2B; `results/qwen8b/qwen8b.md`).
 
-- [ ] Rerun the test evaluation with the 8B as reference: `evaluate.py --ref qwen8b_fb --diff-all` with the VLM 2B, VLM 4B, DINOv3+CLIP `_fb`, DINOv3 `_fb`,
+- [x] Rerun the test evaluation with the 8B as reference: `evaluate.py --ref qwen8b_fb --diff-all` with the VLM 2B, VLM 4B, DINOv3+CLIP `_fb`, DINOv3 `_fb`,
       Qwen 2B `_fb`, the plain 8B and both cosines (paired CIs on identical pairs, all slices). Val diagnostics with the same reference.
-- [ ] Three keyframes for the 8B (task 14 item 4 scope, "plus three keyframes if it wins"): extract `img_0` and `img_2` with `--int8-group 32 --keyframe`
+  Done 2026-12-05 (`run_qwen8b.sh refeval`, `results/qwen8b/eval_{test,val}_ref8b.csv`, tables at the end of `results/qwen8b/qwen8b.md`). Test, model minus 8B `_fb`, balanced accuracy / AUC:
+  VLM 2B -0.023 [-0.029, -0.017] / -0.027 [-0.031, -0.022], VLM 4B -0.015 [-0.022, -0.009] / -0.011 [-0.015, -0.006]: the 8B beats both VLMs. DINOv3+CLIP `_fb` +0.005 [-0.000, +0.010] /
+  +0.003 [-0.001, +0.006], a tie (only neighbor clears zero, +0.006 [+0.001, +0.013]); DINOv3 `_fb` +0.001 [-0.005, +0.006], tie. Val shows the same order (8B `_fb` 0.763 / 0.844, DINOv3+CLIP `_fb` 0.767 / 0.846).
+- [x] Three keyframes for the 8B (task 14 item 4 scope, "plus three keyframes if it wins"): extract `img_0` and `img_2` with `--int8-group 32 --keyframe`
       (about 2.6 h each), `_fb` on the mean of three, add it to the three-keyframe table against the VLM 4B; decide with the user whether the ensemble gets the 8B.
-- [ ] Write-up: report (`report/report.md` tables 2 and 3, abstract, conclusion), poster, speaker notes and README name both headline models; rerun
+  Done 2026-12-05 (`scripts/run_task15.sh`, `features_kf{0,2,3}/qwen8b`, 20 images/s, `results/qwen8b/eval_kf3_{test,test_ref8b,val}.csv`, tables at the end of `qwen8b.md`). Test, three keyframes:
+  8B `_fb` 0.775 / 0.855 (img_1 0.762 / 0.842), +0.019 [+0.013, +0.025] balanced accuracy and +0.014 [+0.009, +0.018] AUC over the VLM 4B. DINOv3+CLIP `_fb` minus 8B `_fb`: +0.004 [+0.000, +0.008]
+  (unrounded lower bound 0.0002) / AUC +0.002 [-0.001, +0.005], a tie under the 0.005 margin; the 8B beats Qwen 2B `_fb` by 0.012 [0.008, 0.017]. Ensemble (VLM 4B + Qwen 2B `_fb` + DINOv3+CLIP `_fb`) is 0.016 [0.012, 0.020] above the 8B. Val: 8B 0.775 / 0.855, DINOv3+CLIP 0.776 / 0.857.
+  Ensemble (user, 2026-12-05): the reported ensemble swaps the 2B for the 8B (`run_task15.sh ens`, further_c1.py on `results/qwen8b/root`, `eval_ens8b_{img1,kf3}_test.csv`). Test, VLM 4B + Qwen 8B `_fb` +
+  DINOv3+CLIP `_fb`: img_1 0.783 / 0.862, three keyframes 0.793 / 0.872; +0.036 over the VLM 4B in both; 2B ensemble minus 8B ensemble -0.002 [-0.005, -0.000] / AUC -0.002 [-0.003, -0.001] (img_1),
+  -0.002 [-0.005, +0.001] / -0.002 [-0.003, -0.001] (three keyframes): a small gain, AUC clear, balanced accuracy only on img_1.
+- [x] Write-up: report (`report/report.md` tables 2 and 3, abstract, conclusion), poster, speaker notes and README name both headline models; rerun
       `make_figures.py`, `make_poster_figures.py`, `build_poster.py` and `check_task12.py` on report, notes and poster text.
+  Done 2026-12-05: report (abstract, method incl. the 8B rule and tie, Tables 2 and 3 with the 8B and the 8B ensemble, findings, limitations, reproducibility, ref [9]), Figure 2 with the 8B
+  (`make_figures.py --qwen8b results/qwen8b/eval_test_ref8b.csv`), poster hero chart (8B row, 8B ensemble) and bullets (one page, 494 words), speaker notes (incl. "why two headline models"),
+  README. `check_task12.py` passes on report, speaker notes, poster text and README; every new CI triple traced to its table row. Slices, blackouts and retrieval keep the 2B (stated).
 
 ## Needs the user
 
