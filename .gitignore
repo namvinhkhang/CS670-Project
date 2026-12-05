@@ -49,3 +49,5 @@ results/qwen8b_pilot/*.npy
 /results/qwen8b/preds_*
 /results/qwen8b/curves_*
 /results/qwen8b/model_*
+/results/qwen8b/root/
+/results/qwen8b/ens/preds_*

@@ -10,6 +10,7 @@
 #   xtest    extract the test shots (37,430 frames, about 0.5 h), only after PASS
 #   score    rescore every pair with the saved val-chosen weights (no retraining) and write the cosine baselines, only after PASS
 #   testeval evaluate.py on test with paired differences against the 2B `_fb`, only after PASS
+#   refeval  task 15: test and val evaluation with the 8B `_fb` as reference (paired CIs against the VLMs, DINOv3+CLIP `_fb` and the rest)
 #   report   val and test tables -> results/qwen8b/qwen8b.md (the cells NOTES and the README quote)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -71,6 +72,14 @@ EOF
         "qwen=results/preds_qwen_?.csv" "qwen8b=$OUT/preds_qwen8b_?.csv" "qwen_cos=$OUT/preds_base_qwen_cos.csv" \
         "qwen8b_cos=$OUT/preds_base_qwen8b_cos.csv" "vlm=results/preds_base_vlm.csv" "dinov3_clip_fb=results/task14/preds_dinov3_clip_fb_?.csv" \
         --ref qwen_fb --diff-all --out "$OUT/eval_test.csv" ;;
+    refeval)  # task 15: the 8B `_fb` as reference, paired CIs against the VLMs and the other headline scorers; val diagnostics with the same set
+      passed
+      REF=("qwen8b_fb=$OUT/preds_qwen8b_fb_?.csv" "vlm=results/preds_base_vlm.csv" "vlm4b=results/preds_base_vlm4b.csv"
+           "dinov3_clip_fb=results/task14/preds_dinov3_clip_fb_?.csv" "dinov3_fb=results/task14/preds_dinov3_fb_?.csv"
+           "qwen_fb=results/preds_qwen_fb_?.csv" "qwen8b=$OUT/preds_qwen8b_?.csv" "qwen8b_cos=$OUT/preds_base_qwen8b_cos.csv"
+           "dinov3_cos=results/task14/preds_base_dinov3_cos.csv")
+      "$PY" -I scripts/evaluate.py "${EVAL[@]}" --models "${REF[@]}" --ref qwen8b_fb --diff-all --out "$OUT/eval_test_ref8b.csv"
+      "$PY" -I scripts/evaluate.py "${EVAL[@]}" --models "${REF[@]}" --ref qwen8b_fb --split val --boot 0 --out "$OUT/eval_val_ref8b.csv" ;;
     report)
       "$PY" -I - "$OUT" <<'EOF'
 import sys
@@ -116,6 +125,73 @@ parts = [
     table(test, diffs, lambda r: ci(r, "bal", "+"), TIERS[:3]),
     "## Test, paired differences against MLP Qwen 2B `_fb`, ROC-AUC", table(test, diffs, lambda r: ci(r, "auc", "+"), TIERS[:3]),
 ]
+ref = out / "eval_test_ref8b.csv"
+if ref.exists():  # task 15 (refeval step): the 8B `_fb` as reference
+    rt = pd.read_csv(ref).set_index(["model", "slice"])
+    rv = pd.read_csv(out / "eval_val_ref8b.csv").set_index(["model", "slice"])
+    LABEL.update({"vlm4b": "zero-shot VLM 4B", "dinov3_fb": "MLP DINOv3 `_fb`", "dinov3_cos": "DINOv3 cosine"})
+    rmods = [m for m in dict.fromkeys(rt.index.get_level_values(0)) if not m.startswith("diff_")]
+    rdiffs = [m for m in dict.fromkeys(rt.index.get_level_values(0)) if m.startswith("diff_")]
+    parts += [
+        "# Task 15: the 8B `_fb` as reference (`run_qwen8b.sh refeval`)",
+        "## Val, balanced accuracy / ROC-AUC (no CIs, diagnostics; VLM rows on their val subsample)",
+        table(rv, rmods, lambda r: f"{r['bal']:.3f} / {r['auc']:.3f}", TIERS[:3]),
+        "## Test, balanced accuracy [95% CI]", table(rt, rmods, lambda r: ci(r, "bal"), TIERS),
+        "## Test, ROC-AUC [95% CI]", table(rt, rmods, lambda r: ci(r, "auc"), TIERS[:3]),
+        "## Test, paired differences: model minus MLP Qwen 8B `_fb` (identical pairs), balanced accuracy",
+        table(rt, rdiffs, lambda r: ci(r, "bal", "+"), TIERS[:3]),
+        "## Test, paired differences: model minus MLP Qwen 8B `_fb`, ROC-AUC", table(rt, rdiffs, lambda r: ci(r, "auc", "+"), TIERS[:3]),
+    ]
+kf = out / "eval_kf3_test.csv"
+if kf.exists():  # task 15 (run_task15.sh eval): the 8B on three keyframes, in the task 14 three-keyframe set
+    kt = pd.read_csv(kf).set_index(["model", "slice"])
+    kv = pd.read_csv(out / "eval_kf3_val.csv").set_index(["model", "slice"])
+    k8 = pd.read_csv(out / "eval_kf3_test_ref8b.csv").set_index(["model", "slice"])
+    names = {"qwen8b_fb_kf3": "MLP Qwen 8B `_fb`", "vlm4b_kf3": "zero-shot VLM 4B", "dinov3_clip_fb_kf3": "MLP DINOv3+CLIP `_fb`",
+             "dinov3_fb_kf3": "MLP DINOv3 `_fb`", "qwen_fb_kf3": "MLP Qwen 2B `_fb`", "clip_full_fb_kf3": "MLP CLIP full `_fb`",
+             "dinov3_cos_kf3": "DINOv3 cosine", "hist_kf3": "histogram", "ens3_vlm4b_kf3": "ensemble (VLM 4B + Qwen 2B `_fb` + DINOv3+CLIP `_fb`)"}
+    LABEL.update(names)
+    kmods = [m for m in names if (m, "all") in kt.index]
+    kd = [m for m in dict.fromkeys(kt.index.get_level_values(0)) if m.startswith("diff_")]
+    kd8 = [m for m in dict.fromkeys(k8.index.get_level_values(0)) if m.startswith("diff_")]
+    parts += [
+        "# Task 15: three keyframes per shot, the 8B added (`run_task15.sh`)",
+        "Every scorer on all three keyframes (feature models: mean of the three normalized features; VLM 4B and histogram: mean score). Same rules.",
+        "## Val, balanced accuracy / ROC-AUC (diagnostics)", table(kv, kmods, lambda r: f"{r['bal']:.3f} / {r['auc']:.3f}", TIERS[:3]),
+        "## Test, balanced accuracy [95% CI]", table(kt, kmods, lambda r: ci(r, "bal"), TIERS),
+        "## Test, ROC-AUC [95% CI]", table(kt, kmods, lambda r: ci(r, "auc"), TIERS[:3]),
+        "## Test, paired differences: model minus VLM 4B (three keyframes), balanced accuracy", table(kt, kd, lambda r: ci(r, "bal", "+"), TIERS[:3]),
+        "## Test, paired differences: model minus VLM 4B, ROC-AUC", table(kt, kd, lambda r: ci(r, "auc", "+"), TIERS[:3]),
+        "## Test, paired differences: model minus MLP Qwen 8B `_fb` (three keyframes), balanced accuracy", table(k8, kd8, lambda r: ci(r, "bal", "+"), TIERS[:3]),
+        "## Test, paired differences: model minus MLP Qwen 8B `_fb`, ROC-AUC", table(k8, kd8, lambda r: ci(r, "auc", "+"), TIERS[:3]),
+    ]
+for k, title in (("img1", "one keyframe (img_1)"), ("kf3", "three keyframes")):
+    f = out / f"eval_ens8b_{k}_test.csv"
+    if not f.exists():
+        continue  # task 15 ens step (run_task15.sh ens): the reported ensemble with the 8B in place of the 2B (user, 2026-12-05)
+    et = pd.read_csv(f).set_index(["model", "slice"])
+    LABEL.update({"ens3_8b": "ensemble VLM 4B + Qwen 8B `_fb` + DINOv3+CLIP `_fb`", "ens3_2b": "ensemble VLM 4B + Qwen 2B `_fb` + DINOv3+CLIP `_fb`"})
+    emods = [m for m in ("ens3_8b", "ens3_2b", "vlm4b") if (m, "all") in et.index]
+    ed = [m for m in dict.fromkeys(et.index.get_level_values(0)) if m.startswith("diff_")]
+    parts += [
+        f"# Task 15: ensemble with the 8B, {title} (logistic regression on the VLM 4B's val pairs, `results/qwen8b/ens/`)",
+        "## Test, balanced accuracy [95% CI]", table(et, emods, lambda r: ci(r, "bal"), TIERS[:3]),
+        "## Test, ROC-AUC [95% CI]", table(et, emods, lambda r: ci(r, "auc"), TIERS[:3]),
+        "## Test, paired differences: model minus the 8B ensemble, balanced accuracy / ROC-AUC",
+        table(et, ed, lambda r: f"{ci(r, 'bal', '+')} / {ci(r, 'auc', '+')}", TIERS[:3]),
+    ]
+    vf = out / f"eval_ens8b_{k}_val.csv"
+    if vf.exists():
+        ev_ = pd.read_csv(vf).set_index(["model", "slice"])
+        parts += [f"## Val, {title}, balanced accuracy / ROC-AUC (diagnostics, the VLM 4B's val pairs)",
+                  table(ev_, ["ens3_8b", "ens3_2b"], lambda r: f"{r['bal']:.3f} / {r['auc']:.3f}", TIERS[:3])]
+gain = out / "eval_kf_qwen8b_fb_test.csv"
+if gain.exists():  # task 15: one against three keyframes for the 8B `_fb` (run_task15.sh eval)
+    gt = pd.read_csv(gain).set_index(["model", "slice"])
+    LABEL.update({"one": "8B `_fb`, img_1", "three": "8B `_fb`, three keyframes", "diff_three_minus_one": "three minus one (paired)"})
+    parts += ["# Task 15: MLP Qwen 8B `_fb`, one against three keyframes (test)",
+              table(gt, ["one", "three", "diff_three_minus_one"],
+                    lambda r: f"{ci(r, 'bal', '+' if r.name[0].startswith('diff') else '')} / {ci(r, 'auc', '+' if r.name[0].startswith('diff') else '')}", TIERS[:3])]
 (out / "qwen8b.md").write_text("\n\n".join(parts) + "\n")
 print(f"wrote {out / 'qwen8b.md'}")
 EOF
