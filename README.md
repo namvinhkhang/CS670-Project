@@ -6,10 +6,12 @@ order-free pair features predicts P(same scene). The analysis is the main delive
 
 **Where things stand:** tasks 0 to 14 are done: pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
 human check, error analysis, follow-ups, the further analysis (section 6), the DINOv3 rerun and the write-up (`report/report.md`, poster).
-Headline model (chosen by validation AUC): MLP on DINOv3+CLIP features, test 0.767 balanced accuracy and 0.845 ROC-AUC on the middle
-keyframe, +0.028 [+0.021, +0.034] over the zero-shot Qwen3-VL-2B baseline (0.739 / 0.816) and far above random (0.50). With three
-keyframes per shot it reaches 0.779, +0.023 [+0.017, +0.029] over the zero-shot Qwen3-VL-4B shown the same three frames.
-In progress: Qwen3-VL-Embedding-8B as one more feature family (own int8 weights, section 2).
+Headline: two models that tie on validation AUC (0.8463 and 0.8440), decided 2026-12-04. The MLP on DINOv3+CLIP features reaches 0.767
+balanced accuracy and 0.845 ROC-AUC on the middle keyframe of the test movies, +0.028 [+0.021, +0.034] over the zero-shot Qwen3-VL-2B
+baseline (0.739 / 0.816) and far above random (0.50); with three keyframes per shot 0.779, +0.023 [+0.017, +0.029] over the zero-shot
+Qwen3-VL-4B shown the same three frames. The MLP on Qwen3-VL-Embedding-8B features (own int8 weights) reaches 0.762 / 0.842, +0.011
+[+0.006, +0.015] over the 2B embedding. Open (task 15): paired CIs of the 8B against the VLMs, the 8B on three keyframes, and the report
+and poster on two headline models (they still name DINOv3+CLIP alone).
 
 **Read first:** [section 2](#2-current-progress) for results, [section 6](#6-further-analysis-why-it-works-and-where-it-fails) for why,
 `results/task14/v3/task14.md` and `results/eval.md` for the full tables, `results/NOTES.md` for decisions and surprises, `tasks.md` for the task-by-task log.
@@ -93,8 +95,10 @@ three keyframes, paired differences). The DINO v1 versions of every table are in
 | MLP on place features (plain) | 0.703 | 0.775 | only 98 movies, own pairs |
 | MLP DINOv3, `_fb` | 0.763 | 0.840 | fresh train pairs + noise 0.5 |
 | MLP CLIP, `_fb` | 0.700 | 0.773 | |
-| **MLP DINOv3+CLIP, `_fb`** | **0.767** | **0.845** | headline (highest val AUC, 0.846) |
+| **MLP DINOv3+CLIP, `_fb`** | **0.767** | **0.845** | headline (val AUC 0.846) |
 | MLP Qwen embeddings, `_fb` | 0.751 | 0.828 | |
+| MLP on Qwen3-VL-Embedding-8B (plain) | 0.754 | 0.834 | own int8 weights, `results/qwen8b/qwen8b.md` |
+| **MLP Qwen3-VL-Embedding-8B, `_fb`** | **0.762** | **0.842** | headline (val AUC 0.844, a tie) |
 | MLP place features, `_fb` | 0.704 | 0.779 | |
 
 Against the zero-shot VLM 2B (paired on identical pairs, balanced accuracy): DINOv3+CLIP `_fb` +0.028 [+0.021, +0.034], and even plain DINOv3 is ahead
@@ -141,12 +145,15 @@ Slice numbers below come from the DINO v1 evaluation (`results/eval.md`); the DI
   50% resolution changes nothing; fresh pairs from all train shots add only +0.002 to +0.003 AUC.
 - **Place features lose to a strong generic encoder:** trained on the same 60 movies, DINOv3 beats the provided place features by +0.032 [+0.020, +0.043] (`_fb`). With DINO v1 this was a tie.
 
-### Qwen3-VL-Embedding-8B (in progress)
+### Qwen3-VL-Embedding-8B
 
 The 8B does not fit next to the desktop in bf16 (15.2 GiB of weights on a 16 GB card), so it runs with our own int8 weights (W8A16, one scale per 32 input
 columns). Pilot on 510 frames (`results/qwen8b_pilot/compare.md`): cosine 0.99872 to the exact bf16 model, inside the bf16 batch noise in the tails, at 19.5 img/s.
 The published GGUF Q8_0 through llama.cpp (Vulkan) was worse and slower (0.99553, 8.9 img/s). Rule written before any result (`tasks.md` task 14): the 8B counts
 as better only if its `_fb` val AUC beats the 2B `_fb` by more than 0.005; test features are extracted only after that (`scripts/run_qwen8b.sh`).
+It passed: 8B `_fb` val AUC 0.8440 against 0.8292 (+0.0148). On test (`results/qwen8b/qwen8b.md`) the 8B `_fb` is +0.011 [+0.006, +0.015] above the 2B `_fb`
+(AUC +0.015 [+0.011, +0.018]), clear on far negatives (+0.016 [+0.011, +0.021]) and borderline on neighbor negatives (+0.005 [-0.000, +0.011]). Without training
+the 8B cosine is already 0.704 against 0.670 for the 2B, so the features themselves are better. Full extraction: 2.5 h at 20 img/s for 183,305 frames.
 
 ### Done and missing
 
@@ -165,11 +172,12 @@ as better only if its `_fb` val AUC beats the 2B `_fb` by more than 0.005; test 
 | 12: final figures, numbers for the proposal, base report | done | `report/report.md`, `report/figures/`, `results/proposal_numbers.md` |
 | 13: further analysis (section 6) | done | `results/further_*.md` (readings in `further_*_readings.md`) |
 | 14: three keyframes for every headline scorer, VLM 4B, DINOv3 rerun of everything, D3 for more families, write-up and poster | done | `results/task14/v3/task14.md`, `report/report.md`, `poster/` |
-| 14, item 4: Qwen3-VL-Embedding-8B, own int8 | pilot done, full run in progress | `results/qwen8b_pilot/compare.md`, `results/qwen8b/` |
+| 14, item 4: Qwen3-VL-Embedding-8B, own int8 | done (val rule passed) | `results/qwen8b/qwen8b.md`, `results/qwen8b_pilot/compare.md` |
+| 15: two headline models (8B-referenced evaluation, 8B on three keyframes, report and poster) | not started | `tasks.md` |
 
 ### Next steps
 
-1. **8B run:** finish the train and val extraction, train, apply the val rule; test only if it passes.
+1. **Task 15:** test evaluation with the 8B `_fb` as reference, the 8B on three keyframes, then the report, poster and notes on two headline models.
 2. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes, DINOv3 as the DINO family).
    `scripts/proposal_numbers.py` still carries DINO v1 numbers.
 3. **References:** verify reference [15] (DINOv3) in the report before submission.
@@ -204,6 +212,7 @@ The order follows `tasks.md`. Each line says what was done and the reason. Detai
 - *Fallbacks for overfitting (`_fb`, `_fbc`):* the MLP memorizes train movies, so we tried feature noise, fresh train pairs each epoch, and per-movie centering, screened on DINO by validation AUC. `_fb` (fresh pairs + noise) is the final setting. `_fbc` also centers per movie using unlabeled test-movie shots, so it is transductive and reported only as an ablation.
 - *DINOv3 replaced DINO v1 by a rule fixed in advance* (task 14): DINOv3 `_fb` had to beat DINO v1 `_fb` on val AUC by more than 0.005; it did (0.840 against 0.817), so every DINO experiment was rerun with DINOv3 at the frozen settings.
 - *Headline model by a fixed rule:* highest val AUC, a tie within 0.005 goes to the simpler model. DINOv3+CLIP `_fb` (0.846) against DINOv3 `_fb` (0.840) and Qwen `_fb` (0.829).
+  The 8B `_fb` (0.844) then tied DINOv3+CLIP `_fb`; instead of giving the tie to the simpler model, the owner chose to name both as the headline (2026-12-04).
 
 **Evaluation**
 - *Sliced evaluation:* tier, gap inside the scene, scene length, color similarity, near-identical negatives, shot scale, people count. The aim is to show *where* it fails, not only the overall number.
@@ -272,7 +281,7 @@ Not in git (ignored, see `.gitignore`): `frames/`, `annotation.v1/`, `place_feat
 | Retrieval | `retrieval.md`, `retrieval_scene.md`, `retrieval_failures/`; DINOv3 in `task14/v3/retrieval_v3.md`, `retrieval_v3_vs_v1.md` |
 | Error analysis | `error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
 | Task 11 follow-ups | `task11.md` (tables with readings), `learning_curve.csv`, `task11/eval_*.csv` |
-| Qwen3-VL-Embedding-8B | `qwen8b_pilot/compare.md` (int8 against bf16 and GGUF), `qwen8b/` (full run: `eval_val.csv`, `decision.txt`) |
+| Qwen3-VL-Embedding-8B | `qwen8b_pilot/compare.md` (int8 against bf16 and GGUF), `qwen8b/qwen8b.md` (full run: val rule and test tables, from `eval_val.csv`, `eval_test.csv`, `decision.txt`) |
 | Report and its numbers | `../report/report.md`, `proposal_numbers.md` |
 | Raw per-pair predictions | not in git: `preds_*.csv`, `task8*/`, `task9/`, `task11/`, `task13/`, `task14/` preds and curves (restore with `scripts/pack_preds.sh unpack`) |
 
