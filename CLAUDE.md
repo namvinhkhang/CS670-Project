@@ -73,7 +73,7 @@ Shot 0 is often black.
   GPU job: `/home/jerry/miniconda3/envs/movienet/bin/python -I -c "import torch;print(torch.__version__)"` prints `2.11.0+rocm7.13.0`.
   (The user also updated `linux-omarchy` 7.2.15-1 to 7.2.15-4 the same day. `conda activate` is not needed with the full path.)
 - GPU memory: UPDATED 2026-12-03, the user allows raising the 50% cap when a job needs it, as long as TOTAL VRAM (`rocm-smi --showmeminfo vram`, desktop
-  included) stays well below 16 GB; check it during the pilot, and run no second GPU job next to a raised-cap one (Qwen3-VL-4B at 0.75: 13.0 GB total).
+  included) stays well below 16 GB; check it during the pilot, and run no second GPU job next to a raised-cap one (Qwen3-VL-4B at 0.75: 13.0 GB total; Embedding-8B int8 at 0.7: 13.5 GB total).
   Earlier rule, still the default: the user's limit is 10 to 12 GB of the 16 GB (a full card crashed the GPU twice before this). `prepare()` in
   `scripts/train_pair_mlp.py` caps PyTorch at 50% (`torch.cuda.set_per_process_memory_fraction(0.5)`, about 8 GiB). MLP training
   peaks at 2.2 GiB. Any NEW GPU script (task 8 blackout re-extraction, detector) must set the same cap and be tried on a few
@@ -160,7 +160,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-04, after the task 14 write-up)
+## Status and plan (updated 2026-12-04, after the Qwen3-VL-Embedding-8B run; headline now two models, task 15 open)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
@@ -217,6 +217,10 @@ Poster decided 2026-12-04: LANDSCAPE 36 x 24 in, hero chart = all scorers on thr
 Write-up DONE 2026-12-04 (tasks 0 to 14 complete): `results/task14/v3/task14.md` + `eval_{before,after}_v3.md` + `eval_det_slices_v3.md` (readings), `report/report.md` rewritten on DINOv3
 (Table 2 img_1, Table 3 three keyframes, Table 4 retrieval), report figures with `make_figures.py --dino dinov3`, poster rebuilt landscape (three columns, exactly one 36 x 24 page, 529 words),
 speaker notes rewritten. All checks pass (check_task12 on report, notes and poster text; check_task13). Open for the user: proposal doc and `proposal_numbers.py` still DINO v1; verify ref [15] (DINOv3).
+Qwen3-VL-Embedding-8B DONE 2026-12-04 (task 14 item 4, `run_qwen8b.sh`, `results/qwen8b/qwen8b.md`, NOTES "Qwen3-VL-Embedding-8B full run"): own int8 g32 features (`features/qwen8b/`,
+4096-d), val rule PASS (8B `_fb` 0.8440 vs 2B `_fb` 0.8292), test 8B `_fb` 0.762 / 0.842, +0.011 [+0.006, +0.015] over the 2B `_fb`. **Decided 2026-12-04: headline = TWO models,
+DINOv3+CLIP `_fb` and Qwen 8B `_fb`** (val 0.8463 / 0.8440, a tie). Task 15 (not started): test evaluation with `--ref qwen8b_fb` (the current one has the 2B `_fb` as reference, so no
+paired CI of the 8B against the VLMs or DINOv3+CLIP yet), three keyframes for the 8B, report / poster / notes / README on two headline models. Report and poster still name one model.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
@@ -247,6 +251,9 @@ speaker notes rewritten. All checks pass (check_task12 on report, notes and post
   in readings, NOTES and tasks.md task 13 sections is in a generated table). New flags: `train_pair_mlp.py --channels product|diff|both`, `extract_features.py --gray`.
 - Qwen3-VL-Embedding-8B pilot: `qwen8b_pilot.py ref|int8|gguf|compare` (exact bf16 reference with RAM offload, own W8A16 int8 with `--group-sizes`, llama.cpp client,
   table `results/qwen8b_pilot/compare.md`); `install_llamacpp.sh build|download|serve` (Vulkan llama.cpp b12457 in `~/opt/llama.cpp`, built without the chat UI, + Q8_0 GGUF in `~/models/`; GGUF lost to own int8 g32, NOTES).
+- Qwen3-VL-Embedding-8B run: `int8_qwen.py` (shared int8 module: `Int8Linear`, `RamEmbedding`, `build`), `extract_features.py --int8-group 32 --splits train|val|test`, `run_qwen8b.sh
+  xtrain | xval | train | decide | xtest | score | testeval | report` (test steps refuse to run unless `results/qwen8b/decision.txt` says PASS), `train_pair_mlp.py --eval-splits train val`
+  (test never scored) and `--score-saved` (rescore all pairs with the saved val-chosen weights).
 - Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn, learning-curve subsets, with `--train-shots data/train_shots.csv` the all-train-shot pool; run after
   touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
@@ -298,7 +305,7 @@ speaker notes rewritten. All checks pass (check_task12 on report, notes and post
 - accelerate wraps `.to` on each offloaded model INSTANCE and raises, so a class-level `.to` patch is shadowed: `extract_features.py --gpu-gib` crashed for Qwen until
   the patch moved onto the loaded instance (2026-12-04). Try an untested code path on a tiny input before a long run.
 - Quantized checkpoints on Hugging Face (compressed-tensors FP8, W8A16, W8A8) expand to bf16 in transformers on ROCm and save no VRAM; quantize in-house
-  (`qwen8b_pilot.py`, `_Int8Linear`) and keep the weights int8 in memory. Switching quantization variants in one process fragments the allocator (OOM at the cap): one variant per process.
+  (`int8_qwen.py`, `Int8Linear`) and keep the weights int8 in memory. Switching quantization variants in one process fragments the allocator (OOM at the cap): one variant per process.
 
 ## Source of truth
 
