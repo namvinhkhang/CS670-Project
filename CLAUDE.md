@@ -160,7 +160,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-05, task 15 done: two headline models in report, poster, notes, README; not yet committed)
+## Status and plan (updated 2026-12-05, task 15 done and committed: two headline models in report, poster, notes, README)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
@@ -222,8 +222,8 @@ Qwen3-VL-Embedding-8B DONE 2026-12-04 (task 14 item 4, `run_qwen8b.sh`, `results
 DINOv3+CLIP `_fb` and Qwen 8B `_fb`** (val 0.8463 / 0.8440, a tie).
 Task 15 DONE 2026-12-05 (NOTES "Task 15", tables at the end of `results/qwen8b/qwen8b.md`): 8B `_fb` minus VLM 2B +0.023, minus VLM 4B +0.015 [+0.009, +0.022]; DINOv3+CLIP minus 8B +0.005
 [-0.000, +0.010] (tie). Three keyframes: 8B 0.775 / 0.855, +0.019 over the 4B, tie with DINOv3+CLIP (+0.004). User 2026-12-05: the reported ensemble uses the 8B (VLM 4B + Qwen 8B + DINOv3+CLIP):
-img_1 0.783 / 0.862, three keyframes 0.793 / 0.872. Report, poster, speaker notes, README on two headline models; slices, blackouts, retrieval, task 13 keep the 2B (stated). Not committed yet;
-the `qwen8b` archive group is stale (run `scripts/pack_preds.sh` when committing).
+img_1 0.783 / 0.862, three keyframes 0.793 / 0.872. Report, poster, speaker notes, README on two headline models; slices, blackouts, retrieval, task 13 keep the 2B (stated). Committed and pushed (c57eea7..);
+`qwen8b` archive group uploaded.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
