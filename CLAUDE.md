@@ -161,7 +161,7 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Do not guess about a crash or a result: read the journal (`journalctl -b -1`), the logs and the files first, then say what is
   known and what is not.
 
-## Status and plan (updated 2026-12-05, task 15 done and committed: two headline models in report, poster, notes, README)
+## Status and plan (updated 2026-12-06, task 16 run and written into report, poster, notes, README; uncommitted)
 
 Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
@@ -223,10 +223,10 @@ Qwen3-VL-Embedding-8B DONE 2026-12-04 (task 14 item 4, `run_qwen8b.sh`, `results
 DINOv3+CLIP `_fb` and Qwen 8B `_fb`** (val 0.8463 / 0.8440, a tie).
 Task 15 DONE 2026-12-05 (NOTES "Task 15", tables at the end of `results/qwen8b/qwen8b.md`): 8B `_fb` minus VLM 2B +0.023, minus VLM 4B +0.015 [+0.009, +0.022]; DINOv3+CLIP minus 8B +0.005
 [-0.000, +0.010] (tie). Three keyframes: 8B 0.775 / 0.855, +0.019 over the 4B, tie with DINOv3+CLIP (+0.004). User 2026-12-05: the reported ensemble uses the 8B (VLM 4B + Qwen 8B + DINOv3+CLIP):
-img_1 0.783 / 0.862, three keyframes 0.793 / 0.872. Report, poster, speaker notes, README on two headline models; slices, blackouts, retrieval, task 13 keep the 2B (stated). Committed and pushed (c57eea7..);
+img_1 0.783 / 0.862, three keyframes 0.793 / 0.872. Report, poster, speaker notes, README on two headline models (slices, blackouts, retrieval, task 13 carried the 2B until task 16, which added the 8B beside it). Committed and pushed (c57eea7..);
 `qwen8b` archive group uploaded.
-Task 16 NOTED 2026-12-05 (not run): the 8B through every 2B analysis (centering, blackout, learning curve, all train shots, channels, retrieval, story, color lure, task 13,
-human check), about 11 h extraction + 2 h training, VRAM band 14.0 to 14.5 GB total. Plan and costs in `tasks.md` task 16.
+Task 16 DONE 2026-12-06 (NOTES "Task 16", `results/qwen8b/t16/`, `results/qwen8b/task13/`, `run_task16.sh`, `run_task16b.sh`, `run_task16c.sh`): the 8B went through slices, centering, channels, learning curve, story, color lure, task 13 (A1 to B3, C2, D1, D2), person blackout with the moved-mask control, all train shots, human check and retrieval. Same patterns as the 2B; retrained blackout person minus shift AUC +0.009 [+0.004, +0.015] (`_fb`); retrieval mAP 0.351 / hit@1 0.731, below DINOv3+CLIP (-0.020 / -0.030). Open: rating of the 8B error sheet (`results/error_analysis_8b/recheck/sheet_recheck.html`).
+Write-up 2026-12-06 (user): report and poster show the 2B and the 8B side by side where they fit (report Table 4, Figures 3 and 4; poster blackout chart and failure curves; human-check chart 8B only because the page was full). Figures: `make_figures.py` takes `--qwen8b-slices` and the 8B blackout csv, `make_poster_figures.py` reads the 8B files directly.
 2026-12-05 (user): report, poster and speaker notes carry no DINO v1 rows or comparisons; only the tuning disclosure (settings tuned on DINO, DINOv3 by pre-set rule) stays (NOTES "Write-up without DINO v1"). DINO v1 results stay in `results/`.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
@@ -263,6 +263,7 @@ human check), about 11 h extraction + 2 h training, VRAM band 14.0 to 14.5 GB to
   (test never scored) and `--score-saved` (rescore all pairs with the saved val-chosen weights). `run_qwen8b.sh refeval` (task 15: 8B `_fb` as reference, test and val).
 - Task 15: `run_task15.sh x0train|x0val|x0test|x2train|x2val|x2test | mean | train | eval | ens` (8B keyframes 0/2 to `features_kf{0,2}/qwen8b`, mean to `features_kf3/qwen8b`, `_fb`
   on three keyframes, kf3 table with the 8B, ensemble with the 8B via `further_c1.py` on the symlink root `results/qwen8b/root`); `make_figures.py --qwen8b <eval csv>` adds the 8B to Figure 2.
+- Task 16: `run_task16.sh center|a2|t13|t13b|slices|lcurve` (8B CPU and training steps), `run_task16b.sh` (extraction, retrieval, blackout and all-train training), `run_task16c.sh eval|d2|alltrain` (blackout report, D2, all-train eval; `READINGS=<file>` adds readings); 8B figures: `make_figures.py --qwen8b-slices MB DET --blackout ... results/qwen8b/blackout_8b.csv`.
 - Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn, learning-curve subsets, with `--train-shots data/train_shots.csv` the all-train-shot pool; run after
   touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),

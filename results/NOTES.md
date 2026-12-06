@@ -730,3 +730,16 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   calls the same scene: s = 0.583 [0.389, 0.778] (unsure dropped: 0.727 [0.548, 0.884]). Adjacent-scene failures 6/7 same, 2+ scenes away 17/33.
 - Person-judged hit@1 of the model that made the sheet (DINO+CLIP v1 `_fb`, label hit@1 0.748): corrected 0.895 [0.846, 0.944], uncontrolled 0.893. The earlier uncontrolled
   estimate (about 0.87 from the task 9 review) holds up. The report quotes the shares and s only (no v1 hit@1), "our first retrieval run".
+
+## Task 16: the 8B through everything the 2B went through (2026-12-05 to 2026-12-06; `scripts/run_task16.sh`, `run_task16b.sh`, `run_task16c.sh`)
+
+- Same frozen settings as the 2B runs, nothing tuned or chosen on test. Outputs in `results/qwen8b/` (`slices_8b.md`, `blackout_8b.md`, `eval_det_slices_8b.md`, `false_same_color_8b.md`, `human_check_8b.md`),
+  `results/qwen8b/t16/` (centering, channels, learning curve, story, retrieval, all-train tables and readings) and `results/qwen8b/task13/` (A1, A3, A4, B1, B2, B3, C2, D1, D2). Task 13 reruns use symlink roots (`root13`, `rootd2`).
+- VRAM: extraction at `--vram-frac 0.7`, 13.2 to 13.4 GB total; the all-train pilot at `--vram-frac 0.8` peaked at 9.2 GiB total (inside the owner's cap, no OOM).
+- Findings (tables hold every number): the 8B fails where the other headline models fail; centering helps far negatives (+0.009) and costs other-movie accuracy (-0.033); the product channel carries it; learning curve +0.0065 and +0.0079 AUC per doubling;
+  fresh pairs from all train shots +0.0029 AUC (+0.0024 balanced accuracy, lower bound 0.0002); less movie identity than the 2B (movie share 0.113 against 0.163; movie AUC `_fb` 0.660 against 0.694), carried by the people (D2 -0.013 [-0.024, -0.002]);
+  person blackout after retraining: people cost less than the moved mask (AUC +0.009 [+0.004, +0.015] `_fb`), pretrained the other way (-0.009 [-0.015, -0.004]); retrieval mAP 0.351 / hit@1 0.731, above the 2B, below DINOv3+CLIP (-0.020, -0.030).
+- Bookkeeping: `eval_blackout.py --tol 0.5` (Qwen bf16 batch noise), 8B blackout covers `person` and `person_shift` only (as for the 2B); the `qwen8b` archive group was re-uploaded by `pack_preds.sh`.
+- Write-up (user, 2026-12-06): report and poster carry the 2B and the 8B side by side where they fit (report Sections 4.2 to 5.5, Table 4, Figures 3 and 4; poster blackout chart and failure curves). Poster page was full, so the
+  human-check chart shows the 8B only (the 2B scored 0.760, the 8B 0.720 on the same 75 items). The blind rating of the 8B errors (`results/error_analysis_8b/recheck/sheet_recheck.html`) is not done, so the report's Figure 5 and recheck text stay on the 2B.
+- Report additions (user, 2026-12-06): A3, A4 and D1 (8B, with DINOv3, 2B, CLIP comparisons from the same tables) in Sections 5.2 and 5.3; Section 4.2 now says the 8B cosine (0.704 [0.695, 0.712]) is above the histogram and the DINOv3 cosine. Poster has no room for them.
