@@ -1,0 +1,23 @@
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Limitations.}
+At most three keyframes at 240P per shot, and no temporal context.
+Frozen features with a small head; in-domain self-supervised pretraining~\cite{chen2021,mun2022} was not tried.
+Pairs were sampled once (seed 0) and only shots in the pair file have features, so fresh pairs recombine those shots.
+Place features cover 98 movies, and CLIP sees a center crop except where stated.
+The MLP settings were tuned with DINO features before DINOv3 replaced it by a fixed validation rule.
+The human samples are small (100 pairs, two annotators; two 76-item rechecks with one rater).
+Many slice contrasts are read without correction for multiple comparisons; we treat only effects with intervals clear of zero as findings.
+The VLMs are 2B and 4B models with one prompt.
+The target is MovieNet's scene segment, not physical place, and the human recheck shows the two differ.
+
+\paragraph{Conclusion.}
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item Same-scene detection from shot keyframes is far from solved: MLPs on \dc\ and on Qwen3-VL-Embedding-8B reach 0.767 and 0.762 balanced accuracy (AUC 0.845 and 0.842) on one keyframe and 0.779 and 0.775 on three, and a color histogram already reaches 0.680.
+  \item A small MLP on frozen features clearly beats similarity in its own feature space and beats zero-shot VLMs that see the same frames: \dc\fb\ leads Qwen3-VL-4B by 0.020 on one keyframe and 0.023 on three, Qwen-8B\fb\ by 0.015 and 0.019. Place features lose to DINOv3 at equal data.
+  \item The models fail on adjacent scenes of the same story, distant and long-scene positives, wide against close-up pairs and, most of all, on positives whose colors differ.
+  \item With area-matched controls, people carry less same-scene signal than an equal area of background; for DINOv3, structure (walls, floors, buildings) carries more than an average region.
+  \item People score within noise of the models from two frames, and many remaining errors are pairs where the scene label and the visible place disagree. Label ambiguity, not only the features, limits this task.
+\end{enumerate}
+Proposed, not run: boundary AP from the pair scorer as a reference row, relabeling by physical place, in-domain pretraining, larger zero-shot judges, and neighboring shots as context.

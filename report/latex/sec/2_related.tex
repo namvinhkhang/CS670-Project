@@ -1,0 +1,27 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Movie scene segmentation.}
+Rao et al.~\cite{rao2020} introduced MovieScenes and a local-to-global boundary model.
+MovieNet~\cite{huang2020} absorbed it as the 318 scene-labeled movies and reports a boundary AP of 0.465 for its MS-LSTM, with place features alone at 0.442 against 0.210 to 0.227 for audio, character and action.
+ShotCoL~\cite{chen2021}, ScRL~\cite{wu2022} and BaSSL~\cite{mun2022} pretrain shot encoders with self-supervision on MovieNet and train boundary heads with context windows.
+These numbers measure boundaries with temporal context and are not comparable with our pair accuracy.
+We share their data split (190/64/64 movies) and their observation that longer scenes are visually more diverse~\cite{wu2022,mun2022}.
+
+\paragraph{Shot-pair similarity.}
+Baraldi et al.~\cite{baraldi2015} train a Siamese network on the middle frames of shot pairs and cluster shots into scenes in broadcast documentaries.
+They evaluate the clustering, not the pair decision.
+We study the pair decision itself, with frozen features, and ask which cues carry it.
+
+\paragraph{Frozen representations and VLM judges.}
+DINOv3~\cite{simeoni2025}, the successor of DINO~\cite{caron2021}, learns features without labels that capture layout and object boundaries; CLIP~\cite{radford2021} follows what captions mention.
+We use both as frozen encoders, plus Qwen3-VL-Embedding-2B and -8B~\cite{qwen3vl}, and ask Qwen3-VL-2B and -4B Instruct~\cite{qwen3vl} the pair question zero-shot as baselines that see both images at once.
+
+\paragraph{People against background.}
+In action recognition, models lean on the scene: a Places365 ResNet-50 classifies UCF-101 actions at 59.7\% from the scene alone~\cite{choi2019}.
+We run the opposite test for scene matching, removing the people, with a control that removes the same area elsewhere, because black boxes shift the input distribution~\cite{kobayashi2025}.
+
+\paragraph{Label ambiguity.}
+REFRAMED~\cite{sterner2026} reports for one movie that MovieNet boundaries over-segment when neighboring shots show different views of one scene, and BaSSL~\cite{mun2022} notes noise in the ground truth.
+ComicScene154~\cite{paval2025} finds no shared definition of a scene among annotators.
+We measure this directly for pairs, with two annotators and a blind recheck.

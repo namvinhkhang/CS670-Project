@@ -1,0 +1,96 @@
+\section{Analysis}
+\label{sec:analysis}
+
+\subsection{Where the models fail}
+\Cref{fig:slices} breaks the test pairs down (middle keyframe, \fb\ models).
+Statements hold for every learned model unless noted; cell intervals have half-widths of about 0.01 to 0.03, so smaller differences are inside the noise.
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Neighbor scenes are the hardest negatives:} \dc\ 0.736 on neighbor, 0.798 on far and 0.867 on other-movie negatives (Qwen-8B 0.729, 0.795, 0.860).
+  Neighbors from the same MovieNet story segment are harder still: against different-story neighbors they cost the learned models and the VLM 0.048 to 0.072 balanced accuracy, since they share cast, place or time with the anchor's scene.
+  \item \textbf{Distance and scene length.} Recall of positives falls from 0.814 at a gap of 1 to 2 shots to 0.600 at 21 or more (\dc; VLM 0.715 to 0.518), and from 0.813 in scenes of 2 to 3 shots to 0.685 in scenes of 30 or more.
+  Movies with longer scenes are harder overall (Spearman $\rho$ of per-movie accuracy with mean scene length $-0.434$ on test and $-0.475$ on validation for \dc\fb).
+  \item \textbf{Color is the strongest single factor.} When the two frames of a positive differ in color (histogram similarity below 0.3), recall is 0.542 for Qwen-8B, 0.516 for \dc, 0.478 for DINOv3 and 0.401 for the VLM; above 0.7 it is 0.903 (CLIP) to 0.966 (Qwen-8B).
+  Color is also signal, not only a lure: on grayscale frames every scorer loses, a retrained DINOv3\fb\ by 0.016 [0.012, 0.019], and the losses sit where the colors of the two frames already differ.
+  \item \textbf{Look-alike negatives explain little.} Removing different-scene pairs flagged as near-identical by color (880 test negatives at a cutoff of 0.60, swept from 0.60 to 0.95) raises every learned model and the VLM by only 0.007 to 0.010 (\dc\ from 0.767 to 0.776).
+  \item \textbf{Change of view.} With detector boxes, a wide shot paired with a close-up is the lowest shot-scale cell for every model (DINOv3 0.737, CLIP 0.671, \dc\ 0.739, Qwen-2B 0.736, Qwen-8B 0.750, VLM 0.730), against 0.784, 0.713, 0.785, 0.760, 0.771 and 0.756 when both shots have the same scale.
+  Pairs with three or more people in both shots are easier than single-person pairs for every model (+0.028 to +0.050).
+  \item \textbf{Shared cast and place type.} On neighbor negatives with a character in common, the VLM (+0.303 [+0.264, +0.346]) and CLIP\fb\ (+0.269) say ``same'' far more often than on pairs with different named people, DINOv3\fb\ about half as much (+0.117) and Qwen-8B\fb\ in between (+0.159), even inside color bins.
+\end{itemize}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_slices.png}
+  \caption{Recall of same-scene pairs by shot gap, scene length and color similarity, and balanced accuracy by shot-scale pair (detector boxes), test set, 95\% CIs. Black: MLP Qwen-8B.}
+  \label{fig:slices}
+\end{figure*}
+
+\subsection{People or background?}
+We black out the detected people (55.9\% of the frame on average where a person is found) and, as control, the same mask moved by a random wrap-around offset, which keeps the area exactly.
+A first control with random boxes of the same sizes covered only 51.0\% because the boxes overlapped; it cost the same as removing people, which looked like ``no person effect'' but was a weaker intervention.
+
+Applied to the original models, every blackout costs 0.033 to 0.122 balanced accuracy (\cref{fig:blackout}, left), largely because black boxes are out of distribution.
+Retraining on altered frames is the cleaner test (\cref{fig:blackout}, right).
+A retrained DINOv3\fb\ loses 0.039 when people are removed and 0.044 when the moved mask is removed; in AUC, removing people costs 0.008 [0.004, 0.012] less than the control for DINOv3\fb, 0.007 [0.003, 0.012] less for \dc\fb, 0.011 [0.006, 0.015] less for Qwen-2B\fb\ and 0.009 [0.004, 0.015] less for Qwen-8B\fb.
+\textbf{The people carry less same-scene signal than an equal area elsewhere, so the background carries more.}
+CLIP is not a clean test: its center crop breaks the area match (inside the crop the person mask hides 68.3\% of what CLIP sees against 56.0\% for the moved mask).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_blackout.png}
+  \caption{Change in test balanced accuracy when regions are blacked out, \fb\ models. Solid bars: people (all, largest, or only people kept); faded bars: the same mask moved elsewhere. Left: original models; right: retrained on altered frames. Qwen 2B and 8B were run for the person mode only.}
+  \label{fig:blackout}
+\end{figure*}
+
+Pixel masks from SegFormer separate the background further.
+Retrained, removing structure (walls, floors, buildings) costs DINOv3\fb\ more than removing an equal area elsewhere ($-0.010$ [$-0.015$, $-0.005$]), while people are now an average region ($-0.004$ [$-0.009$, $+0.000$]).
+Full-frame CLIP (+0.017 [+0.012, +0.023]) still finds people less informative than an equal area, so the encoder decides where the signal sits: for DINOv3 it is the room itself.
+People do matter for telling movies apart: blacking them out lowers the movie AUC (far against other-movie pairs) more than the moved mask for CLIP, Qwen-2B and -8B and \dc, so the cast is movie identity, not scene evidence.
+
+\paragraph{Is the background signal just color?}
+No.
+On the 25,036 test pairs with people in both shots, an HSV histogram of the background alone scores 0.666 balanced accuracy, of the people alone 0.678 and of the whole frame 0.694, below the two headline models (0.762 and 0.767 on all pairs); brightness alone gets 0.614 and contrast 0.584.
+Inside color bins, background, person, brightness and contrast cues separate a model's false-same errors from its correct calls only weakly: 0.510 to 0.585 AUC for Qwen-8B\fb\ on neighbor and far negatives.
+
+\subsection{What the MLP learns}
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+  \item \textbf{Not a reweighting of cosine and color.} A logistic regression on the DINOv3 cosine and the histogram score reaches 0.715; DINOv3\fb\ is +0.047 [+0.040, +0.055] above it, \dc\fb\ +0.051 [+0.044, +0.058] above the regression on both cosines and the histogram, and Qwen-8B\fb\ +0.039 [+0.033, +0.045] above the regression on its own cosine and the histogram.
+  Only CLIP ties its regression (+0.002 [-0.006, +0.011]).
+  \item \textbf{Mostly the product channel.} With only $\hat f(a) \odot \hat f(b)$ as input, DINOv3\fb\ loses 0.009 balanced accuracy, with only the difference 0.025: the MLP learns which feature dimensions must agree, which an equally weighted cosine cannot express.
+  Qwen-8B\fb\ loses nothing with the product alone ($-0.000$ [$-0.003$, $+0.002$]).
+  \item \textbf{No cross-movie scale problem.} Mean per-movie AUC is within $-0.003$ to $+0.005$ of pooled AUC for every model, and a per-movie cutoff does not help.
+  \item \textbf{Inputs.} Halving the 240P resolution changes nothing and a quarter costs 0.003 AUC; drawing fresh pairs from all labeled train shots adds 0.002 to 0.003 AUC; each doubling of the training movies adds 0.005 to 0.007 AUC for the DINOv3 models and 0.007 to 0.010 for Qwen-2B, with no sign of flattening at 190 movies. CLIP alone gains from the full frame (+0.022 [+0.018, +0.026]), but next to DINOv3 the crop no longer matters (+0.002 AUC).
+\end{itemize}
+
+\subsection{Labels and the ceiling}
+\paragraph{Human check.}
+Two annotators labeled the same 100 test pairs (50 positive, 25 neighbor, 25 far) from the two frames alone, with a ``can't tell'' option.
+They answered ``can't tell'' on 0.120 and 0.180 of the items and reached 0.750 and 0.793 on the items they answered.
+On the 75 items both answered, the annotators score 0.747 and 0.813, Qwen-2B\fb\ 0.760, Qwen-8B\fb\ 0.720, \dc\fb\ 0.747 (56/75) and the VLM-2B 0.707; with 75 items the interval is about $\pm$0.10, so models and people tie.
+\dc\fb\ agrees with the label on only 1/12 of the items where both annotators contradict it: the model sides with the people.
+Annotator agreement is $\kappa = 0.757$.
+
+\paragraph{Blind error recheck.}
+One rater saw 50 random errors of Qwen-2B\fb\ mixed with 26 correct controls, without the label or the model's answer, and gave a scene answer and a place answer for each.
+The scene answer contradicted the label on 16/40 answered errors against 2/23 controls (Fisher $p=0.009$), almost all on missed positives (12/18): many pairs the label calls the same scene look like different places to a person.
+Close-ups without visible place were not over-represented (9/50 errors, 4/26 controls), which revises our own first by-eye pass, done with labels visible, that had put close-ups first.
+The scene answer followed the place answer on 46/54 items, and the place answer matched the label on 47/63, so the errors sit where the scene label and the visible place come apart.
+The same recheck for the 8B errors gives the same picture (23/42 errors against 2/24 controls, supplementary); errors are categorized in \cref{fig:errors,fig:errors_share}.
+In a blind review of retrieval failures, a rater called 0.575 of 40 wrong top-1 shots the same scene, against 0.950 of 20 correct top-1 shots and 0.050 of 20 random shots two or more scenes away; corrected for the controls, about 0.583 [0.389, 0.778] of wrong top-1 shots read as the same scene to a person, so hit@1 by the labels understates retrieval as people judge it.
+
+% fig_errors.png holds two panels side by side; each is cropped out (170 dpi, gap at x = 1034..1059 px) into its own figure.
+\begin{figure}[t]
+  \centering
+  \includegraphics[trim=0 0 351bp 0,clip,width=\linewidth]{figures/fig_errors.png}
+  \caption{Categories of 50 errors of MLP Qwen-2B\fb, derived from the blind recheck.}
+  \label{fig:errors}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[trim=445bp 0 0 0,clip,width=\linewidth]{figures/fig_errors.png}
+  \caption{Share of errors and correct controls where the rater's scene answer contradicts the label, and where no place is in view (95\% Wilson intervals).}
+  \label{fig:errors_share}
+\end{figure}
+
+\paragraph{Color as a lure.}
+Every model's false-same errors are more color-similar than its correct negatives, but that follows from the correlation of each score with color (DINOv3 scores correlate at Spearman $\rho$ 0.279 to 0.339), and the histogram baseline still rejects 0.439 to 0.531 of each model's neighbor false-same errors.

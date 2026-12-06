@@ -1,0 +1,66 @@
+% CVPR 2026 format (author kit CVPR2026-v1). Build: tectonic main.tex (or pdflatex + bibtex).
+% Named copy: authors shown, no line numbers or review banner. Switch to the [review] line below for an anonymous submission.
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% tectonic is XeTeX: without T1 the Times (ptm) shapes are undefined and headings fall back to non-bold Latin Modern.
+\usepackage[T1]{fontenc}
+
+%%%%%%%%% PAPER TYPE
+\usepackage[pagenumbers]{cvpr} % named copy with page numbers (course report)
+% \usepackage[review]{cvpr}    % anonymous review version: line numbers, banner, no authors
+
+\input{preamble}
+
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\paperID{*****}
+\def\confName{CVPR}
+\def\confYear{2026}
+
+% Fresh-pair training variant ("fb") is the default reported variant.
+\newcommand{\fb}{\textsubscript{fb}}
+\newcommand{\dc}{DINOv3+CLIP}
+
+%%%%%%%%% TITLE
+\title{Same Scene or Not? What Frozen Image Features Reveal\\About Shared Settings in Movie Shots}
+
+%%%%%%%%% AUTHORS (hidden in review mode)
+\author{Khang Nguyen\\
+University of Massachusetts Amherst
+\and
+James Rust\\
+University of Massachusetts Amherst
+}
+
+\begin{document}
+% Teaser: Figure 1 sits between the author block and the abstract, spanning both columns.
+\twocolumn[{%
+\renewcommand\twocolumn[1][]{#1}%
+\maketitle
+\begin{center}
+  \centering
+  \captionsetup{type=figure}
+  \includegraphics[trim=0 17bp 0 45bp,clip,width=\textwidth]{figures/fig_examples.png}
+  \captionof{figure}{Example scenes (middle keyframes). Rows: an easy scene, a close-up and wide shot of one place, a place that returns in a later scene (labeled different), and a scene of visually unrelated shots.}
+  \label{fig:examples}
+\end{center}%
+}]
+\input{sec/0_abstract}
+\input{sec/1_intro}
+\input{sec/2_related}
+\input{sec/3_method}
+\input{sec/4_experiments}
+\input{sec/5_analysis}
+\input{sec/6_conclusion}
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{main}
+}
+
+% Supplementary pages: delete this line to submit the 8-page paper alone.
+\input{sec/X_suppl}
+
+\end{document}

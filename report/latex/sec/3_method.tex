@@ -1,0 +1,44 @@
+\section{Method}
+\label{sec:method}
+
+\paragraph{Pair model.}
+With $\hat f$ the L2-normalized frozen feature of a keyframe, the score is
+\begin{equation}
+  s(a,b) = \sigma\big(\mathrm{MLP}([\hat f(a) \odot \hat f(b),\ |\hat f(a) - \hat f(b)|])\big),
+\end{equation}
+which is symmetric in $a$ and $b$ by construction (checked exactly).
+The product and difference of unit vectors are tiny (about $1/d$ per dimension), and training stalled until we standardized them with train-pair statistics.
+The MLP has one hidden layer of 256 units and dropout 0.5, and is trained with binary cross-entropy and AdamW (learning rate $10^{-4}$, weight decay 0.1, batch 256).
+The epoch is chosen by validation AUC.
+Concatenated models join the normalized vectors of two families.
+Every family uses the same MLP and hyperparameters.
+
+\paragraph{Features.}
+\textbf{DINOv3} ViT-B/16~\cite{simeoni2025}: normalized CLS token, 768-d, whole frame resized to $224{\times}224$.
+\textbf{CLIP} ViT-B/16: projected image embedding, 512-d; its processor center-crops, so it sees only the middle 60\% of the width (a full-frame variant is tested in the supplementary).
+\textbf{Qwen3-VL-Embedding-2B}: last-token embedding, 2048-d, bf16, renormalized in fp32.
+\textbf{Qwen3-VL-Embedding-8B}: the same pooling, 4096-d, with linear weights quantized in-house to int8 in groups of 32 (published quantized checkpoints expand to bf16 on our ROCm stack and save no memory).
+\textbf{MovieNet place features}: 2048-d, provided for only 98 of the 318 movies because the released archive is truncated.
+
+\paragraph{Design choices.}
+We tuned once, on validation AUC only, with the encoder we started from (DINO ViT-B/16~\cite{caron2021}), and then froze the settings for every encoder: 16 configurations (learning rate, dropout, weight decay, width) gave validation AUC 0.8022 to 0.8031.
+The plain MLP memorized the training movies (train AUC 0.91 to 1.00 by epoch 20, validation flat) and did not clearly beat the zero-shot VLM.
+We therefore screened three fallbacks and all their combinations (24 configurations, validation AUC, 2 seeds): (a)~noise or dropout on the standardized inputs, (b)~fresh training pairs every epoch, drawn with the same rules from the cached train shots, and (c)~per-movie centering of the features.
+Fresh pairs with noise 0.5 raised validation AUC from 0.8031 to 0.8132 and are our final setting (``\fb'', 100 epochs).
+Centering raised it to 0.8208, but it subtracts a mean over all shots of each movie, test movies included, so it is transductive and reported only as an ablation.
+
+\paragraph{Encoder choice.}
+DINOv3 replaced DINO by a rule written before its run (\fb\ validation AUC higher by more than 0.005; 0.840 against 0.817) with the settings frozen, and every result below uses DINOv3.
+The headline model is chosen by validation AUC, a tie within 0.005 going to the simpler model: \dc\fb\ (0.846) against DINOv3\fb\ (0.840) and Qwen-2B\fb\ (0.829).
+Qwen3-VL-Embedding-8B came last with its own rule (beat the 2B\fb\ by more than 0.005; 0.844 against 0.829), and then tied \dc\fb\ on validation.
+We name both as headline models.
+
+\paragraph{Baselines.}
+Random scores; cosine similarity in each feature space and an HSV color histogram ($8{\times}4{\times}4$ bins, intersection), each thresholded at a cutoff chosen on validation; and the zero-shot VLMs.
+A VLM sees both frames with the prompt ``Do these two movie frames come from the same scene? Answer Yes or No.''; its score is the logit of Yes minus the logit of No, averaged over both frame orders.
+
+\paragraph{Person boxes and regions.}
+MovieNet boxes mark only cast members and cover 27\% of test pairs on both shots, so we ran a torchvision Faster R-CNN v2~\cite{ren2015} (COCO, score $\geq 0.5$) on every keyframe.
+It recovers 0.922 of the MovieNet boxes and covers 79\% of test pairs.
+The boxes drive the shot-scale slices (largest person box as a share of the frame, cut at terciles of the train pairs) and the blackout ablation.
+For pixel-level masks we used SegFormer-B2 trained on ADE20K~\cite{xie2021}, grouped into person, structure (walls, floors, buildings), nature and objects.
