@@ -211,9 +211,9 @@ def train_subset(rows: list[dict], frac: float, seed: int) -> set[str]:
 
 
 def prepare(pairs: str, root: Path, names: list[str], dev: str, center: bool = False, train_frac: float = 1.0,
-            subset_seed: int = 0, pool_shots: str | None = None) -> Data:
+            subset_seed: int = 0, pool_shots: str | None = None, vram_frac: float = VRAM_FRACTION) -> Data:
     if dev == "cuda":  # over the cap PyTorch raises OOM in Python instead of starving the display
-        torch.cuda.set_per_process_memory_fraction(VRAM_FRACTION)
+        torch.cuda.set_per_process_memory_fraction(vram_frac)
     rows = list(csv.DictReader(open(pairs)))
     if train_frac < 1.0:  # pairs of the left-out train movies get split `train_unused`: row numbers (pair_id) stay the same
         movies = train_subset(rows, train_frac, subset_seed)
@@ -297,6 +297,7 @@ def main() -> None:
     ap.add_argument("--features", nargs="+", required=True, help="one or more families, concatenated after normalization")
     ap.add_argument("--name", required=True, help="model name used in output file names, e.g. dino or dino_clip")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
+    ap.add_argument("--vram-frac", type=float, default=VRAM_FRACTION, help="per-process GPU cap (task 16 raises it for the 8B, see CLAUDE.md)")
     ap.add_argument("--hidden", type=int, default=256)  # defaults = the frozen task 6 setting
     ap.add_argument("--dropout", type=float, default=0.5)
     ap.add_argument("--lr", type=float, default=1e-4)
@@ -325,7 +326,7 @@ def main() -> None:
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     assert not a.pool_shots or a.fresh_pairs, "--pool-shots only changes the --fresh-pairs pool"
-    d = prepare(a.pairs, a.features_root, a.features, dev, a.center, a.train_frac, a.subset_seed, a.pool_shots)
+    d = prepare(a.pairs, a.features_root, a.features, dev, a.center, a.train_frac, a.subset_seed, a.pool_shots, a.vram_frac)
     a.out_dir.mkdir(parents=True, exist_ok=True)
     others = {}
     for spec in a.score_on:

@@ -33,6 +33,7 @@ def main() -> None:
     ap.add_argument("--lc-dir", required=True, type=Path)
     ap.add_argument("--full-dir", required=True, type=Path)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--families", nargs="+", default=FAMILIES, help="run-name stems (task 16: qwen8b)")
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
@@ -50,7 +51,7 @@ def main() -> None:
     # the same resamples for every run, so differences between fractions are paired
 
     rows, diffs = [], []
-    for fam in FAMILIES:
+    for fam in a.families:
         for setting, sfx in SETTINGS.items():
             runs: dict[int, list[np.ndarray]] = {}
             for pct in PCTS:

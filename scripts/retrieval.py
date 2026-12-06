@@ -31,12 +31,13 @@ from train_pair_mlp import PairMLP, VRAM_FRACTION  # noqa: E402  (python -I drop
 METRICS = ("ap", "hit1", "hit5", "hit10")
 
 
-def spec(dino: str = "dino") -> tuple[tuple[str, ...], dict[str, str], list[tuple[str, str]]]:
-    """Families, `_fb` models (method -> run name) and paired differences, with `dino` the DINO family (task 14: dinov3)."""
-    families = (dino, "clip", "qwen")
-    models = {f"mlp_{dino}_fb": f"{dino}_fb", "mlp_clip_fb": "clip_fb", f"mlp_{dino}_clip_fb": f"{dino}_clip_fb", "mlp_qwen_fb": "qwen_fb"}
-    diffs = [(f"mlp_{dino}_fb", f"cos_{dino}"), ("mlp_clip_fb", "cos_clip"), ("mlp_qwen_fb", "cos_qwen"),
-             ("mlp_qwen_fb", f"mlp_{dino}_clip_fb"), (f"mlp_{dino}_clip_fb", f"mlp_{dino}_fb")]
+def spec(dino: str = "dino", qwen: str = "qwen") -> tuple[tuple[str, ...], dict[str, str], list[tuple[str, str]]]:
+    """Families, `_fb` models (method -> run name) and paired differences, with `dino` the DINO family (task 14: dinov3)
+    and `qwen` the Qwen family (task 16: qwen8b); method names follow both."""
+    families = (dino, "clip", qwen)
+    models = {f"mlp_{dino}_fb": f"{dino}_fb", "mlp_clip_fb": "clip_fb", f"mlp_{dino}_clip_fb": f"{dino}_clip_fb", f"mlp_{qwen}_fb": f"{qwen}_fb"}
+    diffs = [(f"mlp_{dino}_fb", f"cos_{dino}"), ("mlp_clip_fb", "cos_clip"), (f"mlp_{qwen}_fb", f"cos_{qwen}"),
+             (f"mlp_{qwen}_fb", f"mlp_{dino}_clip_fb"), (f"mlp_{dino}_clip_fb", f"mlp_{dino}_fb")]
     return families, models, diffs
 
 
@@ -104,6 +105,7 @@ def main() -> None:
     ap.add_argument("--pool-features", required=True, type=Path)
     ap.add_argument("--models-dir", required=True, type=Path, nargs="+", help="one or more dirs with model_<run>_<seed>.pt")
     ap.add_argument("--dino", default="dino", help="DINO feature family (task 14: dinov3); method names follow it")
+    ap.add_argument("--qwen", default="qwen", help="Qwen feature family (task 16: qwen8b); method names follow it")
     ap.add_argument("--out-csv", required=True)
     ap.add_argument("--out-md", required=True)
     ap.add_argument("--anchors-per-movie", type=int, default=100)
@@ -111,15 +113,16 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--anchor-sampling", choices=["shot", "scene"], default="shot",
                     help="shot (default, the task 9 setup) or scene: pick scenes uniformly, then one shot per scene")
+    ap.add_argument("--vram-frac", type=float, default=VRAM_FRACTION, help="per-process GPU cap (task 16 raises it for the 8B)")
     ap.add_argument("--limit", type=int, default=0, help="only the first N movies (smoke test)")
     ap.add_argument("--readings", default=None, help="markdown file appended as a Readings section (hand-written from the tables)")
     a = ap.parse_args()
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     if dev == "cuda":
-        torch.cuda.set_per_process_memory_fraction(VRAM_FRACTION)  # same 50% cap as the trainer
+        torch.cuda.set_per_process_memory_fraction(a.vram_frac)  # default: same 50% cap as the trainer
     pool = pd.read_csv(a.pool)
-    families, model_names, diffs = spec(a.dino)
+    families, model_names, diffs = spec(a.dino, a.qwen)
     models = load_models(a.models_dir, dev, model_names)
     rng = np.random.default_rng(a.seed)
     movies = sorted(pool.movie.unique())[: a.limit or None]
