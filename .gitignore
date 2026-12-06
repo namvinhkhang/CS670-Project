@@ -51,3 +51,8 @@ results/qwen8b_pilot/*.npy
 /results/qwen8b/model_*
 /results/qwen8b/root/
 /results/qwen8b/ens/preds_*
+# task 16: 8B analysis runs (predictions, curves, weights go in the qwen8b tarball via pack_preds.sh; tables stay tracked) and the symlink root of run_task16.sh t13
+/results/qwen8b/t16/preds_*
+/results/qwen8b/t16/curves_*
+/results/qwen8b/t16/model_*
+/results/qwen8b/root13/
