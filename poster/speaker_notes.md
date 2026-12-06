@@ -214,7 +214,7 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 - One dataset (MovieNet), 64 test movies; CIs over movies are about +/- 0.01 bal.
 - The MLP settings were tuned with the starting DINO features before DINOv3 replaced it by a fixed val rule.
 - The VLM is zero-shot with one prompt; prompt tuning or fine-tuning might help it. Bigger VLMs (8B) not run.
-- The Qwen 8B embedding went through every analysis except the blind recheck of its errors (a rating sheet exists, unrated) and the retrieval failure review; its blackouts cover the person mode only.
+- The Qwen 8B embedding went through every analysis incl. a blind recheck of its errors (rated 2026-12-06: scene answer contradicts the label on 23/42 errors against 2/24 controls, place answer matches the label on 40/69) except the retrieval failure review; its blackouts cover the person mode only.
 
 ## Contribution vs. prior work
 

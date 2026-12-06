@@ -4,7 +4,7 @@ CS670 course project (UMass Amherst). Given two shots from one movie, decide whe
 Each shot is its middle keyframe, turned into a frozen DINOv3, CLIP or Qwen3-VL-Embedding feature, and a small MLP on
 order-free pair features predicts P(same scene). The analysis is the main deliverable: what makes it work, and what stops it.
 
-**Where things stand:** tasks 0 to 16 are done (2026-12-06; only the rating of the 8B error sheet is open): pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
+**Where things stand:** tasks 0 to 16 are done (2026-12-06): pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
 human check, error analysis, follow-ups, the further analysis (section 6), the DINOv3 rerun, the Qwen3-VL-Embedding-8B run and the write-up (`report/report.md`, poster) on two headline models.
 Headline: two models that tie on validation AUC (0.8463 and 0.8440), decided 2026-12-04. The MLP on DINOv3+CLIP features reaches 0.767
 balanced accuracy and 0.845 ROC-AUC on the middle keyframe of the test movies, +0.028 [+0.021, +0.034] over the zero-shot Qwen3-VL-2B
@@ -14,7 +14,7 @@ Qwen3-VL-4B shown the same three frames. The MLP on Qwen3-VL-Embedding-8B featur
 The two headline models tie on test as well (DINOv3+CLIP minus 8B: +0.005 [-0.000, +0.010] on one keyframe, +0.004 [+0.000, +0.008] on three).
 Task 16 then ran the 8B through every analysis the 2B had gone through (slices, centering, channels, learning curve, story, color lure, task 13 incl. A3, A4, B2, D1, D2, person blackout with the
 area-matched control, all train shots, human check, retrieval): it behaves like the other headline models on every failure pattern, and removing people costs it less than the moved mask after retraining (AUC +0.009 [+0.004, +0.015]),
-but it does not reach DINOv3+CLIP in retrieval (mAP 0.351 against 0.371). The report and poster show the 2B and the 8B side by side (see [Task 16](#task-16-the-8b-through-the-2b-analyses)). Only the rating of the 8B error sheet is open.
+but it does not reach DINOv3+CLIP in retrieval (mAP 0.351 against 0.371). The report and poster show the 2B and the 8B side by side (see [Task 16](#task-16-the-8b-through-the-2b-analyses)). The blind recheck of 50 sampled 8B errors (rated 2026-12-06) gives the same picture as the 2B: the rater's scene answer contradicts the label on 23/42 errors against 2/24 controls.
 
 **Read first:** [section 2](#2-current-progress) for results, [section 6](#6-further-analysis-why-it-works-and-where-it-fails) for why,
 `results/task14/v3/task14.md`, `results/qwen8b/slices_8b.md` and `results/eval.md` for the full tables, `results/NOTES.md` for decisions and surprises, `tasks.md` for the task-by-task log.
@@ -187,7 +187,7 @@ Same settings as the 2B runs, nothing tuned on test, test numbers (64 movies, 5-
 
 Reading: the 8B is a better feature set than the 2B (retrieval +0.040 mAP) but not a different kind of model: it fails where the other headline models fail (neighbor scenes, long
 scenes, color change, shared place or cast), and in retrieval, where its tie with DINOv3+CLIP on pairs does not carry over (DINOv3+CLIP is ahead on mAP and hit@1).
-**Not run (also not for the 2B):** blackout modes `largest` and `keep`, grayscale, lower resolution, region masks (D3), retrieval failure analysis. **Waiting for the user:** `results/error_analysis_8b/recheck/sheet_recheck.html`, a blind sheet of 50 sampled 8B errors and 26 correct controls (labels pending, then `score_recheck.py`).
+**Not run (also not for the 2B):** blackout modes `largest` and `keep`, grayscale, lower resolution, region masks (D3), retrieval failure analysis. **Blind recheck of the 8B errors (rated 2026-12-06, `results/error_analysis_8b/recheck/scores.md`):** 50 sampled errors and 26 correct controls; the rater's scene answer contradicts the label on 23/42 answered errors against 2/24 controls (p < 0.001), mostly on missed positives (15/23); no-place frames 5/50 against 2/26; the scene answer follows the place answer on 51/65 items and the place answer matches the label on 40/69. Derived categories: true miss 19, unrelated content in one scene label 17, returning place 7, close-up 5, label in doubt 2.
 
 ### Done and missing
 
@@ -208,14 +208,13 @@ scenes, color change, shared place or cast), and in retrieval, where its tie wit
 | 14: three keyframes for every headline scorer, VLM 4B, DINOv3 rerun of everything, D3 for more families, write-up and poster | done | `results/task14/v3/task14.md`, `report/report.md`, `poster/` |
 | 14, item 4: Qwen3-VL-Embedding-8B, own int8 | done (val rule passed) | `results/qwen8b/qwen8b.md`, `results/qwen8b_pilot/compare.md` |
 | 15: two headline models (8B-referenced evaluation, 8B on three keyframes, ensemble with the 8B, report and poster) | done | `results/qwen8b/qwen8b.md`, `scripts/run_task15.sh`, `report/report.md`, `poster/` |
-| 16: the 8B through the 2B analyses | done 2026-12-06 (report and poster carry the 2B and the 8B; the rating of the 8B error sheet waits for the user) | `results/qwen8b/slices_8b.md`, `results/qwen8b/blackout_8b.md`, `results/qwen8b/t16/`, `results/qwen8b/task13/`, `scripts/run_task16.sh`, `scripts/run_task16b.sh`, `scripts/run_task16c.sh` |
+| 16: the 8B through the 2B analyses | done 2026-12-06 (report and poster carry the 2B and the 8B; the 8B error recheck is rated and in the report) | `results/qwen8b/slices_8b.md`, `results/qwen8b/blackout_8b.md`, `results/qwen8b/t16/`, `results/qwen8b/task13/`, `scripts/run_task16.sh`, `scripts/run_task16b.sh`, `scripts/run_task16c.sh` |
 
 ### Next steps
 
-1. **Rating round:** rate `results/error_analysis_8b/recheck/sheet_recheck.html` (blind, 76 items) if an 8B error analysis is wanted.
-2. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes, DINOv3 as the DINO family).
+1. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes, DINOv3 as the DINO family).
    `scripts/proposal_numbers.py` still carries DINO v1 numbers.
-3. **References:** verify reference [15] (DINOv3) in the report before submission.
+2. **References:** verify reference [15] (DINOv3) in the report before submission.
 
 ### Open questions
 
