@@ -599,6 +599,14 @@ Total about 11 h extraction + about 2 h training and scoring. New run script `sc
 - [ ] All train shots (as `run_task11.sh alltrain_qwen`): 8B on the 285,621 train shots (`data/train_shots.csv` -> `features_alltrain/qwen8b`, val/test linked, about 4.0 h, 2 to 3 steps),
       `_fb --pool-shots`, paired against 8B `_fb`. VRAM: the 360,738 x 4096 fp32 feature matrix is about 5.9 GB on the GPU, so this needs the raised cap; pilot one seed first.
       Lowest value (the 2B gained only +0.002 to +0.003 AUC), run last.
+- [ ] Task 13 A3, A4, B2, D1 for the 8B (added 2026-12-05 after a check of what the 2B went through; CPU, not run yet). On the symlink root `results/qwen8b/root13` (built by `run_task16.sh t13`, `qwen*` = the 8B):
+      A3 variance shares (`further_a3.py --families dino clip clip_full qwen8b place`, the 8B features are `features/qwen8b`, 4096-d), A4 cosine d' and AUC per family and tier (`further_a4.py`, `qwen_cos` = 8B cosine),
+      B2 hard movies (`further_b2.py`, `qwen_fb` = 8B), D1 background colour against the learned models (`further_d1.py`, needs `data/shot_stats`). Add them as steps to `run_task16.sh t13` (append, never edit a running script),
+      outputs in `results/qwen8b/task13/`, readings by hand from the generated tables.
+- [ ] Paired slice contrasts with detector boxes for the 8B (added 2026-12-05; CPU, not run yet): the 2B had them (`eval_det_slices.py`, `eval_slice_contrast.py`, `results/eval_det_slices.md`, `slice_contrast.csv`), `slices_8b.md` has only the cell tables.
+      Run both on the 8B `_fb` with the VLM 4B and DINOv3+CLIP `_fb` as comparison models (`--models name=label` form, as `run_task14b.sh reports`), readings under the tables.
+- [ ] Checked and NOT owed for the 8B (2026-12-05): the retrieval failure analysis (`retrieval_failures.py`) was run for DINO+CLIP only; B4 grayscale and the lower-resolution runs were DINO and CLIP only; Qwen blackout for `largest` and `keep`
+      was not run for the 2B either; C1 with the 8B is done (task 15 `run_task15.sh ens`).
 - [ ] Not by script: the error analysis and blind recheck rated the 2B's errors; the 8B needs a new rating round by people if wanted.
   Sheet ready 2026-12-05: `results/error_analysis_8b/recheck/sheet_recheck.html` (76 items: 50 sampled 8B `_fb` errors from 44 test movies + 26 correct controls, blind; key in `key_recheck.csv`, do not open before rating; Download button writes `labels_recheck.csv`). Scoring would use `score_recheck.py` as for the 2B.
 - [ ] Afterwards: decide with the user whether the report's slice / blackout / retrieval / task 13 sections move to the 8B or the 8B goes in a supplement; `pack_preds.sh` (new group if needed).

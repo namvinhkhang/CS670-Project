@@ -4,7 +4,7 @@ CS670 course project (UMass Amherst). Given two shots from one movie, decide whe
 Each shot is its middle keyframe, turned into a frozen DINOv3, CLIP or Qwen3-VL-Embedding feature, and a small MLP on
 order-free pair features predicts P(same scene). The analysis is the main deliverable: what makes it work, and what stops it.
 
-**Where things stand:** tasks 0 to 15 are done: pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
+**Where things stand:** tasks 0 to 15 are done and task 16 is partly run (2026-12-05): pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
 human check, error analysis, follow-ups, the further analysis (section 6), the DINOv3 rerun, the Qwen3-VL-Embedding-8B run and the write-up (`report/report.md`, poster) on two headline models.
 Headline: two models that tie on validation AUC (0.8463 and 0.8440), decided 2026-12-04. The MLP on DINOv3+CLIP features reaches 0.767
 balanced accuracy and 0.845 ROC-AUC on the middle keyframe of the test movies, +0.028 [+0.021, +0.034] over the zero-shot Qwen3-VL-2B
@@ -12,9 +12,12 @@ baseline (0.739 / 0.816) and far above random (0.50); with three keyframes per s
 Qwen3-VL-4B shown the same three frames. The MLP on Qwen3-VL-Embedding-8B features (own int8 weights) reaches 0.762 / 0.842, +0.023
 [+0.017, +0.029] over the 2B VLM and +0.015 [+0.009, +0.022] over the 4B; with three keyframes 0.775, +0.019 [+0.013, +0.025] over the 4B.
 The two headline models tie on test as well (DINOv3+CLIP minus 8B: +0.005 [-0.000, +0.010] on one keyframe, +0.004 [+0.000, +0.008] on three).
+Task 16 then ran the 8B through the analyses the 2B had gone through (slices, centering, channels, learning curve, story, color lure, task 13, human check, retrieval):
+it behaves like the other headline models on every failure pattern, but it does not reach DINOv3+CLIP in retrieval (mAP 0.351 against 0.371). The person blackout
+and the all-train-shot run for the 8B were not run (see [Task 16](#task-16-the-8b-through-the-2b-analyses-partly-run)).
 
 **Read first:** [section 2](#2-current-progress) for results, [section 6](#6-further-analysis-why-it-works-and-where-it-fails) for why,
-`results/task14/v3/task14.md` and `results/eval.md` for the full tables, `results/NOTES.md` for decisions and surprises, `tasks.md` for the task-by-task log.
+`results/task14/v3/task14.md`, `results/qwen8b/slices_8b.md` and `results/eval.md` for the full tables, `results/NOTES.md` for decisions and surprises, `tasks.md` for the task-by-task log.
 
 ## Contents
 
@@ -139,9 +142,9 @@ Slice numbers below come from the DINO v1 evaluation (`results/eval.md`); the DI
   when the moved mask is removed (AUC difference +0.011 to +0.025), CLIP shows no difference. With DINOv3 that gap halves (retrained AUC +0.007 to +0.012,
   `results/task14/v3/blackout_v3.md`). The background carries more same-scene signal than the people region.
 - **The MLP overfits to the train movies:** train AUC reaches 0.91 to 1.00 by epoch 20 while val and test AUC stay flat at 0.75 to 0.81 (DINO v1, task 6). The movie share of the feature variance is
-  small (section 6, A3), so the overfit is to particular scenes and shots. More movies still help: +0.005 to +0.007 AUC per doubling for DINOv3, not flattened at 190 movies.
+  small (section 6, A3), so the overfit is to particular scenes and shots. More movies still help: +0.005 to +0.007 AUC per doubling for DINOv3 and +0.0065 to +0.0079 for the 8B, not flattened at 190 movies.
 - **Retrieval (task 9, `results/task14/v3/retrieval_v3.md`):** whole-movie pool, 6,400 anchors. DINOv3+CLIP `_fb` mAP 0.371 / hit@1 0.760, DINOv3 `_fb` 0.363 / 0.761,
-  Qwen `_fb` 0.311 / 0.690, random 0.039 / 0.037, temporal reference 0.836 / 0.940. Blind review with controls (`results/retrieval_review/scores.md`): a person calls 0.575 of wrong top-1 shots the same scene against 0.950 of true hits and 0.050 of random far shots, so about 0.583 of the failures read as the same scene.
+  Qwen 2B `_fb` 0.311 / 0.690, Qwen 8B `_fb` 0.351 / 0.731 (task 16, `results/qwen8b/t16/retrieval_8b.md`), random 0.039 / 0.037, temporal reference 0.836 / 0.940. Blind review with controls (`results/retrieval_review/scores.md`): a person calls 0.575 of wrong top-1 shots the same scene against 0.950 of true hits and 0.050 of random far shots, so about 0.583 of the failures read as the same scene.
 - **Human check (task 10, `results/human_check/scores.md`):** two annotators on 100 test pairs, kappa 0.757. On the same 75 items: annotators 0.747 and 0.813,
   Qwen `_fb` 0.760, DINO+CLIP `_fb` 0.747, VLM 0.707, a tie at that sample size. Blind recheck of 50 errors: the rater's scene answer is opposite to the label on 16 of 40 errors against 2 of 23 controls.
 - **Follow-ups (task 11, `results/task11.md`):** CLIP on the full frame gains +0.018 to +0.027 (its center crop caused most of the DINO-CLIP gap; next to DINOv3 the crop no longer matters);
@@ -158,7 +161,31 @@ It passed: 8B `_fb` val AUC 0.8440 against 0.8292 (+0.0148). On test (`results/q
 (AUC +0.015 [+0.011, +0.018]), clear on far negatives (+0.016 [+0.011, +0.021]) and borderline on neighbor negatives (+0.005 [-0.000, +0.011]). Without training
 the 8B cosine is already 0.704 against 0.670 for the 2B, so the features themselves are better. Full extraction: 2.5 h at 20 img/s for 183,305 frames.
 Task 15 (`scripts/run_task15.sh`, 2026-12-05): keyframes 0 and 2 extracted the same way, `_fb` on the mean of three, and the ensemble refit with the 8B.
-The 8B was not run on slices, blackouts, retrieval or the task 13 analyses (those use the 2B).
+Task 16 (below) then ran the 8B through the slices, centering, channel ablation, learning curve, story slices, color lure, task 13 and the human check, and retrieval.
+The report's slice, blackout, retrieval and task 13 sections still use the 2B (stated there); the 8B versions live in `results/qwen8b/`.
+
+### Task 16: the 8B through the 2B analyses (partly run)
+
+Same settings as the 2B runs, nothing tuned on test, test numbers (64 movies, 5-seed ensembles). Scripts: `scripts/run_task16.sh` (CPU and training steps) and
+`scripts/run_task16b.sh` (extraction steps), outputs in `results/qwen8b/` and `results/qwen8b/t16/`. The extraction ran at 19 img/s with 13.2 to 13.4 GB of total VRAM
+(`--vram-frac 0.7`, below the 14.0 to 14.5 GB band the owner allowed).
+
+| Item | Result for the 8B (`_fb` unless noted) | Same as the 2B? |
+|---|---|---|
+| Slices (`slices_8b.md`) | Neighbor negatives hardest (0.729 [0.716, 0.741], far 0.795). Recall falls 0.811 to 0.614 with shot gap and 0.799 to 0.697 with scene length. Lowest color cell 0.542 [0.512, 0.570] (histogram similarity below 0.3). Wide against close-up is the lowest scale cell (0.750 [0.731, 0.767]) but overlaps close+close. Near-identical negatives explain at most 0.009. | Yes, every pattern |
+| Centering `_fbc` | +0.007 [+0.004, +0.010] balanced accuracy, +0.006 AUC; far +0.009 [+0.004, +0.014], neighbor +0.005 [+0.000, +0.009], other-movie -0.033 [-0.042, -0.024] | Yes (gain on far negatives, cost on other-movie) |
+| Channels (A2) | Product only -0.000 [-0.003, +0.002], difference only -0.010 [-0.014, -0.007] | Yes, the product channel carries it |
+| Learning curve | AUC per doubling of train movies +0.0065 [+0.0050, +0.0078] (25 to 50%), +0.0079 [+0.0067, +0.0092] (50 to 100%); plain +0.0045 and +0.0055. Not flattened | Yes (2B: +0.005 to +0.010) |
+| Story slices | Same-story minus different-story balanced accuracy -0.078 [-0.092, -0.063]; neighbor -0.068 [-0.091, -0.040], far -0.037 [-0.062, -0.018] | Yes (DINOv3+CLIP -0.071, VLM 4B -0.066) |
+| Color lure | False-same AUC against color similarity 0.671 [0.654, 0.688] (neighbor), 0.652 [0.630, 0.673] (far); rho 0.285; the histogram baseline is right on 0.482 / 0.567 of the errors | Yes (2B 0.645 and 0.606 at rho 0.233) |
+| Task 13 | A1: the MLP beats a logistic regression on cosine + histogram by +0.039 [+0.033, +0.045]. B1: pooled minus within-movie AUC -0.001 [-0.005, +0.002]. B3: a shared place tag raises the false-same rate inside color bins by +0.265 [+0.218, +0.311] (neighbor), shared cast by +0.159 [+0.124, +0.196] (neighbor) and +0.055 [+0.017, +0.096] (far). C2: right on 49/54 items where both annotators are right, 1/12 where both contradict the label | Yes |
+| Human check (same 75 items) | 8B 0.720; annotators 0.747 and 0.813, DINOv3+CLIP 0.747, 2B 0.760, VLM 4B 0.733 | A tie at that sample size |
+| Retrieval, 6,400 anchors | Shot-weighted mAP 0.351 [0.330, 0.371], hit@1 0.731 [0.706, 0.755]; scene-weighted 0.297 / 0.537. Below DINOv3+CLIP `_fb` (mAP -0.020 [-0.026, -0.015], hit@1 -0.030 [-0.041, -0.019]), above the 2B (+0.040 [+0.035, +0.045] / +0.041 [+0.032, +0.050]) | The 8B improves on the 2B but trails DINOv3+CLIP |
+
+Reading: the 8B is a better feature set than the 2B (retrieval +0.040 mAP) but not a different kind of model: it fails where the other headline models fail (neighbor scenes, long
+scenes, color change, shared place or cast), and in retrieval, where its tie with DINOv3+CLIP on pairs does not carry over (DINOv3+CLIP is ahead on mAP and hit@1).
+**Not run:** the 8B person blackout (the `person` masked features exist for all splits, `person_shift` and the retraining were not run), D2 (needs those features), and the all-train-shot
+run. **Waiting for the user:** `results/error_analysis_8b/recheck/sheet_recheck.html`, a blind sheet of 50 sampled 8B errors and 26 correct controls (labels pending, then `score_recheck.py`).
 
 ### Done and missing
 
@@ -179,12 +206,16 @@ The 8B was not run on slices, blackouts, retrieval or the task 13 analyses (thos
 | 14: three keyframes for every headline scorer, VLM 4B, DINOv3 rerun of everything, D3 for more families, write-up and poster | done | `results/task14/v3/task14.md`, `report/report.md`, `poster/` |
 | 14, item 4: Qwen3-VL-Embedding-8B, own int8 | done (val rule passed) | `results/qwen8b/qwen8b.md`, `results/qwen8b_pilot/compare.md` |
 | 15: two headline models (8B-referenced evaluation, 8B on three keyframes, ensemble with the 8B, report and poster) | done | `results/qwen8b/qwen8b.md`, `scripts/run_task15.sh`, `report/report.md`, `poster/` |
+| 16: the 8B through the 2B analyses | partly run: slices, centering, channels, learning curve, story, color lure, task 13 A1 B1 B3 C2, human check, retrieval done; person blackout (and D2) and all-train-shot run not run; rating sheet waits for the user | `results/qwen8b/slices_8b.md`, `results/qwen8b/t16/`, `results/qwen8b/task13/`, `scripts/run_task16.sh`, `scripts/run_task16b.sh` |
 
 ### Next steps
 
-1. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes, DINOv3 as the DINO family).
+1. **Task 16 remainder (optional):** `scripts/run_task16b.sh xshift_train xshift_vt blackout` (about 3 h of extraction plus 40 minutes of training and evaluation) for the 8B blackout and D2,
+   then `alltrain` (about 4.5 h of extraction, lowest value: the 2B gained only +0.002 to +0.003 AUC). All steps resume per movie. Then decide whether the report's slice, blackout, retrieval and task 13 sections move to the 8B.
+2. **Rating round:** rate `results/error_analysis_8b/recheck/sheet_recheck.html` (blind, 76 items) if an 8B error analysis is wanted.
+3. **Proposal doc:** record the plan changes (5 seeds instead of 3, VLM and Qwen baselines, fallbacks, boxes on all 3 keyframes, DINOv3 as the DINO family).
    `scripts/proposal_numbers.py` still carries DINO v1 numbers.
-2. **References:** verify reference [15] (DINOv3) in the report before submission.
+4. **References:** verify reference [15] (DINOv3) in the report before submission.
 
 ### Open questions
 
@@ -267,6 +298,7 @@ Not in git (ignored, see `.gitignore`): `frames/`, `annotation.v1/`, `place_feat
 | Three keyframes and DINOv3 (task 14) | `run_task14.sh`, `run_task14b.sh`, `task14_report.py`, `v3_shadow.py` (reruns the task 13 scripts on DINOv3 through a symlink root) |
 | Qwen3-VL-Embedding-8B | `int8_qwen.py` (own int8 weights), `qwen8b_pilot.py` (pilot and comparison), `install_llamacpp.sh` (Vulkan llama.cpp for the GGUF check), `run_qwen8b.sh` (extract, train, val rule, test, 8B-referenced evaluation `refeval`), `run_task15.sh` (8B on three keyframes, ensemble with the 8B) |
 | Write-up | `make_figures.py`, `proposal_numbers.py`, `check_task12.py` (every number in the report traces to a results file), `make_poster_figures.py`, `build_poster.py` |
+| Task 16 (8B through the 2B analyses) | `run_task16.sh` (centering, channels, learning curve, task 13 on a symlink root), `run_task16b.sh` (pool, masked and all-train extraction, retrieval, blackout training), `qwen8b_slices.py` (slice tables from `eval_test_ref8b.csv`); new flags `--vram-frac` (trainer, retrieval), `retrieval.py --qwen`, `learning_curve.py --families` |
 | Housekeeping | `pack_preds.sh` (pack and upload prediction CSVs, see below), `selfcheck.py` (sampler rules, headline cells, trainer checks), `test_qwen_embed.py`, `test_qwen_instruct.py` (smoke tests) |
 
 ### `results/` by purpose
@@ -286,6 +318,7 @@ Not in git (ignored, see `.gitignore`): `frames/`, `annotation.v1/`, `place_feat
 | Error analysis | `error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
 | Task 11 follow-ups | `task11.md` (tables with readings), `learning_curve.csv`, `task11/eval_*.csv` |
 | Qwen3-VL-Embedding-8B | `qwen8b_pilot/compare.md` (int8 against bf16 and GGUF), `qwen8b/qwen8b.md` (full run: val rule and test tables, from `eval_val.csv`, `eval_test.csv`, `decision.txt`) |
+| The 8B through the 2B analyses (task 16) | `qwen8b/slices_8b.md` (+ `slices_8b_readings.md`), `qwen8b/t16/` (centering, channels, learning curve, story, retrieval tables), `qwen8b/task13/further_*.md`, `qwen8b/false_same_color_8b.md`, `qwen8b/human_check_8b.md`; rating sheet `error_analysis_8b/recheck/sheet_recheck.html` |
 | Report and its numbers | `../report/report.md`, `proposal_numbers.md` |
 | Raw per-pair predictions | not in git: `preds_*.csv`, `task8*/`, `task9/`, `task11/`, `task13/`, `task14/` preds and curves (restore with `scripts/pack_preds.sh unpack`) |
 
@@ -328,7 +361,7 @@ are read without correction. Each item below gives the DINO v1 result first, the
 |---|---|---|---|
 | A1 | Does the MLP add anything beyond cosine and color? | Yes. A logistic regression on cosine + histogram similarity loses to the MLP: DINO `_fb` +0.035 [+0.028, +0.042] balanced accuracy, Qwen `_fb` +0.046, DINO+CLIP `_fb` +0.041. Color adds to cosine (+0.028 for DINO), and its LR weight is as large as the cosine weight. Exception: CLIP `_fb` ties its LR (+0.002), its center crop leaves little beyond cosine and color. | Same reading, larger gap: DINOv3 `_fb` +0.047 [+0.040, +0.055], DINOv3+CLIP `_fb` +0.051. |
 | A2 | Which input channel does it use? | The product `f(a)*f(b)` carries almost all of it: product only loses 0.001 to 0.007 on test, the absolute difference only 0.021 to 0.028. The MLP is a learned weighting of per-dimension agreement. | Same: product only -0.009, difference only -0.025 (DINOv3 `_fb`). |
-| A3 | How much of each feature is movie, scene, shot? | The movie share is modest: DINO 0.073, place 0.089, CLIP and Qwen 0.163 to 0.187. About half or more is shot-to-shot variation inside a scene (0.483 to 0.579). So the overfitting is to the train movies' particular scenes and shots, not to a large movie component. The movie share follows the other-movie cost of centering, not its gain. | Rerun in `task14/v3/task13/further_a3.md`. |
+| A3 | How much of each feature is movie, scene, shot? | The movie share is modest: DINO 0.073, place 0.089, CLIP and Qwen 0.163 to 0.187. About half or more is shot-to-shot variation inside a scene (0.483 to 0.579). So the overfitting is to the train movies' particular scenes and shots, not to a large movie component. The movie share follows the other-movie cost of centering, not its gain. | DINOv3 (`task14/v3/task13/further_a3.md`, unit length): movie 0.078 (DINO v1 0.073), still the smallest of the families (Qwen 0.163, CLIP 0.177, CLIP full 0.187, place 0.089). Scene structure above chance 0.191 (v1 0.170), now above Qwen (0.188) and CLIP (0.156), below place (0.207); shot residual 0.553 (v1 0.579). Same reading: no large movie component, so the overfit is to particular scenes and shots. CLIP, CLIP full, Qwen and place are the same features as before. |
 | A4 | Why is CLIP weaker than DINO even untrained? | CLIP's cosine separates scenes worse at both tiers (neighbor AUC 0.680 against 0.716, far 0.715 against 0.750, also in d'). The center crop explains more than half: on the full frame the gap shrinks to -0.016 and -0.013. Against other movies the order flips (CLIP 0.873, DINO 0.839): CLIP and Qwen tell movies apart, DINO tells scenes apart inside a movie. | Next to DINOv3 the crop no longer matters inside DINOv3+CLIP (+0.002 / -0.001, task 14). |
 
 ### B. Why pairs fail
@@ -356,6 +389,10 @@ are read without correction. Each item below gives the DINO v1 result first, the
 | D1 | Is the background signal just color? | No. On the 25,036 test pairs with people in both shots, the background-only histogram reaches 0.666 against 0.694 for the whole frame and 0.678 for people only, far below the learned models (0.746 to 0.751). Brightness alone 0.609. Costume and lighting separate errors only weakly inside color bins. | Not rerun. |
 | D2 | Does the background carry the movie's look or the place? | People carry movie identity, the rest of the frame the scene. For CLIP full frame, Qwen and DINO+CLIP, blacking out people lowers the movie AUC (far against other-movie negatives) more than the moved mask (-0.016 to -0.026); after retraining it costs the scene AUC less. DINO is the exception (smallest movie share, A3). | Same for CLIP, Qwen and DINOv3+CLIP (-0.010 to -0.026), not for DINOv3 alone. |
 | D3 | Which regions carry the signal? | SegFormer-B2 (ADE20K classes in four groups) masks for DINO `_fb`, each against the same mask moved: after retraining no group holds more than an equal area (structure +0.005 AUC, nature -0.001, objects -0.001), and people hold less (+0.010 AUC). Absolute losses follow area. | Changes: structure now holds more than an equal area (retrained -0.010 balanced accuracy and AUC) and the people effect is gone (-0.004). DINOv3+CLIP the same (structure -0.006). CLIP full frame keeps the DINO v1 pattern (people +0.017). |
+
+**The 8B (task 16).** The items A1, A2, B1, B3, C2 and the color lure were rerun with the 8B in place of the 2B (`results/qwen8b/task13/`, `false_same_color_8b.md`, the table in
+[Task 16](#task-16-the-8b-through-the-2b-analyses-partly-run)) and read the same way: the MLP beats a cosine + color regression (+0.039), the product channel carries it, there is no cross-movie
+scale problem, a shared place tag or shared cast raises false-same errors, and the models side with the annotators where both contradict the label. D1 to D3 were not rerun for the 8B.
 
 **Color lure** (`results/false_same_color.md`, 17 models): every model's false-same errors are more color-similar than its correct negatives (neighbor AUC 0.623 to 0.717),
 but that ordering follows how strongly each model's score correlates with color. Informative are the VLM (DINO-level AUC at low correlation) and the histogram baseline,
