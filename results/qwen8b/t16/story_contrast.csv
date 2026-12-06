@@ -1,0 +1,13 @@
+model,a,b,n_a,n_b,bal_diff,bal_lo,bal_hi,auc_diff,auc_lo,auc_hi
+qwen8b_fb,neighbor_story_same,neighbor_story_diff,20989,17333,-0.0685,-0.0911,-0.0396,-0.0768,-0.0999,-0.0505
+qwen8b_fb,far_story_same,far_story_diff,17210,20302,-0.0373,-0.0615,-0.0180,-0.0466,-0.0669,-0.0301
+qwen8b_fb,story_same,story_diff,21565,21001,-0.0776,-0.0919,-0.0631,-0.0854,-0.1000,-0.0711
+dinov3_clip_fb,neighbor_story_same,neighbor_story_diff,20989,17333,-0.0520,-0.0801,-0.0221,-0.0646,-0.0920,-0.0365
+dinov3_clip_fb,far_story_same,far_story_diff,17210,20302,-0.0542,-0.0766,-0.0339,-0.0526,-0.0731,-0.0324
+dinov3_clip_fb,story_same,story_diff,21565,21001,-0.0706,-0.0856,-0.0557,-0.0782,-0.0935,-0.0633
+vlm4b,neighbor_story_same,neighbor_story_diff,20989,17333,-0.0465,-0.0694,-0.0209,-0.0611,-0.0910,-0.0260
+vlm4b,far_story_same,far_story_diff,17210,20302,-0.0386,-0.0614,-0.0179,-0.0414,-0.0645,-0.0204
+vlm4b,story_same,story_diff,21565,21001,-0.0663,-0.0800,-0.0532,-0.0825,-0.0987,-0.0669
+qwen_fb,neighbor_story_same,neighbor_story_diff,20989,17333,-0.0716,-0.0942,-0.0455,-0.0775,-0.1023,-0.0511
+qwen_fb,far_story_same,far_story_diff,17210,20302,-0.0295,-0.0524,-0.0116,-0.0401,-0.0639,-0.0228
+qwen_fb,story_same,story_diff,21565,21001,-0.0668,-0.0809,-0.0539,-0.0781,-0.0948,-0.0640

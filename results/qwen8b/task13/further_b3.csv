@@ -1,0 +1,91 @@
+cue,group,model,n_shared,n_different,movies,rate_shared,rate_different,diff_std,lo,hi
+place,"false same, neighbor",dino_cos,1247,1475,25,0.3408,0.1532,0.1481,0.1010,0.1959
+place,"false same, neighbor",hist,1247,1475,25,0.3937,0.2712,-0.0067,-0.0294,0.0162
+place,"false same, neighbor",vlm,1247,1475,25,0.3970,0.1675,0.1906,0.1384,0.2423
+place,"false same, neighbor",dino,1247,1475,25,0.4619,0.1986,0.2232,0.1798,0.2664
+place,"false same, neighbor",dino_fb,1247,1475,25,0.4330,0.1586,0.2310,0.1830,0.2730
+place,"false same, neighbor",dino_fbc,1247,1475,25,0.4210,0.1539,0.2265,0.1780,0.2762
+place,"false same, neighbor",clip,1247,1475,25,0.4290,0.2061,0.1979,0.1531,0.2372
+place,"false same, neighbor",clip_fb,1247,1475,25,0.4515,0.2217,0.2044,0.1512,0.2515
+place,"false same, neighbor",clip_fbc,1247,1475,25,0.4090,0.2285,0.1516,0.1016,0.1972
+place,"false same, neighbor",dino_clip,1247,1475,25,0.4106,0.1519,0.2184,0.1718,0.2662
+place,"false same, neighbor",dino_clip_fb,1247,1475,25,0.4675,0.1803,0.2448,0.1887,0.2953
+place,"false same, neighbor",dino_clip_fbc,1247,1475,25,0.4178,0.1437,0.2355,0.1804,0.2878
+place,"false same, neighbor",qwen,1247,1475,25,0.4587,0.1736,0.2534,0.2079,0.2965
+place,"false same, neighbor",qwen_fb,1247,1475,25,0.4860,0.1837,0.2653,0.2178,0.3106
+place,"false same, neighbor",qwen_fbc,1247,1475,25,0.4467,0.1695,0.2444,0.1914,0.2954
+place,"false same, neighbor",place,509,410,10,0.3497,0.1537,0.1608,0.0626,0.2617
+place,"false same, neighbor",place_fb,509,410,10,0.4715,0.2805,0.1537,0.0290,0.2531
+place,"false same, neighbor",place_fbc,509,410,10,0.3261,0.1976,0.0917,-0.0055,0.1766
+place,"false same, far",dino_cos,703,2171,25,0.2447,0.1239,0.1091,0.0595,0.1597
+place,"false same, far",hist,703,2171,25,0.2575,0.2188,0.0037,-0.0106,0.0193
+place,"false same, far",vlm,703,2171,25,0.2390,0.1129,0.1184,0.0794,0.1608
+place,"false same, far",dino,703,2171,25,0.3215,0.1502,0.1635,0.1189,0.2106
+place,"false same, far",dino_fb,703,2171,25,0.2902,0.1105,0.1702,0.1206,0.2243
+place,"false same, far",dino_fbc,703,2171,25,0.2518,0.1096,0.1315,0.0906,0.1874
+place,"false same, far",clip,703,2171,25,0.3001,0.1741,0.1224,0.0765,0.1634
+place,"false same, far",clip_fb,703,2171,25,0.3144,0.1746,0.1335,0.0884,0.1788
+place,"false same, far",clip_fbc,703,2171,25,0.2745,0.1723,0.0960,0.0500,0.1376
+place,"false same, far",dino_clip,703,2171,25,0.2447,0.1013,0.1356,0.0884,0.1843
+place,"false same, far",dino_clip_fb,703,2171,25,0.3030,0.1188,0.1761,0.1214,0.2364
+place,"false same, far",dino_clip_fbc,703,2171,25,0.2376,0.0935,0.1333,0.0916,0.1873
+place,"false same, far",qwen,703,2171,25,0.2973,0.1331,0.1557,0.1135,0.2053
+place,"false same, far",qwen_fb,703,2171,25,0.3201,0.1276,0.1851,0.1374,0.2411
+place,"false same, far",qwen_fbc,703,2171,25,0.2802,0.1188,0.1527,0.1073,0.2055
+place,"false same, far",place,333,632,10,0.2402,0.1266,0.1077,0.0406,0.1775
+place,"false same, far",place_fb,333,632,10,0.3544,0.2294,0.1182,0.0539,0.2083
+place,"false same, far",place_fbc,333,632,10,0.2102,0.1472,0.0561,0.0024,0.1273
+cast,"false same, neighbor",dino_cos,1121,1429,50,0.4888,0.3009,0.1569,0.1185,0.1946
+cast,"false same, neighbor",hist,1121,1429,50,0.4817,0.3681,0.0197,-0.0018,0.0416
+cast,"false same, neighbor",vlm,1121,1429,50,0.5308,0.1938,0.3032,0.2645,0.3462
+cast,"false same, neighbor",dino,1121,1429,50,0.4362,0.2799,0.1208,0.0864,0.1562
+cast,"false same, neighbor",dino_fb,1121,1429,50,0.4121,0.2561,0.1166,0.0809,0.1570
+cast,"false same, neighbor",dino_fbc,1121,1429,50,0.4139,0.2533,0.1246,0.0899,0.1650
+cast,"false same, neighbor",clip,1121,1429,50,0.5326,0.2106,0.2997,0.2650,0.3380
+cast,"false same, neighbor",clip_fb,1121,1429,50,0.5317,0.2393,0.2685,0.2331,0.3105
+cast,"false same, neighbor",clip_fbc,1121,1429,50,0.5299,0.2309,0.2787,0.2384,0.3236
+cast,"false same, neighbor",dino_clip,1121,1429,50,0.3880,0.2183,0.1345,0.1005,0.1743
+cast,"false same, neighbor",dino_clip_fb,1121,1429,50,0.4425,0.2652,0.1408,0.1004,0.1850
+cast,"false same, neighbor",dino_clip_fbc,1121,1429,50,0.4103,0.2183,0.1595,0.1185,0.2031
+cast,"false same, neighbor",qwen,1121,1429,50,0.4701,0.2435,0.1946,0.1568,0.2338
+cast,"false same, neighbor",qwen_fb,1121,1429,50,0.4692,0.2736,0.1588,0.1244,0.1962
+cast,"false same, neighbor",qwen_fbc,1121,1429,50,0.4630,0.2484,0.1811,0.1388,0.2270
+cast,"false same, neighbor",place,292,350,16,0.4075,0.2429,0.1188,0.0422,0.1907
+cast,"false same, neighbor",place_fb,292,350,16,0.5068,0.3543,0.1062,0.0123,0.1814
+cast,"false same, neighbor",place_fbc,292,350,16,0.4486,0.2486,0.1550,0.0847,0.2231
+cast,"false same, far",dino_cos,1035,1719,50,0.3275,0.2216,0.1004,0.0670,0.1343
+cast,"false same, far",hist,1035,1719,50,0.3333,0.3077,0.0002,-0.0215,0.0210
+cast,"false same, far",vlm,1035,1719,50,0.2667,0.1152,0.1480,0.1139,0.1810
+cast,"false same, far",dino,1035,1719,50,0.2338,0.1751,0.0527,0.0174,0.0873
+cast,"false same, far",dino_fb,1035,1719,50,0.1981,0.1460,0.0444,0.0139,0.0762
+cast,"false same, far",dino_fbc,1035,1719,50,0.2039,0.1437,0.0534,0.0205,0.0848
+cast,"false same, far",clip,1035,1719,50,0.3469,0.1629,0.1800,0.1429,0.2185
+cast,"false same, far",clip_fb,1035,1719,50,0.3382,0.1862,0.1476,0.1101,0.1876
+cast,"false same, far",clip_fbc,1035,1719,50,0.3353,0.1734,0.1575,0.1116,0.2012
+cast,"false same, far",dino_clip,1035,1719,50,0.1884,0.1233,0.0599,0.0279,0.0895
+cast,"false same, far",dino_clip_fb,1035,1719,50,0.2135,0.1518,0.0554,0.0219,0.0889
+cast,"false same, far",dino_clip_fbc,1035,1719,50,0.1778,0.1198,0.0518,0.0209,0.0836
+cast,"false same, far",qwen,1035,1719,50,0.2599,0.1675,0.0863,0.0499,0.1234
+cast,"false same, far",qwen_fb,1035,1719,50,0.2329,0.1722,0.0551,0.0174,0.0957
+cast,"false same, far",qwen_fbc,1035,1719,50,0.2097,0.1466,0.0579,0.0231,0.0927
+cast,"false same, far",place,308,441,16,0.2143,0.1701,0.0373,-0.0301,0.1019
+cast,"false same, far",place_fb,308,441,16,0.2857,0.2653,0.0107,-0.0610,0.0821
+cast,"false same, far",place_fbc,308,441,16,0.1818,0.1429,0.0323,-0.0165,0.0833
+cast,missed same,dino_cos,4129,2061,50,0.1891,0.3751,-0.1168,-0.1475,-0.0860
+cast,missed same,hist,4129,2061,50,0.1894,0.3358,-0.0097,-0.0206,0.0014
+cast,missed same,vlm,4129,2061,50,0.1080,0.4823,-0.3141,-0.3540,-0.2760
+cast,missed same,dino,4129,2061,50,0.1368,0.3202,-0.1254,-0.1513,-0.0987
+cast,missed same,dino_fb,4129,2061,50,0.1429,0.3231,-0.1175,-0.1419,-0.0889
+cast,missed same,dino_fbc,4129,2061,50,0.1364,0.3149,-0.1165,-0.1466,-0.0849
+cast,missed same,clip,4129,2061,50,0.2160,0.5507,-0.2920,-0.3246,-0.2530
+cast,missed same,clip_fb,4129,2061,50,0.1814,0.4837,-0.2595,-0.2898,-0.2265
+cast,missed same,clip_fbc,4129,2061,50,0.1855,0.4808,-0.2535,-0.2856,-0.2211
+cast,missed same,dino_clip,4129,2061,50,0.1657,0.3872,-0.1583,-0.1828,-0.1295
+cast,missed same,dino_clip_fb,4129,2061,50,0.1255,0.3139,-0.1293,-0.1544,-0.1016
+cast,missed same,dino_clip_fbc,4129,2061,50,0.1390,0.3416,-0.1417,-0.1706,-0.1101
+cast,missed same,qwen,4129,2061,50,0.1194,0.3624,-0.1928,-0.2231,-0.1595
+cast,missed same,qwen_fb,4129,2061,50,0.1073,0.3164,-0.1572,-0.1866,-0.1267
+cast,missed same,qwen_fbc,4129,2061,50,0.1119,0.3324,-0.1721,-0.2024,-0.1391
+cast,missed same,place,1132,544,16,0.2535,0.4246,-0.0942,-0.1407,-0.0485
+cast,missed same,place_fb,1132,544,16,0.1705,0.2978,-0.0670,-0.1125,-0.0238
+cast,missed same,place_fbc,1132,544,16,0.2270,0.3640,-0.0664,-0.1041,-0.0328
