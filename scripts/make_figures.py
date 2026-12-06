@@ -85,7 +85,7 @@ def fig_tier(ev: pd.DataFrame, out: Path, models: list[tuple[str, str, str]]) ->
     plt.close(fig)
 
 
-def fig_slices(ev: pd.DataFrame, det: pd.DataFrame, out: Path) -> None:
+def fig_slices(ev: pd.DataFrame, det: pd.DataFrame, out: Path, models: list[tuple[str, str, str]]) -> None:
     """Four slice panels: recall of same-scene pairs by gap, scene length and color similarity, then shot scale."""
     panels = [
         ("shot gap inside the scene", "pos", ["gap_1-2", "gap_3-7", "gap_8-20", "gap_21+"], ["1-2", "3-7", "8-20", "21+"], ev, "recall"),
@@ -97,11 +97,10 @@ def fig_slices(ev: pd.DataFrame, det: pd.DataFrame, out: Path) -> None:
     ]
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.9))
     for ax, (title, kind, slices, ticks, df, val) in zip(axes, panels):
-        for m, lab, col in MODELS:
-            if m in ("clip", DINO):  # keep four lines readable, DINO+CLIP and Qwen stand for the MLPs
-                continue
+        shown = [t for t in models if t[0] not in ("clip", DINO)]  # keep the lines readable, DINO+CLIP and Qwen stand for the MLPs
+        for i, (m, lab, col) in enumerate(shown):
             for x, s in enumerate(slices):
-                errbar(ax, x + (0.06 if m == "qwen" else 0), cell(df, m, kind, s), val, fmt="o", color=col, ms=3.5)
+                errbar(ax, x + (i - (len(shown) - 1) / 2) * 0.04, cell(df, m, kind, s), val, fmt="o", color=col, ms=3.5)
             ax.plot(range(len(slices)), [cell(df, m, kind, s)[val] for s in slices], color=col, lw=1.2,
                     label=lab if ax is axes[0] else None)
         ax.set_xticks(range(len(slices)), ticks, fontsize=8)
@@ -171,7 +170,7 @@ def fig_errors(rc: Path, out: Path) -> None:
     a1.invert_yaxis()
     for i, v in enumerate(counts.values):
         a1.text(v + 0.3, i, str(v), va="center", fontsize=9)
-    a1.set_xlabel(f"errors of MLP Qwen _fb (n={len(d)}), blind recheck")
+    a1.set_xlabel(f"errors of MLP Qwen 2B _fb (n={len(d)}), blind recheck")
     a1.set_title("Error categories, recheck", fontsize=10)
     measures = [("scene answer opposite\nto the label", disagree), ("no place in view", noplace)]
     for j, (name, fn) in enumerate(measures):
@@ -201,6 +200,8 @@ def main() -> None:
     ap.add_argument("--eval-dir", type=Path, default=None, help="dir of eval_after_test.csv and eval_after_det_test.csv (default --results)")
     ap.add_argument("--blackout", type=Path, nargs="*", default=[], help="extra blackout csvs (task 14: blackout_v3.csv)")
     ap.add_argument("--qwen8b", type=Path, default=None, help="task 15: eval csv with qwen8b_fb rows (results/qwen8b/eval_test_ref8b.csv), added to the tier figure")
+    ap.add_argument("--qwen8b-slices", type=Path, nargs=2, default=None, metavar=("MB_CSV", "DET_CSV"),
+                    help="task 16: slice csvs with `qwen8b` rows (results/qwen8b/t16/eval_slices_{mb,det}_test.csv), added to the slice figure")
     ap.add_argument("--dino", default="dino", choices=list(ENCODER), help="DINO family of the eval and blackout csvs")
     a = ap.parse_args()
     if a.dino != "dino":
@@ -216,7 +217,13 @@ def main() -> None:
         tier_ev = pd.concat([ev, q[q.model == "qwen8b_fb"].assign(model="qwen8b")])
         tier_models = [(k, n + (" 2B" if k == "qwen" else ""), c) for k, n, c in MODELS] + [("qwen8b", "MLP Qwen emb. 8B", "#000000")]
     fig_tier(tier_ev, a.out / "fig_tier.png", tier_models)
-    fig_slices(ev, det, a.out / "fig_slices.png")
+    slice_ev, slice_det, slice_models = ev, det, MODELS
+    if a.qwen8b_slices:  # task 16: the 8B went through the slices, so it joins the slice and blackout figures
+        pick = lambda f: pd.read_csv(f).query("model == 'qwen8b'")  # noqa: E731
+        slice_ev, slice_det = pd.concat([ev, pick(a.qwen8b_slices[0])]), pd.concat([det, pick(a.qwen8b_slices[1])])
+        slice_models = [(k, n + (" 2B" if k == "qwen" else ""), c) for k, n, c in MODELS] + [("qwen8b", "MLP Qwen emb. 8B", "#000000")]
+        RUNS[:] = [(k, n + (" 2B" if k == "qwen_fb" else ""), c) for k, n, c in RUNS] + [("qwen8b_fb", "Qwen emb. 8B", "#000000")]
+    fig_slices(slice_ev, slice_det, a.out / "fig_slices.png", slice_models)
     fig_blackout(pd.read_csv(r / "blackout_b.csv"), pd.read_csv(r / "blackout_q.csv"), a.out / "fig_blackout.png",
                  [pd.read_csv(f) for f in a.blackout])
     fig_errors(r / "error_analysis" / "recheck", a.out / "fig_errors.png")

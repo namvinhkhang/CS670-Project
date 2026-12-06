@@ -163,7 +163,8 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
         ax.set_title(title, fontsize=22, pad=5)
     # retrained `_fb` models, test main pairs: AUC lost against the unaltered frames
     src = [("DINOv3", res / "task14/v3/blackout_v3.csv", "dinov3_fb"), ("CLIP", res / "task11/blackout_b_clipfull.csv", "clip_full_fb"),
-           ("DINOv3+CLIP", res / "task14/v3/blackout_v3.csv", "dinov3_clip_fb"), ("Qwen 2B", res / "blackout_q.csv", "qwen_fb")]
+           ("DINOv3+CLIP", res / "task14/v3/blackout_v3.csv", "dinov3_clip_fb"), ("Qwen 2B", res / "blackout_q.csv", "qwen_fb"),
+           ("Qwen 8B", res / "qwen8b/blackout_8b.csv", "qwen8b_fb")]
     rows = []
     for name, csv, run in src:
         b = pd.read_csv(csv)
@@ -171,14 +172,14 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
         for v in ("re_person", "re_person_shift"):
             rows.append({"model": name, "variant": v, "lost": -b.at[v, "drop_auc"], "lo": -b.at[v, "drop_auc_hi"], "hi": -b.at[v, "drop_auc_lo"]})
     t = pd.DataFrame(rows)
-    ax = fig.add_axes([0.17, 0.11, 0.81, 0.4])
+    ax = fig.add_axes([0.17, 0.17, 0.81, 0.34])
     x = np.arange(len(src))
     style = {"re_person": ("#0072B2", "", "People blacked out"), "re_person_shift": ("#E69F00", "//", "Same mask moved")}
     for k, (v, (fill, hatch, lab)) in enumerate(style.items()):
         s = t[t.variant == v]
         ax.bar(x + (k - 0.5) * 0.38, s.lost, 0.36, color=fill, hatch=hatch, edgecolor=INK, lw=1.5, label=lab,
                yerr=[s.lost - s.lo, s.hi - s.lost], capsize=5, error_kw={"lw": 2, "capthick": 2})
-    ax.set_xticks(x, [n for n, _, _ in src])
+    ax.set_xticks(x, [n.replace("DINOv3+CLIP", "DINOv3\n+CLIP") for n, _, _ in src])
     ax.set_ylabel("AUC lost\n(retrained)")
     ax.set_ylim(0, 0.095)
     ax.set_yticks([0, 0.02, 0.04, 0.06, 0.08])
@@ -189,8 +190,10 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
 
 def fig_failures(res: Path, out: Path) -> None:
     ev = pd.read_csv(res / V3_IMG1)
+    ev = pd.concat([ev, pd.read_csv(res / "qwen8b/t16/eval_slices_mb_test.csv").query("model == 'qwen8b'")])  # task 16: the 8B slices
     lines = [("DINOv3 cosine", ev, "dinov3_cos", "#777777", "s", ":"), ("VLM 4B zero-shot", ev, "vlm4b", "#CC79A7", "^", "--"),
-             ("MLP · Qwen-Emb 2B", ev, "qwen", "#56B4E9", "o", "-."), ("MLP · DINOv3+CLIP", ev, "dinov3_clip", "#0072B2", "D", "-")]
+             ("MLP · Qwen-Emb 2B", ev, "qwen", "#56B4E9", "o", "-."), ("MLP · Qwen-Emb 8B", ev, "qwen8b", "#009E73", "P", "-."),
+             ("MLP · DINOv3+CLIP", ev, "dinov3_clip", "#0072B2", "D", "-")]
     panels = [("Shots between the two", ["gap_1-2", "gap_3-7", "gap_8-20", "gap_21+"], ["1–2", "3–7", "8–20", "21+"]),
               ("Color similarity", ["sim_lt0.3", "sim_0.3-0.5", "sim_0.5-0.7", "sim_ge0.7"], ["<.3", ".3–.5", ".5–.7", "≥.7"])]
     fig, axes = plt.subplots(1, 2, figsize=(COL_W, 3.9), sharey=True)
@@ -198,15 +201,15 @@ def fig_failures(res: Path, out: Path) -> None:
         x = np.arange(len(slices))
         for k, (lab, df, key, col, mk, ls) in enumerate(lines):
             r = pd.DataFrame([cell(df, key, "pos", s) for s in slices])
-            ax.errorbar(x + (k - 1.5) * 0.06, r.recall, yerr=[r.recall - r.recall_lo, r.recall_hi - r.recall], color=col, marker=mk,
+            ax.errorbar(x + (k - 2) * 0.06, r.recall, yerr=[r.recall - r.recall_lo, r.recall_hi - r.recall], color=col, marker=mk,
                         ls=ls, lw=3, ms=13, capsize=4, label=lab, mec=INK, mew=1)
         ax.set_xticks(x, ticks)
         ax.set_xlabel(title)
         ax.grid(axis="y", lw=0.8, alpha=0.4)
     axes[0].set_ylabel("Recall")  # on same-scene pairs, at each model's val cutoff
     axes[0].set_ylim(0.15, 1.0)
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=2, frameon=False, fontsize=22, columnspacing=1.0)
-    fig.subplots_adjust(left=0.14, right=0.99, top=0.73, bottom=0.23, wspace=0.08)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, frameon=False, fontsize=20, columnspacing=0.8, handlelength=1.8)
+    fig.subplots_adjust(left=0.14, right=0.99, top=0.68, bottom=0.23, wspace=0.08)
     save(fig, out, "p5_failure_curves")
 
 
@@ -230,7 +233,7 @@ def fig_humans(root: Path, res: Path, out: Path) -> pd.DataFrame:
     d = pd.read_csv(root / "data/pairs.csv")
     yv, val = d.label.to_numpy(), ((d.split == "val") & (d.main == 1)).to_numpy()
     rows = [(f"Person {w.upper()}", "person", lab[w].to_numpy()) for w in "ab"]
-    for name, kind, spec in (("MLP · Qwen-Emb 2B", "mlp", "results/preds_qwen_fb_?.csv"), ("MLP · DINOv3+CLIP", "mlp", "results/task14/preds_dinov3_clip_fb_?.csv"),
+    for name, kind, spec in (("MLP · Qwen-Emb 8B", "mlp", "results/qwen8b/preds_qwen8b_fb_?.csv"), ("MLP · DINOv3+CLIP", "mlp", "results/task14/preds_dinov3_clip_fb_?.csv"),
                              ("VLM 4B zero-shot", "vlm", "results/preds_base_vlm4b.csv")):  # the scorers on the poster
         sc = load_model(f"x={root / spec}", len(d))[1]
         m = val & ~np.isnan(sc)
