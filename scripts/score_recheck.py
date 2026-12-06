@@ -58,13 +58,15 @@ def share(k: int, n: int) -> str:
 
 def fisher_p(a: tuple[int, int], b: tuple[int, int]) -> str:
     """Two-sided Fisher p for (hits, n) in two groups."""
-    return f"{fisher_exact([[a[0], a[1] - a[0]], [b[0], b[1] - b[0]]])[1]:.3f}"
+    p = fisher_exact([[a[0], a[1] - a[0]], [b[0], b[1] - b[0]]])[1]
+    return "< 0.001" if p < 0.001 else f"{p:.3f}"  # 3 decimals would print 0.000
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", required=True, type=Path)
-    ap.add_argument("--categories", required=True)
+    ap.add_argument("--categories", default=None, help="first-pass by-eye categories.csv; omit when there was no first pass (task 16, 8B)")
+    ap.add_argument("--model", default="qwen_fb", help="name of the model whose errors were sampled, for the title text")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
@@ -78,7 +80,7 @@ def main() -> None:
     assert len(err) == 50 and len(ctl) == 26
 
     out = ["# Task 10 recheck (blind second look)", "",
-           "76 items: the 50 sampled errors of `qwen_fb` and 26 correct controls, shuffled, one rater who saw only the two frames "
+           f"76 items: the 50 sampled errors of `{a.model}` and 26 correct controls, shuffled, one rater who saw only the two frames "
            "(`scripts/make_recheck_sheet.py`, scored by `scripts/score_recheck.py`). Intervals are 95% Wilson, p values two-sided Fisher exact. "
            "Cells are small, so only large gaps count.", ""]
 
@@ -124,21 +126,28 @@ def main() -> None:
             f"{share(matches, len(pl2))} of the items with a same or different place answer. The mismatches are the cases where place and scene come apart "
             "(the sample is errors plus controls, so these are mechanisms, not population rates):", "", md(mm), ""]
 
-    # 3. derived categories against the by-eye ones
-    cat = pd.read_csv(a.categories).rename(columns={"item": "orig_item", "category": "eye"})
-    e = err.assign(derived=err.apply(derive, axis=1)).merge(cat, on="orig_item", validate="one_to_one")
-    kappa = cohen_kappa_score(e.eye, e.derived)
-    same = int((e.eye == e.derived).sum())
-    out += ["## Categories of the 50 errors: recheck against the first by-eye pass", "",
-            f"Derived from the rater's answers plus the key (rules in the script docstring). Agreement {share(same, len(e))}, Cohen's kappa {kappa:.3f} "
-            "(the category set is the same five, but the first pass was one rater who knew the truth, this one is blind).", ""]
-    cnt = pd.DataFrame({"first pass": e.eye.value_counts(), "recheck": e.derived.value_counts()}).reindex(ORDER).fillna(0).astype(int)
+    # 3. derived categories, against the by-eye ones when a first pass exists
+    if a.categories:
+        cat = pd.read_csv(a.categories).rename(columns={"item": "orig_item", "category": "eye"})
+        e = err.assign(derived=err.apply(derive, axis=1)).merge(cat, on="orig_item", validate="one_to_one")
+        kappa = cohen_kappa_score(e.eye, e.derived)
+        same = int((e.eye == e.derived).sum())
+        out += ["## Categories of the 50 errors: recheck against the first by-eye pass", "",
+                f"Derived from the rater's answers plus the key (rules in the script docstring). Agreement {share(same, len(e))}, Cohen's kappa {kappa:.3f} "
+                "(the category set is the same five, but the first pass was one rater who knew the truth, this one is blind).", ""]
+        cnt = pd.DataFrame({"first pass": e.eye.value_counts(), "recheck": e.derived.value_counts()}).reindex(ORDER).fillna(0).astype(int)
+    else:  # no first pass: only the categories derived from the blind answers
+        e = err.assign(derived=err.apply(derive, axis=1), eye="")
+        out += ["## Categories of the 50 errors, derived from the blind answers", "",
+                "Derived from the rater's answers plus the key (rules in the script docstring). There was no first by-eye pass for these errors.", ""]
+        cnt = pd.DataFrame({"recheck": e.derived.value_counts()}).reindex(ORDER).fillna(0).astype(int)
     cnt["recheck share"] = (cnt["recheck"] / len(e)).map("{:.2f}".format)
     cnt.index.name = "category"
     out += [md(cnt), ""]
-    conf = pd.crosstab(e.eye, e.derived).reindex(index=ORDER, columns=ORDER).fillna(0).astype(int)
-    conf.index.name = "first pass \\ recheck"
-    out += ["Confusion (rows first pass, columns recheck):", "", md(conf), ""]
+    if a.categories:
+        conf = pd.crosstab(e.eye, e.derived).reindex(index=ORDER, columns=ORDER).fillna(0).astype(int)
+        conf.index.name = "first pass \\ recheck"
+        out += ["Confusion (rows first pass, columns recheck):", "", md(conf), ""]
     by = pd.crosstab(e.derived, e.tier).reindex(ORDER).fillna(0).astype(int)
     by.insert(0, "n", by.sum(axis=1))
     by.index.name = "recheck category"
