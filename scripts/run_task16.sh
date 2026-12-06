@@ -51,6 +51,26 @@ for step in "$@"; do
         echo "=== further_$id: $(date)"
         "$PY" -I "scripts/further_$id.py" --root "$R" --out "$O/further_$id.md" 2>&1 | tail -2
       done ;;
+    t13b)
+      # A3, A4, B2, D1 on the same root13 (CPU): `qwen*` = the 8B; A3 reads the 8B features directly (family qwen8b, 4096-d)
+      R=results/qwen8b/root13 O=results/qwen8b/task13
+      [ -d "$R" ] || { echo "run the t13 step first"; exit 1; }
+      [ -f "$O/further_a3.md" ] || "$PY" -I scripts/further_a3.py --root "$R" --out "$O/further_a3.md" --families dino clip clip_full qwen8b place 2>&1 | tail -3
+      [ -f "$O/further_a4.md" ] || "$PY" -I scripts/further_a4.py --root "$R" --out "$O/further_a4.md" 2>&1 | tail -2
+      [ -f "$O/further_b2.md" ] || "$PY" -I scripts/further_b2.py --root "$R" --stats data/shot_stats --meta meta.v1.zip --out "$O/further_b2.md" 2>&1 | tail -2
+      [ -f "$O/further_d1.md" ] || "$PY" -I scripts/further_d1.py --root "$R" --stats data/shot_stats --out "$O/further_d1.md" 2>&1 | tail -2 ;;
+    slices)
+      # paired slice contrasts with detector boxes (as run_task14b.sh reports): 8B `_fb` with the VLM 4B and DINOv3+CLIP `_fb`, MovieNet-box and detector-box slices
+      M=("qwen8b=results/qwen8b/preds_qwen8b_fb_?.csv" "vlm4b=results/preds_base_vlm4b.csv" "dinov3_clip=results/task14/preds_dinov3_clip_fb_?.csv")
+      for kind in "mb data/pair_slices.csv" "det data/pair_slices_det.csv"; do
+        set -- $kind
+        [ -f "$OUT/eval_slices_$1_test.csv" ] || "$PY" -I scripts/evaluate.py --pairs data/pairs.csv --hist data/pair_hist.csv --slices "$2" \
+          --models "${M[@]}" --split test --ref vlm4b --out "$OUT/eval_slices_$1_test.csv" 2>&1 | grep wrote
+      done
+      [ -f "$OUT/det_contrast_8b.csv" ] || "$PY" -I scripts/eval_slice_contrast.py --pairs data/pairs.csv --hist data/pair_hist.csv \
+        --slices data/pair_slices_det.csv --models "${M[@]}" --out "$OUT/det_contrast_8b.csv" 2>&1 | tail -1
+      "$PY" -I scripts/eval_det_slices.py --movienet "$OUT/eval_slices_mb_test.csv" --detector "$OUT/eval_slices_det_test.csv" --contrast "$OUT/det_contrast_8b.csv" \
+        ${READINGS:+--readings "$READINGS"} --models "qwen8b=MLP Qwen 8B" "dinov3_clip=MLP DINOv3+CLIP" "vlm4b=zero-shot VLM 4B" --out results/qwen8b/eval_det_slices_8b.md ;;
     *) echo "unknown step $step"; exit 1 ;;
   esac
 done

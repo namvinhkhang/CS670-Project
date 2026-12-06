@@ -56,3 +56,4 @@ results/qwen8b_pilot/*.npy
 /results/qwen8b/t16/curves_*
 /results/qwen8b/t16/model_*
 /results/qwen8b/root13/
+/results/qwen8b/rootd2/

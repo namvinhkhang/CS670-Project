@@ -18,7 +18,7 @@ import pandas as pd
 from PIL import Image
 
 DEFAULT_MODES, DEFAULT_CONTROLS = ["person", "random"], ["person:random"]
-LABEL = {"dino": "DINO", "clip": "CLIP", "dino_clip": "DINO+CLIP", "qwen": "Qwen emb.", "dinov3": "DINOv3", "dinov3_clip": "DINOv3+CLIP", "clip_full": "CLIP full"}
+LABEL = {"dino": "DINO", "clip": "CLIP", "dino_clip": "DINO+CLIP", "qwen": "Qwen emb.", "dinov3": "DINOv3", "dinov3_clip": "DINOv3+CLIP", "clip_full": "CLIP full", "qwen8b": "Qwen 8B"}
 
 
 def run_name(r: str) -> str:
