@@ -1,7 +1,7 @@
 # Speaker notes: Two Frames, One Scene?
 
 Glance list for the poster session. Numbers are test results on 64 held-out movies unless marked val. Balanced accuracy is written "bal".
-All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv3+CLIP `_fb` and MLP Qwen3-VL-Embedding-8B `_fb`. "Qwen" alone means the 2B embedding. Sources: `report/report.md` and the `results/` files in brackets.
+All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv3+CLIP `_fb` and MLP Qwen3-VL-Embedding-8B `_fb`. "Qwen" alone means the 2B embedding. Since task 16 (2026-12-06) the 8B embedding went through the slices, centering, blackout, retrieval, learning curve, all-train-shot and channel analyses too; the poster shows both Qwen sizes where it fits (blackout chart, failure curves) and the 8B only in the human chart. Sources: `report/report.md` and the `results/` files in brackets.
 
 ## 30-second pitch
 
@@ -16,7 +16,7 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 1. Task figure: left pair is one scene (wide vs. medium shot), right pair is two adjacent scenes.
 2. Pipeline: encode each frame once, build an order-free pair feature, MLP outputs P(same).
 3. Hero chart (three keyframes per shot): grey = untrained, pink = zero-shot VLM, blue = our MLPs, orange = ensemble. One-keyframe results are the bullets under it.
-4. Blackout: removing people hurts less than removing the same amount of background.
+4. Blackout: removing people hurts less than removing the same amount of background (DINOv3, CLIP, Qwen 2B and 8B).
 5. Failures: recall drops with distance and color change; three errors every headline scorer makes; people vs. models on 75 pairs (a tie).
 6. Contribution: unordered-pair setting, controlled comparison, area-matched control, human ceiling.
 
@@ -159,30 +159,30 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 - Person boxes from a Faster R-CNN v2 detector (COCO) on every shot; 79% of test pairs have a person on both frames.
 - Conditions: people blacked out; the same mask moved to another spot (exact same pixel count, seeded wrap-around shift); people kept and background blacked out.
 - Without retraining, every blackout costs 0.033 to 0.122 bal: a model trained on full frames is thrown off by any big black box. So we retrain on masked frames and compare with the equal-area control.
-- Retrained: removing people costs less AUC than removing the moved mask, for every model: DINOv3 +0.008 [+0.004, +0.012], DINOv3+CLIP +0.007, Qwen +0.011, CLIP full frame +0.023. Background pixels carry more scene signal than people pixels.
+- Retrained: removing people costs less AUC than removing the moved mask, for every model: DINOv3 +0.008 [+0.004, +0.012], DINOv3+CLIP +0.007, Qwen 2B +0.011, Qwen 8B +0.009 [+0.004, +0.015], CLIP full frame +0.023. Without retraining the 8B loses slightly more from people than from the moved mask (-0.009 [-0.015, -0.004] AUC). Background pixels carry more scene signal than people pixels.
 - Why the control matters: a first random-box control covered less area (51.0% vs 55.9%) and was too weak. The moved mask fixes area and shape.
 - Region types (SegFormer-B2 on ADE20K): retrained DINOv3 loses more when structure (walls, floors, buildings) is removed than an equal area elsewhere (-0.010 [-0.015, -0.005]); people are now an average region (-0.004, a tie). Full-frame CLIP still finds people less informative than an equal area. So DINOv3 reads the room itself.
-- People carry movie identity: removing them hurts telling movies apart more than the moved mask for CLIP, Qwen and DINOv3+CLIP (-0.010 to -0.026 movie AUC). The cast is constant over a movie, so it does not separate scenes.
+- People carry movie identity: removing them hurts telling movies apart more than the moved mask for CLIP, Qwen 2B and 8B and DINOv3+CLIP (-0.010 to -0.026 movie AUC; 8B -0.013 [-0.024, -0.002]). The 8B has less movie identity than the 2B (movie AUC 0.660 against 0.694). The cast is constant over a movie, so it does not separate scenes.
 - CLIP caveat: its center crop breaks the area match (inside the crop the person mask hides 68.3% vs 56.0% for the moved mask), so the poster uses full-frame CLIP.
 
 ## Where it fails (MLP DINOv3+CLIP `_fb`, one keyframe, unless noted)
 
-- Hardest negative: the adjacent scene, 0.736 bal against 0.798 for distant scenes and 0.867 for other movies.
-- Same story segment makes adjacent negatives harder still: -0.048 to -0.072 bal for the learned models and the VLM (DINOv3+CLIP -0.052).
-- Recall on same-scene pairs falls with shot distance: 0.814 (1 to 2 shots apart) to 0.600 (21+); Qwen 0.802 to 0.607, VLM 2B 0.715 to 0.518.
-- Long scenes: recall 0.813 in scenes of 2 to 3 shots, 0.685 at 30+. Movies with long scenes are harder overall (per-movie rho -0.434 test, -0.475 val).
-- Color change: below histogram similarity 0.3, recall is 0.538 for Qwen, 0.516 for DINOv3+CLIP, 0.401 for VLM 2B; above 0.7 it is 0.965.
+- Hardest negative: the adjacent scene, 0.736 bal against 0.798 for distant scenes and 0.867 for other movies (Qwen 8B 0.729, 0.795, 0.860).
+- Same story segment makes adjacent negatives harder still: -0.048 to -0.072 bal for the learned models and the VLM (DINOv3+CLIP -0.052, Qwen 8B -0.068 [-0.091, -0.040]).
+- Recall on same-scene pairs falls with shot distance: 0.814 (1 to 2 shots apart) to 0.600 (21+); Qwen 2B 0.802 to 0.607, Qwen 8B 0.811 to 0.614, VLM 2B 0.715 to 0.518.
+- Long scenes: recall 0.813 in scenes of 2 to 3 shots, 0.685 at 30+. Movies with long scenes are harder overall (per-movie rho -0.434 test, -0.475 val; Qwen 8B -0.454 and -0.522).
+- Color change: below histogram similarity 0.3, recall is 0.538 for Qwen 2B, 0.542 for Qwen 8B, 0.516 for DINOv3+CLIP, 0.401 for VLM 2B; above 0.7 it is 0.965.
 - Grayscale costs every scorer (retrained DINOv3 -0.016 bal), so color is signal too, not only a lure.
-- Shot scale (detector boxes): wide vs. close-up is the lowest cell for every model (DINOv3+CLIP 0.739 against 0.785 for same-scale pairs).
+- Shot scale (detector boxes): wide vs. close-up is the lowest cell for every model (DINOv3+CLIP 0.739 against 0.785 for same-scale pairs; Qwen 8B 0.750 against 0.771, and clearly below only wide+wide, wide+medium and medium+medium).
 - Near-identical different-scene pairs (color near-duplicates) explain at most 0.01 (0.767 to 0.776 when removed).
-- Shared cast and place: on neighbor negatives with a character in common, the VLM (+0.303) and CLIP (+0.269) say "same" much more often, DINOv3 less (+0.117).
+- Shared cast and place: on neighbor negatives with a character in common, the VLM (+0.303) and CLIP (+0.269) say "same" much more often, DINOv3 less (+0.117), Qwen 8B in between (+0.159).
 - The three examples: (1) wide shot vs. close-up with a color shift, (2) one scene label covering an exterior and an interior, (3) the next scene in the same street with the same car (a person would also say same). VLM 4B, DINOv3, DINOv3+CLIP and Qwen all get all three wrong.
 
 ## Labels and human check
 
 - 100 test pairs (50 same, 25 adjacent, 25 distant), two annotators, same two frames the models see, blind to the label.
-- Can't tell: A 12, B 18. On the 75 pairs both answered: A 0.747, B 0.813; models 0.707 to 0.760 (Qwen 0.760, DINOv3+CLIP 0.747, VLM 4B 0.733, VLM 2B 0.707). With n = 75 these are a tie (Wilson CIs about +/- 0.1). The check was run with the DINO-era models.
-- DINOv3+CLIP is right on 50/54 of the pairs both annotators got right, and agrees with the label on only 1/12 of the pairs where both annotators contradict it: it sides with the people.
+- Can't tell: A 12, B 18. On the 75 pairs both answered: A 0.747, B 0.813; models 0.707 to 0.760 (Qwen 2B 0.760, DINOv3+CLIP 0.747, Qwen 8B 0.720, VLM 4B 0.733, VLM 2B 0.707); the poster chart shows the 8B. With n = 75 these are a tie (Wilson CIs about +/- 0.1). The check was run with the DINO-era models.
+- DINOv3+CLIP is right on 50/54 of the pairs both annotators got right, and agrees with the label on only 1/12 of the pairs where both annotators contradict it: it sides with the people (Qwen 8B too: 1/12, right on 49/54).
 - Annotator agreement: kappa 0.757 on the 75 pairs.
 - Blind recheck of 50 model errors and 26 correct controls: the rater disagreed with the label on 16/40 errors vs. 2/23 controls (p = 0.009). The rater's scene answer follows their place answer 46/54 times.
 - Reading: labels follow story segments; a person judging from two frames uses place. Part of the remaining error is that gap, not the features.
@@ -193,18 +193,19 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 - MLP DINOv3+CLIP: hit@1 0.760 (top result is a same-scene shot), mAP 0.371. DINOv3 cosine: hit@1 0.754, mAP 0.318. Random: hit@1 0.037, mAP 0.039.
 - Training raises mAP over cosine (+0.045) but barely hit@1 (+0.007, a tie): appearance finds one scene mate, not all of them.
 - Reference using time (nearest shot index first, not a model): hit@1 0.940, mAP 0.836.
-- Qwen 2B is clearly below DINOv3+CLIP here (mAP 0.311), unlike on pairs. The 8B was not run on retrieval.
+- Qwen 2B is clearly below DINOv3+CLIP here (mAP 0.311), unlike on pairs. Qwen 8B: mAP 0.351, hit@1 0.731 (poster: 73%), above the 2B (+0.040 mAP) but below DINOv3+CLIP (-0.020 mAP, -0.030 hit@1; scene-weighted -0.014 and -0.020): the tie on pairs does not carry to retrieval.
 - Blind retrieval review with controls (80 items, tuning-phase model, one rater): "same" on 0.575 of wrong top-1 shots, 0.950 of correct top-1 shots, 0.050 of random far shots. Corrected: about 0.583 of wrong top-1 shots read as the same scene to a person.
 
 ## Extra checks (if asked)
 
-- More data helps: +0.005 to +0.007 AUC per doubling of training movies for the DINOv3 models (Qwen +0.007 to +0.010), not flattened at 190 movies.
+- More data helps: +0.005 to +0.007 AUC per doubling of training movies for the DINOv3 models (Qwen 2B +0.007 to +0.010, Qwen 8B +0.0065 and +0.0079), not flattened at 190 movies.
 - Resolution: half resolution no change, quarter -0.003 AUC.
-- All labeled train shots for fresh pairs: +0.002 to +0.003 AUC, almost nothing.
+- All labeled train shots for fresh pairs: +0.002 to +0.003 AUC, almost nothing (Qwen 8B +0.0029 AUC, +0.0024 [+0.0002, +0.0045] bal).
+- Centering on the 8B: +0.007 [+0.004, +0.010] bal, far negatives +0.009, other-movie -0.033, same pattern as the others.
 - CLIP full frame vs. crop: CLIP alone gains (+0.022 for `_fb`); inside DINOv3+CLIP the crop no longer matters.
-- The MLP is not just cosine plus color: a logistic regression on DINOv3 cosine + histogram reaches 0.715, MLP DINOv3 `_fb` is +0.047 above it.
+- The MLP is not just cosine plus color: a logistic regression on DINOv3 cosine + histogram reaches 0.715, MLP DINOv3 `_fb` is +0.047 above it (Qwen 8B +0.039). Channel ablation for the 8B: product only loses nothing, difference only 0.010.
 - No cross-movie scale problem: per-movie AUC within -0.003 to +0.005 of pooled AUC; per-movie cutoffs do not help.
-- Color lure: false "same" errors are more color-similar than correct negatives for every model, but that follows from each score's correlation with color; DINOv3 scores correlate with color at rho 0.279 to 0.339.
+- Color lure: false "same" errors are more color-similar than correct negatives for every model, but that follows from each score's correlation with color; DINOv3 scores correlate with color at rho 0.279 to 0.339 (Qwen 8B 0.285).
 
 ## Limitations
 
@@ -213,7 +214,7 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 - One dataset (MovieNet), 64 test movies; CIs over movies are about +/- 0.01 bal.
 - The MLP settings were tuned with the starting DINO features before DINOv3 replaced it by a fixed val rule.
 - The VLM is zero-shot with one prompt; prompt tuning or fine-tuning might help it. Bigger VLMs (8B) not run.
-- The Qwen 8B embedding came last: it was run on pairs and three keyframes only, not on slices, blackouts, retrieval or the human check.
+- The Qwen 8B embedding went through every analysis except the blind recheck of its errors (a rating sheet exists, unrated) and the retrieval failure review; its blackouts cover the person mode only.
 
 ## Contribution vs. prior work
 
