@@ -1,20 +1,25 @@
 # Same-scene detection on MovieNet keyframes
 
 CS670 course project (UMass Amherst). Given two shots from one movie, decide whether they belong to the same scene.
-Each shot is its middle keyframe, turned into a frozen DINOv3, CLIP or Qwen3-VL-Embedding feature, and a small MLP on
+Each shot is its middle keyframe, run through a frozen DINOv3, CLIP or Qwen3-VL-Embedding model, and a small MLP on
 order-free pair features predicts P(same scene). The analysis is the main deliverable: what makes it work, and what stops it.
 
-**Where things stand:** tasks 0 to 16 are done (2026-12-06): pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
-human check, error analysis, follow-ups, the further analysis (section 6), the DINOv3 rerun, the Qwen3-VL-Embedding-8B run and the write-up (`report/report.md`, poster) on two headline models.
-Headline: two models that tie on validation AUC (0.8463 and 0.8440), decided 2026-12-04. The MLP on DINOv3+CLIP features reaches 0.767
-balanced accuracy and 0.845 ROC-AUC on the middle keyframe of the test movies, +0.028 [+0.021, +0.034] over the zero-shot Qwen3-VL-2B
-baseline (0.739 / 0.816) and far above random (0.50); with three keyframes per shot 0.779, +0.023 [+0.017, +0.029] over the zero-shot
-Qwen3-VL-4B shown the same three frames. The MLP on Qwen3-VL-Embedding-8B features (own int8 weights) reaches 0.762 / 0.842, +0.023
-[+0.017, +0.029] over the 2B VLM and +0.015 [+0.009, +0.022] over the 4B; with three keyframes 0.775, +0.019 [+0.013, +0.025] over the 4B.
-The two headline models tie on test as well (DINOv3+CLIP minus 8B: +0.005 [-0.000, +0.010] on one keyframe, +0.004 [+0.000, +0.008] on three).
-Task 16 then ran the 8B through every analysis the 2B had gone through (slices, centering, channels, learning curve, story, color lure, task 13 incl. A3, A4, B2, D1, D2, person blackout with the
-area-matched control, all train shots, human check, retrieval): it behaves like the other headline models on every failure pattern, and removing people costs it less than the moved mask after retraining (AUC +0.009 [+0.004, +0.015]),
-but it does not reach DINOv3+CLIP in retrieval (mAP 0.351 against 0.371). The report and poster show the 2B and the 8B side by side (see [Task 16](#task-16-the-8b-through-the-2b-analyses)). The blind recheck of 50 sampled 8B errors (rated 2026-12-06) gives the same picture as the 2B: the rater's scene answer contradicts the label on 23/42 errors against 2/24 controls.
+**Where things stand:** tasks 0 to 16 are done (2026-12-06). That covers the pipeline, baselines, learned models, sliced evaluation, person blackout, retrieval,
+the human check, error analysis, follow-ups, the further analysis (section 6), the DINOv3 rerun and the Qwen3-VL-Embedding-8B run. The report
+(`report/latex/`, a CVPR-style PDF; `report/report.md` is the earlier markdown draft) and the poster cover two headline models.
+
+Two models tie on validation AUC (0.8463 and 0.8440), so we name both as headline (decided 2026-12-04). On the middle keyframe of the test movies, the MLP on
+DINOv3+CLIP features reaches 0.767 balanced accuracy and 0.845 ROC-AUC. That is +0.028 [+0.021, +0.034] over the zero-shot Qwen3-VL-2B baseline
+(0.739 / 0.816), and random sits at 0.50. With three keyframes per shot it reaches 0.779, +0.023 [+0.017, +0.029] over the zero-shot Qwen3-VL-4B shown the same three frames.
+The MLP on Qwen3-VL-Embedding-8B features (own int8 weights) reaches 0.762 / 0.842, which is +0.023 [+0.017, +0.029] over the 2B VLM and +0.015 [+0.009, +0.022] over the 4B;
+on three keyframes it reaches 0.775, +0.019 [+0.013, +0.025] over the 4B. The two headline models tie on test as well
+(DINOv3+CLIP minus 8B: +0.005 [-0.000, +0.010] on one keyframe, +0.004 [+0.000, +0.008] on three).
+
+Task 16 then ran the 8B through every analysis the 2B had been through: slices, centering, channels, learning curve, story, color lure, task 13 (including A3, A4, B2, D1, D2),
+person blackout with the area-matched control, all train shots, human check and retrieval. The 8B fails where the other headline models fail. After retraining,
+removing people costs it less than removing the moved mask (AUC +0.009 [+0.004, +0.015]). In retrieval it stays behind DINOv3+CLIP (mAP 0.351 against 0.371).
+The report and poster show the 2B and the 8B side by side (see [Task 16](#task-16-the-8b-through-the-2b-analyses)). A blind recheck of 50 sampled 8B errors (rated 2026-12-06)
+gives the same picture as for the 2B: the rater's scene answer contradicts the label on 23/42 errors against 2/24 controls.
 
 **Read first:** [section 2](#2-current-progress) for results, [section 6](#6-further-analysis-why-it-works-and-where-it-fails) for why,
 `results/task14/v3/task14.md`, `results/qwen8b/slices_8b.md` and `results/eval.md` for the full tables, `results/NOTES.md` for decisions and surprises, `tasks.md` for the task-by-task log.
@@ -104,7 +109,7 @@ three keyframes, paired differences). The DINO v1 versions of every table are in
 | **MLP Qwen3-VL-Embedding-8B, `_fb`** | **0.762** | **0.842** | headline (val AUC 0.844, a tie) |
 | MLP place features, `_fb` | 0.704 | 0.779 | |
 
-Against the zero-shot VLM 2B (paired on identical pairs, balanced accuracy): DINOv3+CLIP `_fb` +0.028 [+0.021, +0.034], and even plain DINOv3 is ahead
+Paired on identical pairs (balanced accuracy), DINOv3+CLIP `_fb` is +0.028 [+0.021, +0.034] ahead of the zero-shot VLM 2B, and even plain DINOv3 is ahead
 (+0.011 [+0.004, +0.017]). Against the 4B: DINOv3+CLIP `_fb` +0.020 [+0.014, +0.026], Qwen 8B `_fb` +0.015 [+0.009, +0.022], Qwen 2B `_fb` ties (+0.005 [-0.002, +0.011]).
 The two headline models tie: DINOv3+CLIP `_fb` minus Qwen 8B `_fb` +0.005 [-0.000, +0.010] (AUC +0.003 [-0.001, +0.006]); 8B-referenced tables at the end of `results/qwen8b/qwen8b.md`.
 DINOv3 against DINO v1 (`_fb`): +0.026 [+0.021, +0.031]. With DINO v1 the best models (Qwen `_fb` 0.751, DINO+CLIP `_fb` 0.746) passed the 2B VLM only narrowly.
@@ -125,23 +130,23 @@ DINOv3 against DINO v1 (`_fb`): +0.026 [+0.021, +0.031]. With DINO v1 the best m
 
 Minus the VLM 4B: DINOv3+CLIP `_fb` +0.023 [+0.017, +0.029], Qwen 8B `_fb` +0.019 [+0.013, +0.025], ensemble +0.036 [+0.031, +0.042] (with the 2B embedding
 in place of the 8B the ensemble is 0.791, user choice 2026-12-05: the reported ensemble uses the 8B). Three keyframes help every scorer by about the same
-amount (+0.008 to +0.015; 8B +0.013), so the ranking matches the one-keyframe table.
+amount (+0.008 to +0.015; 8B +0.013), so the ranking is the one-keyframe ranking.
 
 ### What we found
 
 Slice numbers below come from the DINO v1 evaluation (`results/eval.md`); the DINOv3 versions are in `results/task14/v3/eval/`.
 
-- **Neighbor-scene negatives are the hardest tier.** Adjacent scenes often share a location and lighting. Same-story neighbors cost the learned models and the VLM another 0.051 to 0.072 (task 11).
-- **Recall falls with distance inside a scene:** about 0.2 across the gap bins, and by 0.09 to 0.13 with scene length.
-- **Color change is the biggest failure:** when the two frames differ strongly in color (histogram similarity below 0.3), recall is 0.538 for Qwen and 0.392 for DINO.
-  Grayscale does not rescue these pairs (section 6, B4): what is missing there is shared content, not a color bias.
-- **Near-identical different-scene pairs explain little:** dropping them gains at most 0.01 at any cutoff of the sweep.
-- **Shot scale:** wide-against-close-up is the lowest cell for every model (with detector boxes, 79% of test pairs). Pairs with many people on both shots are easiest for Qwen and the VLM.
+- **Neighbor-scene negatives are the hardest tier.** Adjacent scenes often share a location and lighting. Neighbors from the same story segment cost the learned models and the VLM another 0.051 to 0.072 (task 11).
+- **Recall falls with distance inside a scene,** by about 0.2 across the gap bins, and by 0.09 to 0.13 as scenes get longer.
+- **Color change is the biggest failure.** When the two frames differ strongly in color (histogram similarity below 0.3), recall is 0.538 for Qwen and 0.392 for DINO.
+  Grayscale does not rescue these pairs (section 6, B4): they lack shared content, and a color bias is not the cause.
+- **Near-identical different-scene pairs explain little.** Dropping them gains at most 0.01 at any cutoff of the sweep.
+- **Shot scale:** wide against close-up is the lowest cell for every model (with detector boxes, 79% of test pairs). Pairs with many people on both shots are easiest for Qwen and the VLM.
 - **Person blackout (task 8, 8b):** blacking out people costs a pretrained model 0.089 to 0.126 balanced accuracy and a retrained one 0.035 to 0.055.
   With an exact area-matched control (the same mask moved elsewhere), retrained DINO, DINO+CLIP and Qwen lose *less* when people are removed than
   when the moved mask is removed (AUC difference +0.011 to +0.025), CLIP shows no difference. With DINOv3 that gap halves (retrained AUC +0.007 to +0.012,
   `results/task14/v3/blackout_v3.md`). The background carries more same-scene signal than the people region.
-- **The MLP overfits to the train movies:** train AUC reaches 0.91 to 1.00 by epoch 20 while val and test AUC stay flat at 0.75 to 0.81 (DINO v1, task 6). The movie share of the feature variance is
+- **The MLP overfits the train movies.** Train AUC reaches 0.91 to 1.00 by epoch 20 while val and test AUC stay flat at 0.75 to 0.81 (DINO v1, task 6). The movie share of the feature variance is
   small (section 6, A3), so the overfit is to particular scenes and shots. More movies still help: +0.005 to +0.007 AUC per doubling for DINOv3 and +0.0065 to +0.0079 for the 8B, not flattened at 190 movies.
 - **Retrieval (task 9, `results/task14/v3/retrieval_v3.md`):** whole-movie pool, 6,400 anchors. DINOv3+CLIP `_fb` mAP 0.371 / hit@1 0.760, DINOv3 `_fb` 0.363 / 0.761,
   Qwen 2B `_fb` 0.311 / 0.690, Qwen 8B `_fb` 0.351 / 0.731 (task 16, `results/qwen8b/t16/retrieval_8b.md`), random 0.039 / 0.037, temporal reference 0.836 / 0.940. Blind review with controls (`results/retrieval_review/scores.md`): a person calls 0.575 of wrong top-1 shots the same scene against 0.950 of true hits and 0.050 of random far shots, so about 0.583 of the failures read as the same scene.
@@ -153,7 +158,7 @@ Slice numbers below come from the DINO v1 evaluation (`results/eval.md`); the DI
 
 ### Qwen3-VL-Embedding-8B
 
-The 8B does not fit next to the desktop in bf16 (15.2 GiB of weights on a 16 GB card), so it runs with our own int8 weights (W8A16, one scale per 32 input
+In bf16 the 8B needs 15.2 GiB of weights, too much for a 16 GB card that also drives the desktop, so it runs on our own int8 weights (W8A16, one scale per 32 input
 columns). Pilot on 510 frames (`results/qwen8b_pilot/compare.md`): cosine 0.99872 to the exact bf16 model, inside the bf16 batch noise in the tails, at 19.5 img/s.
 The published GGUF Q8_0 through llama.cpp (Vulkan) was worse and slower (0.99553, 8.9 img/s). Rule written before any result (`tasks.md` task 14): the 8B counts
 as better only if its `_fb` val AUC beats the 2B `_fb` by more than 0.005; test features are extracted only after that (`scripts/run_qwen8b.sh`).
@@ -185,8 +190,8 @@ Same settings as the 2B runs, nothing tuned on test, test numbers (64 movies, 5-
 | Human check (same 75 items) | 8B 0.720; annotators 0.747 and 0.813, DINOv3+CLIP 0.747, 2B 0.760, VLM 4B 0.733 | A tie at that sample size |
 | Retrieval, 6,400 anchors | Shot-weighted mAP 0.351 [0.330, 0.371], hit@1 0.731 [0.706, 0.755]; scene-weighted 0.297 / 0.537. Below DINOv3+CLIP `_fb` (mAP -0.020 [-0.026, -0.015], hit@1 -0.030 [-0.041, -0.019]), above the 2B (+0.040 [+0.035, +0.045] / +0.041 [+0.032, +0.050]) | The 8B improves on the 2B but trails DINOv3+CLIP |
 
-Reading: the 8B is a better feature set than the 2B (retrieval +0.040 mAP) but not a different kind of model: it fails where the other headline models fail (neighbor scenes, long
-scenes, color change, shared place or cast), and in retrieval, where its tie with DINOv3+CLIP on pairs does not carry over (DINOv3+CLIP is ahead on mAP and hit@1).
+Reading: the 8B gives better features than the 2B (retrieval +0.040 mAP) but is not a different kind of model. It fails on neighbor scenes, long
+scenes, color change and shared place or cast, like the others. Its tie with DINOv3+CLIP on pairs does not carry over to retrieval, where DINOv3+CLIP leads on mAP and hit@1.
 **Not run (also not for the 2B):** blackout modes `largest` and `keep`, grayscale, lower resolution, region masks (D3), retrieval failure analysis. **Blind recheck of the 8B errors (rated 2026-12-06, `results/error_analysis_8b/recheck/scores.md`):** 50 sampled errors and 26 correct controls; the rater's scene answer contradicts the label on 23/42 answered errors against 2/24 controls (p < 0.001), mostly on missed positives (15/23); no-place frames 5/50 against 2/26; the scene answer follows the place answer on 51/65 items and the place answer matches the label on 40/69. Derived categories: true miss 19, unrelated content in one scene label 17, returning place 7, close-up 5, label in doubt 2.
 
 ### Done and missing
@@ -235,7 +240,7 @@ The order follows `tasks.md`. Each line says what was done and the reason. Detai
 
 **Features and baselines**
 - *Frozen features, small MLP.* This isolates what the features already encode and keeps training to seconds per run. Features: DINO ViT-B/16 (later DINOv3 ViT-B/16), CLIP ViT-B/16, Qwen3-VL-Embedding-2B (instructor request), and the provided place features (optional, 98 movies).
-- *Cosine and color-histogram baselines.* The histogram baseline (0.680) matches untrained DINO, so a learned model has to clearly beat it to show it adds anything beyond color.
+- *Cosine and color-histogram baselines.* The histogram baseline (0.680) matches untrained DINO, so a learned model has to beat it by a margin before we can say it adds anything beyond color.
 - *Zero-shot Qwen3-VL-2B baseline (instructor request).* The strongest non-trained comparison. Both frame orders averaged because order changes the score (the two orders correlate at 0.842). The 4B was added in task 14 as a stronger zero-shot reference.
 - *Near-identical different-scene pairs flagged with color histograms, as a sweep (0.60 to 0.95).* Color is not the feature under test, and one cutoff chosen on test would be cherry-picking.
 
@@ -272,7 +277,7 @@ list.v1.txt        the 1,100 movie ids (bare imdb ids)
 scripts/           all code, every script takes its paths as arguments (docstrings have the usage)
 data/              pairs.csv and the per-pair tables (histogram similarity, slice facts), audit table, pilot data
 results/           tables, figures and notes
-report/            report.md and its figures
+report/            latex/ (CVPR-style report, main.pdf), report.md (earlier markdown draft) and figures
 poster/            poster panels, figures, speaker notes
 archives/          MANIFEST.txt (hashes of the prediction tarballs, which live in a GitHub release)
 ```
@@ -332,7 +337,7 @@ The raw prediction CSVs (about 1.8 GB) are gitignored. They live as zstd tarball
 
 ## 5. Google Colab
 
-Google Colab is not plausible for running everything here because of the size of the dataset: the keyframes alone are a 174 GB archive (`frames/`), and the cached features add about 2.8 GB. Feature extraction, the VLM baseline and the blackout re-extraction all read those frames.
+Colab cannot run everything here. The keyframes alone are a 174 GB archive (`frames/`), and the cached features add about 2.8 GB. Feature extraction, the VLM baseline and the blackout re-extraction all read those frames.
 
 ---
 
