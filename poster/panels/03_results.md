@@ -1,4 +1,4 @@
-## 3 · Results, 64 test movies
+## 4 · Principal results, 64 test movies
 
 ![](../figures/p3_results.png)
 

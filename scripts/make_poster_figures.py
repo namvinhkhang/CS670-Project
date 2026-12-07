@@ -121,7 +121,7 @@ def fig_pipeline(root: Path, pairs: pd.DataFrame, out: Path) -> None:
     arrow(ax, 8.8, 9.15, ym)
     box(ax, 9.15, 1.9, 1.7, 1.1, "P(same\nscene)", "#FCE3D3", 24)
     box(ax, 0.05, 0.05, 5.3, 1.3, "Baselines: cosine of f(A), f(B)\nor color-histogram similarity,\none cutoff fitted on val", "#EEEEEE", 21)
-    box(ax, 5.55, 0.05, 5.3, 1.3, "Zero-shot VLM (Qwen3-VL 2B / 4B):\nboth frames + \"Same scene?\"\nscore = logit(Yes) − logit(No)", "#F5DDEB", 21)
+    box(ax, 5.55, 0.05, 5.3, 1.3, "Zero-shot VLM (Qwen3-VL 4B):\nboth frames + \"Same scene?\"\nscore = logit(Yes) − logit(No)", "#F5DDEB", 21)
     save(fig, out, "p2_pipeline")
 
 
@@ -163,7 +163,7 @@ def fig_blackout(root: Path, pairs: pd.DataFrame, res: Path, out: Path) -> pd.Da
         ax.set_title(title, fontsize=22, pad=5)
     # retrained `_fb` models, test main pairs: AUC lost against the unaltered frames
     src = [("DINOv3", res / "task14/v3/blackout_v3.csv", "dinov3_fb"), ("CLIP", res / "task11/blackout_b_clipfull.csv", "clip_full_fb"),
-           ("DINOv3+CLIP", res / "task14/v3/blackout_v3.csv", "dinov3_clip_fb"), ("Qwen 2B", res / "blackout_q.csv", "qwen_fb"),
+           ("DINOv3+CLIP", res / "task14/v3/blackout_v3.csv", "dinov3_clip_fb"),
            ("Qwen 8B", res / "qwen8b/blackout_8b.csv", "qwen8b_fb")]
     rows = []
     for name, csv, run in src:
@@ -192,7 +192,7 @@ def fig_failures(res: Path, out: Path) -> None:
     ev = pd.read_csv(res / V3_IMG1)
     ev = pd.concat([ev, pd.read_csv(res / "qwen8b/t16/eval_slices_mb_test.csv").query("model == 'qwen8b'")])  # task 16: the 8B slices
     lines = [("DINOv3 cosine", ev, "dinov3_cos", "#777777", "s", ":"), ("VLM 4B zero-shot", ev, "vlm4b", "#CC79A7", "^", "--"),
-             ("MLP · Qwen-Emb 2B", ev, "qwen", "#56B4E9", "o", "-."), ("MLP · Qwen-Emb 8B", ev, "qwen8b", "#009E73", "P", "-."),
+             ("MLP · Qwen-Emb 8B", ev, "qwen8b", "#009E73", "P", "-."),
              ("MLP · DINOv3+CLIP", ev, "dinov3_clip", "#0072B2", "D", "-")]
     panels = [("Shots between the two", ["gap_1-2", "gap_3-7", "gap_8-20", "gap_21+"], ["1–2", "3–7", "8–20", "21+"]),
               ("Color similarity", ["sim_lt0.3", "sim_0.3-0.5", "sim_0.5-0.7", "sim_ge0.7"], ["<.3", ".3–.5", ".5–.7", "≥.7"])]

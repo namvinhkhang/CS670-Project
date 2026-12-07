@@ -1,11 +1,14 @@
-## 2 · Method
+## 2 · Method and hypothesis
 
-**Hypothesis:** one frame's setting (place, light, set) marks its scene.
+**Hypothesis:** a frame's setting (place, light, set) marks its scene.
 
 ![](../figures/p2_pipeline.png)
 
-- Frozen DINOv3, CLIP or Qwen-Emb (2B, 8B) per keyframe.
-- MLP trained with fresh pairs each epoch and feature noise.
-- Settings tuned once on val, then frozen for every encoder.
+- Each keyframe: frozen DINOv3, CLIP or Qwen 8B encoder.
+- Symmetric pair features: product (which dimensions agree) and absolute difference (how far they differ).
+- An MLP gives P(same scene).
+- Frozen encoders save compute; fresh pairs and noise curb overfitting.
+- Settings tuned once on validation, then frozen for every encoder.
+- Baselines: random, cosine, HSV histogram, zero-shot VLM.
 
 <!-- sources: scripts/train_pair_mlp.py (hidden 256, dropout 0.5, --fresh-pairs --noise 0.5); scripts/vlm_baseline.py; results/qwen8b/decision.txt (8B _fb 0.8440, 2B _fb 0.8292) -->

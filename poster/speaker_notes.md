@@ -1,7 +1,8 @@
 # Speaker notes: Two Frames, One Scene?
 
 Glance list for the poster session. Numbers are test results on 64 held-out movies unless marked val. Balanced accuracy is written "bal".
-All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv3+CLIP `_fb` and MLP Qwen3-VL-Embedding-8B `_fb`. "Qwen" alone means the 2B embedding. Since task 16 (2026-12-06) the 8B embedding went through the slices, centering, blackout, retrieval, learning curve, all-train-shot and channel analyses too; the poster shows both Qwen sizes where it fits (blackout chart, failure curves) and the 8B only in the human chart. Sources: `report/report.md` and the `results/` files in brackets.
+All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv3+CLIP `_fb` and MLP Qwen3-VL-Embedding-8B `_fb`. "Qwen" alone means the 2B embedding. Since task 16 (2026-12-06) the 8B embedding went through the slices, centering, blackout, retrieval, learning curve, all-train-shot and channel analyses too; the poster shows only the 8B (the 2B results stay in the report). Sources: the report (`report/latex/`, CVPR-style; `report/report.md` is the earlier draft) and the `results/` files in brackets.
+Poster layout since the 2026-12-07 rewrite: 1 Problem and why it matters, 2 Method and hypothesis, 3 Experimental setup, 4 Principal results, 5 Background not people, 6 Failure cases and limitations; Contribution and references sit in the footer.
 
 ## 30-second pitch
 
@@ -13,23 +14,24 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 
 ## 2-minute walk-through (follow the panel numbers)
 
-1. Task figure: left pair is one scene (wide vs. medium shot), right pair is two adjacent scenes.
-2. Pipeline: encode each frame once, build an order-free pair feature, MLP outputs P(same).
-3. Hero chart (three keyframes per shot): grey = untrained, pink = zero-shot VLM, blue = our MLPs, orange = ensemble. One-keyframe results are the bullets under it.
-4. Blackout: removing people hurts less than removing the same amount of background (DINOv3, CLIP, Qwen 2B and 8B).
-5. Failures: recall drops with distance and color change; three errors every headline scorer makes; people vs. models on 75 pairs (a tie).
-6. Contribution: unordered-pair setting, controlled comparison, area-matched control, human ceiling.
+1. Problem (1): the left pair is one scene (wide vs. medium shot), the right pair is two adjacent scenes. Frames make up shots, shots make up scenes; two frames alone rarely settle it. Beyond movies: video editing, photo grouping.
+2. Method (2): hypothesis (a frame's setting marks its scene); pipeline figure: encode each frame once with a frozen encoder, build an order-free pair feature (product and absolute difference), MLP outputs P(same). Fresh pairs and noise curb overfitting; settings tuned once on val; baselines are random, cosine, histogram, zero-shot VLM.
+3. Setup (3): 318 movies split 190 / 64 / 64, 33,268 test pairs, AUC and balanced accuracy, 5 seeds, CIs over movies, nothing tuned on test.
+4. Results (4), hero chart (three keyframes per shot): grey = untrained, pink = zero-shot VLM, blue = our MLPs, orange = ensemble. One-keyframe results are the bullets under it.
+5. Blackout (5): removing people hurts less than removing the same amount of background (DINOv3, CLIP, Qwen 8B; the 2B is in the report only).
+6. Failures and limitations (6): recall drops with distance and color change; three errors every headline scorer makes; the next scene, shot distance and color bullets; people vs. models on 75 pairs (a tie); then the three limitations.
+7. Footer, Contribution: unordered-pair setting, same pairs for every scorer, CIs over movies, nothing chosen on test, blackouts put the signal in the background.
 
 ## The task and why it matters
 
-- Scene = a continuous stretch of story in one place and time (MovieNet's scene segments).
+- Frames make up shots (sequences of frames), and shots make up scenes: a scene is a continuous stretch of story in one place and time (MovieNet's scene segments). A scene mixes many angles and characters, so two frames alone rarely settle it.
 - Use: film editing, search, summaries, chaptering; also grouping photos or screenshots taken in the same place.
 - Different from scene segmentation: those methods [Rao 2020, ShotCoL, BaSSL] look at a window of consecutive shots and predict boundaries. We drop order and time, so only appearance is left.
 - Why hard: one scene mixes wide shots and close-ups; adjacent scenes often reuse the set; some scenes cut between two places.
 
 ## Data
 
-- MovieNet (Huang et al., ECCV 2020): 1,100 movies; 318 have scene labels (we use only these).
+- MovieNet (Huang et al., ECCV 2020): 1,100 movies; 318 have scene labels (we use only these; the poster says 318, and 190 + 64 + 64 adds up to it).
 - Keyframes: 3 per shot at 240p (about 397 x 240 px). Main tables use the middle one (`img_1`); the hero chart averages all three.
 - Split by whole movie, official MovieNet split: train 190, val 64, test 64 movies.
 - Scenes: 25,170 train, 8,954 val, 8,157 test. Pairs: 97,958 train, 33,452 val, 33,268 test.
@@ -82,7 +84,7 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 - Pair features standardized with train-pair statistics (without that the net stalls).
 - MLP: one hidden layer of 256, ReLU, dropout 0.5, sigmoid output. Parameters: 0.39M (DINOv3), 0.66M (DINOv3+CLIP), 1.05M (Qwen), 2.10M (Qwen 8B).
 - AdamW, lr 1e-4, weight decay 0.1, batch 256, binary cross-entropy; epoch picked by val AUC.
-- Hyperparameters tuned on val only (once, with the starting DINO features): the grid was flat (spread 0.0009 AUC), so the problem is not tuning.
+- Hyperparameters tuned on val only (once, with the starting DINO features), then frozen for every encoder: the grid was flat (spread 0.0009 AUC), so the problem is not tuning.
 - 5 seeds per model; reported score = mean logit of the 5 seeds (seed spread only 0.0003 to 0.0006 AUC).
 
 ### What is `_fb`?
@@ -171,6 +173,7 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 - Same story segment makes adjacent negatives harder still: -0.048 to -0.072 bal for the learned models and the VLM (DINOv3+CLIP -0.052, Qwen 8B -0.068 [-0.091, -0.040]).
 - Recall on same-scene pairs falls with shot distance: 0.814 (1 to 2 shots apart) to 0.600 (21+); Qwen 2B 0.802 to 0.607, Qwen 8B 0.811 to 0.614, VLM 2B 0.715 to 0.518.
 - Long scenes: recall 0.813 in scenes of 2 to 3 shots, 0.685 at 30+. Movies with long scenes are harder overall (per-movie rho -0.434 test, -0.475 val; Qwen 8B -0.454 and -0.522).
+- Poster wording: next scene 0.736 (DINOv3+CLIP) and 0.729 (8B); shot distance, recall 0.814 to 0.600, wide against close-up the hardest framing (0.739); color change, recall 0.965 to 0.516.
 - Color change: below histogram similarity 0.3, recall is 0.538 for Qwen 2B, 0.542 for Qwen 8B, 0.516 for DINOv3+CLIP, 0.401 for VLM 2B; above 0.7 it is 0.965.
 - Grayscale costs every scorer (retrained DINOv3 -0.016 bal), so color is signal too, not only a lure.
 - Shot scale (detector boxes): wide vs. close-up is the lowest cell for every model (DINOv3+CLIP 0.739 against 0.785 for same-scale pairs; Qwen 8B 0.750 against 0.771, and clearly below only wide+wide, wide+medium and medium+medium).
@@ -210,13 +213,15 @@ All DINO numbers are DINOv3. Two headline models (decided 2026-12-04): MLP DINOv
 ## Limitations
 
 - At most three 240p keyframes per shot; no audio, subtitles or time.
-- Labels mix place and story; some pairs are ambiguous even to people.
-- One dataset (MovieNet), 64 test movies; CIs over movies are about +/- 0.01 bal.
+- Labels mix place and story; some pairs are ambiguous even to people (poster: where both annotators contradict the label, DINOv3+CLIP agrees with it on 1 of 12).
+- One dataset (MovieNet), 64 test movies; CIs over movies are about +/- 0.01 bal. More movies still help: +0.005 to +0.008 AUC per doubling (poster range over the DINOv3 families and the 8B).
 - The MLP settings were tuned with the starting DINO features before DINOv3 replaced it by a fixed val rule.
 - The VLM is zero-shot with one prompt; prompt tuning or fine-tuning might help it. Bigger VLMs (8B) not run.
 - The Qwen 8B embedding went through every analysis incl. a blind recheck of its errors (rated 2026-12-06: scene answer contradicts the label on 23/42 errors against 2/24 controls, place answer matches the label on 40/69) except the retrieval failure review; its blackouts cover the person mode only.
 
 ## Contribution vs. prior work
+
+On the poster this is the footer block: segmentation needs shots in order while this assigns scene membership without order; the same pairs for every scorer, CIs over movies, nothing chosen on test; blackouts put the signal in the background (DINOv3, CLIP, Qwen 8B).
 
 - Scene segmentation work (Rao et al. CVPR 2020, ShotCoL CVPR 2021, Wu et al. CVPR 2022, BaSSL ACCV 2022) predicts boundaries from ordered shot sequences and reports boundary AP. We study unordered pairs, which isolates appearance and fits photo collections.
 - Controlled comparison on identical pairs: untrained cues, frozen features + MLP, zero-shot VLMs, with movie-level CIs and paired differences.

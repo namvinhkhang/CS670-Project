@@ -2,76 +2,81 @@
 @page { size: 36in 24in; margin: 0 }
 * { box-sizing: border-box; margin: 0; padding: 0 }
 body { width: 36in; min-height: 24in; display: flex; flex-direction: column; background: #FFFFFF; color: #1A1A1A;
-       font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 26pt; line-height: 1.18 }
+       font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 26pt; line-height: 1.16 }
 b { font-weight: 700 }
-header { background: #0B2545; color: #FFFFFF; padding: 0.2in 0.75in 0.15in; text-align: center }
+header { position: relative; background: #881C1C; color: #FFFFFF; padding: 0.2in 0.75in 0.15in; text-align: center }
+header img.logo { position: absolute; left: 0.75in; top: 0.36in; height: 2.3in }
 header h1 { font-size: 100pt; line-height: 1.0; letter-spacing: -1pt }
-header h3 { font-size: 36pt; font-weight: 400; margin: 0.04in 0 0.06in; color: #B9D6F2 }
+header h3 { font-size: 36pt; font-weight: 400; margin: 0.04in 0 0.06in; color: #F3D9D9 }
 header p { font-size: 32pt }
 main { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 0.8in; padding: 0.3in 0.75in 0; align-content: start }
 main > div + div { border-left: 3pt solid #DDDDDD; margin-left: -0.4in; padding-left: 0.4in }
-h2 { font-size: 46pt; color: #0B2545; margin-bottom: 0.12in; line-height: 1.1 }
-h3 { font-size: 34pt; color: #0B2545; margin: 0.15in 0 0.06in }
-section + section { margin-top: 0.35in }
+h2 { font-size: 42pt; color: #881C1C; margin-bottom: 0.12in; line-height: 1.1 }
+h3 { font-size: 34pt; color: #881C1C; margin: 0.15in 0 0.06in }
+section + section { margin-top: 0.25in }
 p { margin-bottom: 0.1in } .fig { margin: 0.08in 0 0.12in }
 ul { padding-left: 0.42in; margin-bottom: 0.05in } li { margin-bottom: 0.07in }
-footer { padding: 0.18in 0.75in 0.25in; margin-top: 0.25in;
-         background: #F2F2F2; font-size: 20pt }
+footer { display: grid; grid-template-columns: 1fr 1.5fr; column-gap: 0.6in; padding: 0.18in 0.75in 0.25in; margin-top: 0.25in;
+         background: #F2F2F2; font-size: 22pt }
 footer h3 { font-size: 26pt; margin-top: 0 }
-</style><header><section><h1>Two Frames, One Scene?</h1>
+</style><header><img class='logo' src='figures/umass_seal.png'><section><h1>Two Frames, One Scene?</h1>
 <div class="sub">
 <h3>Frozen image features and a small MLP against a vision-language model</h3>
 <p>Vinh Khang Nguyen · James Rust · University of Massachusetts Amherst · CS 670 Computer Vision</p>
-</div></section></header><main><div><section><h2>1 · The question</h2>
-<p>Two shots from one movie: <b>same scene or not?</b></p>
+</div></section></header><main><div><section><h2>1 · Problem and why it matters</h2>
+<p>Do two images show the same place? Angle, color grading and who is in frame all change.</p>
 <div class="fig"><img src="figures/p1_task.png" style="width:10.90in"></div>
-<ul><li>Use: film editing and search, grouping photos taken at one place.</li>
-<li>Hard: shot scale changes, and next scenes reuse sets.</li>
-</ul>
-<div class="sub">
-<h3>Setup</h3>
-<ul><li>MovieNet: 318 movies, split by movie 190 / 64 / 64.</li>
-<li>Pairs: same scene vs. adjacent or distant scene, 1:1.</li>
-<li>33,268 test pairs; balanced accuracy, AUC, 5 seeds.</li>
-<li>95% CIs by resampling movies; nothing tuned on test.</li>
-</ul>
-</div></section>
-<section><h2>2 · Method</h2>
-<p><b>Hypothesis:</b> one frame's setting (place, light, set) marks its scene.</p>
-<div class="fig"><img src="figures/p2_pipeline.png" style="width:10.90in"></div>
-<ul><li>Frozen DINOv3, CLIP or Qwen-Emb (2B, 8B) per keyframe.</li>
-<li>MLP trained with fresh pairs each epoch and feature noise.</li>
-<li>Settings tuned once on val, then frozen for every encoder.</li>
+<ul><li>Frames make up shots, shots make up scenes (one narrative segment). A scene mixes angles and characters.</li>
+<li>Beyond movies: video editing, grouping photos from one location.</li>
 </ul></section>
-<section><h2>6 · Contribution</h2>
-<ul><li><b>Task:</b> scene membership from two unordered frames; scene segmentation [1, 3–5] needs shots in order.</li>
-<li><b>Evidence:</b> every scorer on identical pairs, CIs over movies, nothing chosen on test.</li>
-<li><b>Mechanism:</b> area-matched blackouts put the signal in the background (DINOv3, CLIP, Qwen 2B and 8B).</li>
-</ul></section></div><div><section><h2>3 · Results, 64 test movies</h2>
+<section><h2>2 · Method and hypothesis</h2>
+<p><b>Hypothesis:</b> a frame's setting (place, light, set) marks its scene.</p>
+<div class="fig"><img src="figures/p2_pipeline.png" style="width:10.90in"></div>
+<ul><li>Each keyframe: frozen DINOv3, CLIP or Qwen 8B encoder.</li>
+<li>Symmetric pair features: product (which dimensions agree) and absolute difference (how far they differ).</li>
+<li>An MLP gives P(same scene).</li>
+<li>Frozen encoders save compute; fresh pairs and noise curb overfitting.</li>
+<li>Settings tuned once on validation, then frozen for every encoder.</li>
+<li>Baselines: random, cosine, HSV histogram, zero-shot VLM.</li>
+</ul></section>
+<section><h2>3 · Experimental setup</h2>
+<ul><li>MovieNet, 318 movies, split by movie: 190 train, 64 validation, 64 test.</li>
+<li>Same-scene and different-scene pairs: 33,268 test pairs.</li>
+<li>AUC and balanced accuracy score how well pairs are separated.</li>
+<li>5 seeds; 95% CIs from resampling movies; nothing tuned on test.</li>
+</ul></section></div><div><section><h2>4 · Principal results, 64 test movies</h2>
 <div class="fig"><img src="figures/p3_results.png" style="width:10.90in"></div>
 <ul><li><b>Two MLPs tie, both beat the VLM 4B:</b> DINOv3+CLIP +0.023, Qwen-Emb 8B +0.019; ensemble +0.036.</li>
 <li><b>One keyframe:</b> 0.767 and 0.762 against 0.747 for the VLM 4B.</li>
 <li><b>Search:</b> a same-scene shot ranks first for 76% (DINOv3+CLIP) and 73% (Qwen 8B) of queries (random 4%).</li>
 </ul></section>
-<section><h2>4 · Background, not people</h2>
+<section><h2>5 · Background, not people</h2>
 <div class="fig"><img src="figures/p4_blackout.png" style="width:10.90in"></div>
-<ul><li>Retrained without people, every model (DINOv3, CLIP, Qwen 2B and 8B) loses less than with the same mask moved (+0.007 to +0.023 AUC).</li>
-<li>Walls, floors and buildings carry more than an equal area (DINOv3).</li>
+<ul><li>Retrained without people, every model loses less than with the same mask moved (+0.007 to +0.023 AUC); walls, floors and buildings carry more than an equal area (DINOv3).</li>
 <li>People mark the movie (its cast), not the scene.</li>
-</ul></section></div><div><section><h2>5 · Where it fails</h2>
+</ul></section></div><div><section><h2>6 · Failure cases and limitations</h2>
+<div class="sub">
+<h3>Failure cases</h3>
 <div class="fig"><img src="figures/p5_failure_curves.png" style="width:10.90in"></div>
 <div class="fig"><img src="figures/p6_failure_examples.png" style="width:10.90in"></div>
-<ul><li>Next scene is the hardest negative (DINOv3+CLIP 0.736, 8B 0.729), harder in one story segment (−0.052).</li>
-<li>Recall falls from 0.814 to 0.600 with shot distance and from 0.965 to 0.516 with color change; wide vs. close-up is the hardest framing (0.739).</li>
+<ul><li><b>Next scene:</b> DINOv3+CLIP 0.736, 8B 0.729.</li>
+<li><b>Shot distance:</b> recall falls from 0.814 to 0.600; wide against close-up is the hardest framing (0.739).</li>
+<li><b>Color change:</b> recall falls from 0.965 to 0.516.</li>
 </ul>
 <div class="fig"><img src="figures/p7_humans.png" style="width:10.90in"></div>
-<ul><li><b>Labels cap it:</b> on 75 pairs both people answered, people and models tie. Where both people contradict the label, MLP DINOv3+CLIP agrees with the label on only 1 of 12.</li>
-</ul></section>
-<section><h2>Limitations</h2>
+</div><div class="sub">
+<h3>Limitations</h3>
 <ul><li>At most three 240p keyframes per shot, no temporal context.</li>
-<li>Labels mix place and story; some pairs are ambiguous.</li>
+<li>Ambiguous labeled pairs: on 75 pairs both people answered, people and models tie, and where both people contradict the label, MLP DINOv3+CLIP agrees with it on only 1 of 12.</li>
 <li>One dataset; more movies still help (+0.005 to +0.008 AUC per doubling).</li>
-</ul></section></div></main><footer><div class="sub">
+</ul>
+</div></section></div></main><footer><div class="sub">
+<h3>Contribution</h3>
+<ul><li>Segmentation [1, 3–5] needs shots in order; this assigns scene membership without order.</li>
+<li>Same pairs for every scorer, CIs over movies, nothing chosen on test; blackouts put the signal in the background (DINOv3, CLIP, Qwen 8B).</li>
+</ul>
+</div>
+<div class="sub">
 <h3>References</h3>
 <p>[1] A. Rao et al., Local-to-Global Movie Scene Segmentation, CVPR 2020. [2] Q. Huang et al., MovieNet, ECCV 2020. [3] S. Chen et al., ShotCoL, CVPR 2021. [4] H. Wu et al., Scene Consistency Representation Learning, CVPR 2022. [5] J. Mun et al., BaSSL, ACCV 2022. [6] O. Siméoni et al., DINOv3, arXiv 2025. [7] A. Radford et al., CLIP, ICML 2021. [8] Qwen Team, Qwen3-VL, 2025. [9] S. Ren et al., Faster R-CNN, NeurIPS 2015. [10] E. Xie et al., SegFormer, NeurIPS 2021. <b>Thanks</b> to the CS 670 course staff and the MovieNet authors.</p>
 </div></footer><script>onload=()=>{const h=s=>[...document.querySelectorAll(s)].map(e=>+(e.getBoundingClientRect().height/96).toFixed(2));document.title=JSON.stringify({page:+(document.documentElement.scrollHeight/96).toFixed(2),header:h('header'),main:h('main > *'),sections:h('main section'),footer:h('footer')})}</script>

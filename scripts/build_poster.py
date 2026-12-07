@@ -19,27 +19,28 @@ from PIL import Image
 
 DPI = 300
 # three 10.9 in columns under a full-width header (landscape, decided 2026-12-04; take-home banner removed 2026-12-04)
-LAYOUT = {"header": ["00_header.md"], "c1": ["01_question.md", "02_method.md", "06_contribution.md"],
-          "c2": ["03_results.md", "04_signal.md"], "c3": ["05_failures.md", "07_limits.md"], "footer": ["08_footer.md"]}
+LAYOUT = {"header": ["00_header.md"], "c1": ["01_question.md", "02_method.md", "02b_setup.md"],
+          "c2": ["03_results.md", "04_signal.md"], "c3": ["05_failures.md"], "footer": ["06_contribution.md", "08_footer.md"]}
 CSS = """
 @page { size: 36in 24in; margin: 0 }
 * { box-sizing: border-box; margin: 0; padding: 0 }
 body { width: 36in; min-height: 24in; display: flex; flex-direction: column; background: #FFFFFF; color: #1A1A1A;
-       font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 26pt; line-height: 1.18 }
+       font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 26pt; line-height: 1.16 }
 b { font-weight: 700 }
-header { background: #0B2545; color: #FFFFFF; padding: 0.2in 0.75in 0.15in; text-align: center }
+header { position: relative; background: #881C1C; color: #FFFFFF; padding: 0.2in 0.75in 0.15in; text-align: center }
+header img.logo { position: absolute; left: 0.75in; top: 0.36in; height: 2.3in }
 header h1 { font-size: 100pt; line-height: 1.0; letter-spacing: -1pt }
-header h3 { font-size: 36pt; font-weight: 400; margin: 0.04in 0 0.06in; color: #B9D6F2 }
+header h3 { font-size: 36pt; font-weight: 400; margin: 0.04in 0 0.06in; color: #F3D9D9 }
 header p { font-size: 32pt }
 main { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 0.8in; padding: 0.3in 0.75in 0; align-content: start }
 main > div + div { border-left: 3pt solid #DDDDDD; margin-left: -0.4in; padding-left: 0.4in }
-h2 { font-size: 46pt; color: #0B2545; margin-bottom: 0.12in; line-height: 1.1 }
-h3 { font-size: 34pt; color: #0B2545; margin: 0.15in 0 0.06in }
-section + section { margin-top: 0.35in }
+h2 { font-size: 42pt; color: #881C1C; margin-bottom: 0.12in; line-height: 1.1 }
+h3 { font-size: 34pt; color: #881C1C; margin: 0.15in 0 0.06in }
+section + section { margin-top: 0.25in }
 p { margin-bottom: 0.1in } .fig { margin: 0.08in 0 0.12in }
 ul { padding-left: 0.42in; margin-bottom: 0.05in } li { margin-bottom: 0.07in }
-footer { padding: 0.18in 0.75in 0.25in; margin-top: 0.25in;
-         background: #F2F2F2; font-size: 20pt }
+footer { display: grid; grid-template-columns: 1fr 1.5fr; column-gap: 0.6in; padding: 0.18in 0.75in 0.25in; margin-top: 0.25in;
+         background: #F2F2F2; font-size: 22pt }
 footer h3 { font-size: 26pt; margin-top: 0 }
 """
 
@@ -100,7 +101,7 @@ def main() -> None:
         part[k] = "\n".join(blocks) if k == "footer" else "\n".join(f"<section>{b}</section>" for b in blocks)
     n_body = len(words)
     page = (f"<!doctype html><meta charset='utf-8'><title>Poster draft</title><style>{CSS}</style>"
-            f"<header>{part['header']}</header>"
+            f"<header><img class='logo' src='figures/umass_seal.png'>{part['header']}</header>"
             f"<main><div>{part['c1']}</div><div>{part['c2']}</div><div>{part['c3']}</div></main><footer>{part['footer']}</footer>{MEASURE}")
     out = a.poster / "poster_draft.html"
     out.write_text(page)
