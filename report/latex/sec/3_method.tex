@@ -7,11 +7,10 @@ With $\hat f$ the L2-normalized frozen feature of a keyframe, the score is
   s(a,b) = \sigma\big(\mathrm{MLP}([\hat f(a) \odot \hat f(b),\ |\hat f(a) - \hat f(b)|])\big),
 \end{equation}
 which is symmetric in $a$ and $b$ by construction (checked exactly).
-The product and difference of unit vectors are tiny (about $1/d$ per dimension), and training stalled until we standardized them with train-pair statistics.
+The product and difference of unit vectors are tiny, about $1/d$ per dimension, and training stalled until we standardized them with train-pair statistics.
 The MLP has one hidden layer of 256 units and dropout 0.5, and is trained with binary cross-entropy and AdamW (learning rate $10^{-4}$, weight decay 0.1, batch 256).
 The epoch is chosen by validation AUC.
-Concatenated models join the normalized vectors of two families.
-Every family uses the same MLP and hyperparameters.
+Concatenated models join the normalized vectors of two families. Every family gets the same MLP and hyperparameters.
 
 \paragraph{Features.}
 \textbf{DINOv3} ViT-B/16~\cite{simeoni2025}: normalized CLS token, 768-d, whole frame resized to $224{\times}224$.
@@ -21,20 +20,23 @@ Every family uses the same MLP and hyperparameters.
 \textbf{MovieNet place features}: 2048-d, provided for only 98 of the 318 movies because the released archive is truncated.
 
 \paragraph{Design choices.}
-We tuned once, on validation AUC only, with the encoder we started from (DINO ViT-B/16~\cite{caron2021}), and then froze the settings for every encoder: 16 configurations (learning rate, dropout, weight decay, width) gave validation AUC 0.8022 to 0.8031.
-The plain MLP memorized the training movies (train AUC 0.91 to 1.00 by epoch 20, validation flat) and did not clearly beat the zero-shot VLM.
-We therefore screened three fallbacks and all their combinations (24 configurations, validation AUC, 2 seeds): (a)~noise or dropout on the standardized inputs, (b)~fresh training pairs every epoch, drawn with the same rules from the cached train shots, and (c)~per-movie centering of the features.
-Fresh pairs with noise 0.5 raised validation AUC from 0.8031 to 0.8132 and are our final setting (``\fb'', 100 epochs).
-Centering raised it to 0.8208, but it subtracts a mean over all shots of each movie, test movies included, so it is transductive and reported only as an ablation.
+We tuned once, on validation AUC only, with the encoder we started from (DINO ViT-B/16~\cite{caron2021}), and then froze the settings for every other encoder.
+Sixteen configurations (learning rate, dropout, weight decay, width) gave validation AUC between 0.8022 and 0.8031, so the choice hardly matters.
+What did matter was overfitting: the plain MLP memorized the training movies (train AUC 0.91 to 1.00 by epoch 20, validation flat) and did not clearly beat the zero-shot VLM.
+
+\paragraph{Fallbacks.}
+We screened three fixes and all their combinations (24 configurations, validation AUC, 2 seeds): (a)~noise or dropout on the standardized inputs, (b)~fresh training pairs every epoch, drawn with the same rules from the cached train shots, and (c)~per-movie centering of the features.
+Fresh pairs with noise 0.5 raised validation AUC from 0.8031 to 0.8132; that is our final setting (``\fb'', 100 epochs).
+Centering reached 0.8208, but it subtracts a mean taken over all shots of a movie, test movies included. It is transductive, so we report it only as an ablation.
 
 \paragraph{Encoder choice.}
-DINOv3 replaced DINO by a rule written before its run (\fb\ validation AUC higher by more than 0.005; 0.840 against 0.817) with the settings frozen, and every result below uses DINOv3.
-The headline model is chosen by validation AUC, a tie within 0.005 going to the simpler model: \dc\fb\ (0.846) against DINOv3\fb\ (0.840) and Qwen-2B\fb\ (0.829).
-Qwen3-VL-Embedding-8B came last with its own rule (beat the 2B\fb\ by more than 0.005; 0.844 against 0.829), and then tied \dc\fb\ on validation.
-We name both as headline models.
+DINOv3 replaced DINO under a rule written before its run: \fb\ validation AUC higher by more than 0.005, which it was (0.840 against 0.817).
+The settings stayed frozen, and every result below uses DINOv3.
+The headline model is the one with the highest validation AUC, a tie within 0.005 going to the simpler model: \dc\fb\ (0.846) against DINOv3\fb\ (0.840) and Qwen-2B\fb\ (0.829).
+Qwen3-VL-Embedding-8B came last under its own rule (beat the 2B\fb\ by more than 0.005; 0.844 against 0.829) and then tied \dc\fb\ on validation, so we name both as headline models.
 
 \paragraph{Baselines.}
-Random scores; cosine similarity in each feature space and an HSV color histogram ($8{\times}4{\times}4$ bins, intersection), each thresholded at a cutoff chosen on validation; and the zero-shot VLMs.
+Four kinds: random scores; cosine similarity in each feature space; an HSV color histogram ($8{\times}4{\times}4$ bins, intersection), with both thresholded at a cutoff chosen on validation; and the zero-shot VLMs.
 A VLM sees both frames with the prompt ``Do these two movie frames come from the same scene? Answer Yes or No.''; its score is the logit of Yes minus the logit of No, averaged over both frame orders.
 
 \paragraph{Person boxes and regions.}

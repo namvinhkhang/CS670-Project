@@ -1,25 +1,25 @@
 \section{Introduction}
 \label{sec:intro}
 
-Two photos of a trip, or a screenshot and the video it came from, often show the same place from a different angle, with different people in view.
-Deciding whether two images share a setting is therefore harder than near-duplicate detection, and it is the skill that place-level photo grouping needs.
-Movies give a labeled version of this problem: MovieNet~\cite{huang2020} splits 318 movies into scenes, runs of consecutive shots in one place and time.
+Two photos from one trip, or a screenshot and the video it came from, often show the same place from another angle with different people in view.
+A near-duplicate detector misses them, and place-level photo grouping needs exactly that skill.
+Movies give a labeled version of the problem: MovieNet~\cite{huang2020} splits 318 movies into scenes, runs of consecutive shots in one place and time.
 
 \paragraph{Task.}
 Given two shots from one movie, decide whether they belong to the same scene.
-Order and time gap do not matter, so a scene that cuts back and forth between two camera angles is a positive at any distance.
+Order and time gap do not matter, so a scene that cuts back and forth between two camera angles gives positives at any distance.
 Each shot is represented by its middle keyframe (three keyframes in \cref{sec:kf3}).
-This differs from scene boundary detection~\cite{rao2020,chen2021,wu2022,mun2022}, which asks where a scene ends along the timeline and can use neighboring shots as context.
-We remove that context on purpose, so that every result speaks about what the frames of each shot carry.
+Scene boundary detection~\cite{rao2020,chen2021,wu2022,mun2022} asks something different: where along the timeline a scene ends, with neighboring shots as context.
+We remove that context on purpose, so every result speaks about what the frames of each shot carry.
 
 \paragraph{Why it is hard.}
-The label creates two kinds of hard pairs.
-\emph{Same scene, different look}: a close-up and a wide shot of one room, or a reverse angle.
-\emph{Different scene, similar look}: an adjacent scene with the same cast and lighting, or a place that returns later.
-Some scene labels also group shots that no image model can link (\cref{fig:examples}, last row).
+The label produces two kinds of hard pairs.
+In the first, a close-up and a wide shot of one room, or a reverse angle, share a scene but not a look.
+In the second, an adjacent scene with the same cast and lighting, or a place that comes back later, looks alike but carries a different label.
+Some scenes also hold shots that no image model could link (bottom right of \cref{fig:examples}).
 
 \paragraph{Contributions.}
-(1)~A pair benchmark on MovieNet keyframes with negatives tiered by difficulty, split by whole movie, with confidence intervals from resampling movies.
-(2)~A controlled comparison of five frozen feature families, untrained similarity, a color histogram and two zero-shot vision-language models (VLMs) on identical pairs, on one and on three keyframes per shot.
-(3)~Evidence on what the models use: slices (gap, scene length, color, shot scale, people), person and region blackouts with area-matched controls, and channel and grayscale ablations.
-(4)~Evidence on the ceiling: a two-annotator human check and a blind recheck of model errors, which point to label ambiguity as a main limit.
+First, a pair benchmark on MovieNet keyframes: negatives tiered by difficulty, a split by whole movie, and intervals from resampling movies.
+Second, a controlled comparison on identical pairs of five frozen feature families, untrained similarity, a color histogram and two zero-shot vision-language models (VLMs), on one and on three keyframes per shot.
+Third, evidence about what the models use, from slices (gap, scene length, color, shot scale, people), person and region blackouts with area-matched controls, and channel and grayscale ablations.
+Last, evidence about the ceiling: a two-annotator human check and a blind recheck of model errors, which point to label ambiguity as a main limit.
