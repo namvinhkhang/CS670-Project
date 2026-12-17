@@ -1,6 +1,6 @@
 # Task 10 recheck (blind second look)
 
-76 items: the 50 sampled errors of `qwen8b_fb` and 26 correct controls, shuffled, one rater who saw only the two frames (`scripts/make_recheck_sheet.py`, scored by `scripts/score_recheck.py`). Intervals are 95% Wilson, p values two-sided Fisher exact. Cells are small, so only large gaps count.
+76 items: the 50 sampled errors of `qwen8b_fb` and 26 correct controls, shuffled, one rater who saw only the two frames (`scripts/analysis/make_recheck_sheet.py`, scored by `scripts/analysis/score_recheck.py`). Intervals are 95% Wilson, p values two-sided Fisher exact. Cells are small, so only large gaps count.
 
 ## Scene answer against the label
 

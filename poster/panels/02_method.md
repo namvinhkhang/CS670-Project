@@ -11,4 +11,4 @@
 - Settings tuned once on validation, then frozen for every encoder.
 - Baselines: random, cosine, HSV histogram, zero-shot VLM.
 
-<!-- sources: scripts/train_pair_mlp.py (hidden 256, dropout 0.5, --fresh-pairs --noise 0.5); scripts/vlm_baseline.py; results/qwen8b/decision.txt (8B _fb 0.8440, 2B _fb 0.8292) -->
+<!-- sources: scripts/models/train_pair_mlp.py (hidden 256, dropout 0.5, --fresh-pairs --noise 0.5); scripts/models/vlm_baseline.py; results/qwen8b/decision.txt (8B _fb 0.8440, 2B _fb 0.8292) -->

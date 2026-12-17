@@ -1,4 +1,4 @@
-# Readings for results/task11.md (scripts/task11_report.py prints each block under its table)
+# Readings for results/task11.md (scripts/reporting/task11_report.py prints each block under its table)
 
 ## story
 Inside each tier, a negative from the same story segment is harder to reject than one across a story boundary. In the neighbor tier both kinds are the adjacent scene, so scene distance is fixed: the learned models and the VLM lose 0.051 (MLP CLIP) to 0.072 (MLP Qwen emb.) balanced accuracy on same-story neighbors, all CIs clear of 0 (place -0.039 [-0.077, +0.003]), against -0.017 [-0.042, +0.010] for DINO cosine and -0.028 [-0.051, -0.004] for the histogram.

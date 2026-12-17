@@ -1,10 +1,10 @@
 # Task 11 follow-ups (test)
 
-Every table is generated from the CSVs by `scripts/task11_report.py`; readings quote its cells. Nothing here was used to choose a model.
+Every table is generated from the CSVs by `scripts/reporting/task11_report.py`; readings quote its cells. Nothing here was used to choose a model.
 
 ## Story segments: same-story against different-story negatives
 
-Balanced accuracy, `_fb` models and baselines, test. All positives against the negatives of one cell, so cells differ only in their negatives. Negatives with a known story for both shots: neighbor 4355 same story, 699 different; far 576 same, 3668 different. A shot has a story only when exactly one MovieNet story segment covers it (`scripts/story_slices.py`). Differences: paired movie bootstrap (`eval_slice_contrast.py --set story`).
+Balanced accuracy, `_fb` models and baselines, test. All positives against the negatives of one cell, so cells differ only in their negatives. Negatives with a known story for both shots: neighbor 4355 same story, 699 different; far 576 same, 3668 different. A shot has a story only when exactly one MovieNet story segment covers it (`scripts/data/story_slices.py`). Differences: paired movie bootstrap (`eval_slice_contrast.py --set story`).
 
 | model | neighbor same story | neighbor different story | neighbor: same minus different | far same story | far different story | far: same minus different |
 |---|---|---|---|---|---|---|

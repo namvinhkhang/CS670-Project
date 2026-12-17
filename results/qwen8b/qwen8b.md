@@ -1,6 +1,6 @@
 # Qwen3-VL-Embedding-8B (own int8 weights) against the 2B
 
-Task 14 item 4, `scripts/run_qwen8b.sh`. 5-seed mean logits, cutoff = max balanced accuracy on val pairs. Rule fixed before any result: the 8B counts as better if its `_fb` val AUC is above the 2B `_fb` val AUC + 0.005.
+Task 14 item 4, `scripts/pipelines/run_qwen8b.sh`. 5-seed mean logits, cutoff = max balanced accuracy on val pairs. Rule fixed before any result: the 8B counts as better if its `_fb` val AUC is above the 2B `_fb` val AUC + 0.005.
 
 ## Rule (val)
 
@@ -135,7 +135,7 @@ PASS: 8B _fb val AUC 0.8440 vs 2B _fb 0.8292 + 0.005 (difference +0.0148); plain
 | diff_qwen8b_cos_minus_qwen8b_fb | -0.071 [-0.076, -0.065] | -0.059 [-0.066, -0.052] | -0.082 [-0.088, -0.076] |
 | diff_dinov3_cos_minus_qwen8b_fb | -0.084 [-0.090, -0.077] | -0.069 [-0.076, -0.061] | -0.099 [-0.106, -0.091] |
 
-# Task 15: three keyframes per shot, the 8B added (`run_task15.sh`)
+# Task 15: three keyframes per shot, the 8B added (`run_qwen8b_keyframes.sh`)
 
 Every scorer on all three keyframes (feature models: mean of the three normalized features; VLM 4B and histogram: mean score). Same rules.
 

@@ -7,7 +7,7 @@ Material for a 36 x 24 in landscape conference poster (CS 670, UMass Amherst). E
 | path | what |
 |---|---|
 | `panels/00_header.md` ... `08_footer.md` (plus `02b_setup.md`) | poster text, one file per block, in reading order. Hidden `<!-- sources -->` comments name the results file behind every number |
-| `figures/p*.png` / `.pdf` | figures at print size (PNG 300 dpi, PDF vector), made by `scripts/make_poster_figures.py` |
+| `figures/p*.png` / `.pdf` | figures at print size (PNG 300 dpi, PDF vector), made by `scripts/reporting/make_poster_figures.py` |
 | `figures/p7_humans.png` | people vs. models on the 75 pairs both people answered (panel 5, above the "Labels cap it" bullet) |
 | `poster_draft.pdf` | assembled draft, 36 x 24 in landscape, one page (print proof or a starting point) |
 | `poster_preview.png` | the draft at 96 dpi |
@@ -16,8 +16,8 @@ Material for a 36 x 24 in landscape conference poster (CS 670, UMass Amherst). E
 Rebuild (movienet interpreter, from the project root):
 
 ```
-/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/make_poster_figures.py --root . --out poster/figures
-/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/build_poster.py --poster poster
+/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/make_poster_figures.py --root . --out poster/figures
+/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/build_poster.py --poster poster
 ```
 
 `build_poster.py` prints the word count and the height of every block in inches, and fails if the page overflows.

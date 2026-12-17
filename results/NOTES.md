@@ -15,7 +15,7 @@ Decisions, surprises and numbers worth quoting. Newest at the bottom of each sec
 - GPU memory (`torch.cuda.mem_get_info()`): 15.9 GiB total, 15.8 GiB free at start, 15.4 GiB free with the test tensors held.
   Enough for Qwen3-VL-2B in fp16 (about 4.3 GB).
 - Qwen models, loaded offline from `/home/jerry/models` (`HF_HUB_OFFLINE=1`), bf16 + sdpa, both run on torch 2.11 ROCm
-  with no traceback, about 4.1 GiB peak each (`scripts/test_qwen_embed.py`, `scripts/test_qwen_instruct.py`).
+  with no traceback, about 4.1 GiB peak each (`scripts/features/test_qwen_embed.py`, `scripts/features/test_qwen_instruct.py`).
   - Embedding-2B: 2048-d, last-token pooling via the bundled `Qwen3VLEmbedder`. It normalizes in bf16 (norms 0.9987 to
     1.0023 seen once), so re-normalize in fp32. Same image twice cos 1.0, batch vs single cos 0.9998. First call is about
     25 s (kernel warmup), then about 1 s for 4 images.
@@ -49,7 +49,7 @@ Decisions, surprises and numbers worth quoting. Newest at the bottom of each sec
 
 ## Data audit (task 1)
 
-Full tables in `results/data_audit.md`, per-movie rows in `data/audit_movies.csv`, script `scripts/audit.py`.
+Full tables in `results/data_audit.md`, per-movie rows in `data/audit_movies.csv`, script `scripts/data/audit.py`.
 
 - All 318 scene-labeled movies have keyframes on disk and are usable (a scene with 2+ non-black shots). Split 190 / 64 / 64,
   boxes 247 (146 / 51 / 50), both as expected. `tt0047396` matches CLAUDE.md (123 scenes, 792 shots, 54 single-shot, max 60).
@@ -68,7 +68,7 @@ Full tables in `results/data_audit.md`, per-movie rows in `data/audit_movies.csv
 
 ## Example grid (task 2)
 
-`results/example_grid.png`, script `scripts/example_grid.py`. Picked by eye from candidates found with color-histogram
+`results/example_grid.png`, script `scripts/data/example_grid.py`. Picked by eye from candidates found with color-histogram
 similarity (easy), person-box share spread (close-up vs wide) and repeated `place_tag` (returning place).
 
 - A returning place is a different-scene pair (label 0) that can look alike, so it is a hard negative for any
@@ -102,7 +102,7 @@ Files: `data/pairs.csv`, `data/pair_hist.csv`, `results/pairs_grid_<tier>.png`. 
   `data/pair_hist.csv` has `hist_sim` and a flag column `ni_<cutoff>` per cutoff (different-scene pairs only), and
   `results/near_identical_sweep.csv` has the flagged counts per cutoff, split and tier. Task 7 reports accuracy on the
   different-scene pairs against the cutoff, with and without the flagged pairs. This avoids choosing the cutoff by test
-  accuracy and gives a curve instead of one tiny slice. Rerun with `scripts/pair_hist.py --reuse` to change the grid.
+  accuracy and gives a curve instead of one tiny slice. Rerun with `scripts/data/pair_hist.py --reuse` to change the grid.
 - Flagged different-scene main pairs per cutoff (train / val / test; test negatives are 16,634):
   0.60: 2,973 / 912 / 880 (5.3%), 0.65: 1,529 / 454 / 453, 0.70: 721 / 196 / 199 (1.2%), 0.75: 314 / 76 / 83,
   0.80: 132 / 27 / 27, 0.85: 51 / 10 / 9, 0.90: 18 / 3 / 3, 0.95: 2 / 0 / 0. Low cutoffs give enough pairs for a
@@ -112,7 +112,7 @@ Files: `data/pairs.csv`, `data/pair_hist.csv`, `results/pairs_grid_<tier>.png`. 
 
 ## Feature extraction (task 4)
 
-Scripts: `extract_features.py`, `check_features.py`, `extract_place_features.py`, `run_task4.sh` (runs all steps, resumable).
+Scripts: `extract_features.py`, `check_features.py`, `extract_place_features.py`, `run_extract_features.sh` (runs all steps, resumable).
 Features in `features/<model>/<imdb_id>.npy` (raw float32) with `<imdb_id>.shots.npy`; L2-normalize at use time.
 Models are local in `/home/jerry/models` (DINO and CLIP were downloaded there, 0.94 GB, official `facebook/dino-vitb16` and
 `openai/clip-vit-base-patch16`). Only the 183,305 middle keyframes used by `data/pairs.csv` are extracted.
@@ -142,7 +142,7 @@ Models are local in `/home/jerry/models` (DINO and CLIP were downloaded there, 0
   960 / 292 / 257 of 9,500 / 3,200 / 3,200. Any place-feature number must be reported with this coverage and compared with
   DINO and CLIP on the same covered subset.
 
-## Task 5: untrained baselines (`scripts/baselines.py`, `results/baselines.csv`)
+## Task 5: untrained baselines (`scripts/models/baselines.py`, `results/baselines.csv`)
 
 Rule: predict same scene when score >= cutoff. Cutoff maximizes balanced accuracy on val main-set pairs only, then is applied unchanged to test. Cosine uses L2-normalized features (normalized at use time). Tiers `neighbor` and `far` pair all positives of the split with that tier's negatives, so the positive half is identical in each row.
 
@@ -162,7 +162,7 @@ Place features (18 test movies, 4,269 positive groups, cutoff tuned on the 20 pl
 - Place features do not beat DINO or Qwen when used as raw cosine, on a quarter of the test data. Report with coverage.
 - No near-identical filtering and no CIs yet (task 7). Random's 0.499 is within noise (SE about 0.003 on 33k pairs).
 
-## Task 5b: zero-shot VLM baseline (`scripts/vlm_baseline.py`, `scripts/run_task5b.sh`)
+## Task 5b: zero-shot VLM baseline (`scripts/models/vlm_baseline.py`, `scripts/pipelines/run_vlm_baseline.sh`)
 
 Qwen3-VL-2B-Instruct (local, bf16, sdpa), both `img_1` frames in one prompt, score = logit("Yes") - logit("No") at the first answer token, averaged over both frame orders. Prompt (fixed, not tuned): "Do these two movie frames come from the same scene? Answer Yes or No." Needed the task 4 Conv3d-as-linear fix (MIOpen crash).
 
@@ -265,7 +265,7 @@ What the fallbacks did not fix: neighbor-scene negatives remain the hardest tier
 
 Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced accuracy +0.006 DINO, +0.007 CLIP, +0.006 DINO+CLIP, +0.002 Qwen (not clear of 0), +0.016 place. The gain sits on far negatives, not neighbor negatives, and other-movie accuracy drops by 0.027 to 0.052 for every family, so movie style is a large part of what the models separate. `_fbc` is transductive and stays an ablation.
 
-## Task 8: person blackout ablation (`results/blackout.md`, `results/blackout.csv`, `scripts/detect_people.py`, `blackout.py`, `run_task8.sh`, `eval_blackout.py`)
+## Task 8: person blackout ablation (`results/blackout.md`, `results/blackout.csv`, `scripts/blackout/detect_people.py`, `blackout.py`, `run_person_blackout.sh`, `eval_blackout.py`)
 
 - Detector: torchvision Faster R-CNN ResNet50-FPN v2, COCO weights `fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth` (public file from download.pytorch.org,
   hash prefix checked, saved in `/home/jerry/models/fasterrcnn`, loaded with `weights_only=True`; the only download of this task). Person class, score kept >= 0.3 in
@@ -277,7 +277,7 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
   (IoU >= 0.5) 0.922, correlation of the largest-box share 0.848, mean absolute difference 0.061, same box count on 53.0% of shots, 2.2% of shots with no detection.
   The detector finds 231,844 boxes, 1.8 times as many: MovieNet marks only cast members, so only 52.7% of detector boxes match an annotated one (a lower bound on precision).
 - Coverage: 88.2% of test shots have a detected person, 79% of test pairs have one on both shots (MovieNet boxes: 27%). Detector slices: `data/pair_slices_det.csv`.
-- Blackout: people boxes filled black before the model's own resize (`scripts/blackout.py`, `extract_features.py --mask-boxes ... --mask-mode person|random`). Random
+- Blackout: people boxes filled black before the model's own resize (`scripts/blackout/blackout.py`, `extract_features.py --mask-boxes ... --mask-mode person|random`). Random
   control: boxes of the same width and height at uniformly random places (seeded per movie and shot). On shots with a detected person the person blackout covers a mean
   55.9% of the frame (median 58.0%, 90th percentile 91.1%), the random control a mean 51.0% (overlapping boxes), so it is a slightly weaker intervention. Frames without a
   detected person are unchanged in both. Features: `features_person/`, `features_random/` (DINO, CLIP, 318 movies, about 330 img/s each). Qwen blackout was not run (about 1 h per condition).
@@ -296,9 +296,9 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
   half-widths drop from about ±0.017 to ±0.011. Corrections to the MovieNet-box reading: wide+close is the lowest scale cell for every model including Qwen (0.736) and the VLM
   (0.730), and pairs with many people on both shots are easiest for Qwen and the VLM (3+3 0.775 and 0.776 against 1+1 0.730 and 0.726).
 
-## Task 8b: area-matched controls, lighter blackouts, background-only, Qwen (`results/blackout_b.md`, `results/blackout_q.md`, `scripts/run_task8b.sh`)
+## Task 8b: area-matched controls, lighter blackouts, background-only, Qwen (`results/blackout_b.md`, `results/blackout_q.md`, `scripts/pipelines/run_blackout_area_matched.sh`)
 
-- New modes in `scripts/blackout.py`: `person_shift` (the person mask moved by a random wrap-around offset, exact same area and shape), `largest` (largest person only, 43.3% of the frame on shots
+- New modes in `scripts/blackout/blackout.py`: `person_shift` (the person mask moved by a random wrap-around offset, exact same area and shape), `largest` (largest person only, 43.3% of the frame on shots
   with a person against 55.9% for all people), `largest_shift`, `keep` (only the people kept, background black, 44.1% black) and `keep_shift`. Features in `features_<mode>/`
   (DINO, CLIP for all; Qwen for person and person_shift), results in `results/task8b/` and `results/task8q/`.
 - Result, retrained models, ROC-AUC (mode minus its area-matched control, test): DINO and DINO+CLIP lose less when the people are removed than when the same mask is removed
@@ -322,7 +322,7 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
 - Error analysis: 50 random errors of MLP Qwen `_fb` (val cutoff -0.077), one rater, sorted by eye. Close-up or no place in view 23, unrelated content inside one scene label 9, returning place 7, label in doubt 5, true miss 6.
   "Best model" was first taken as the highest learned test balanced accuracy from 7b (Qwen `_fb`, 0.751), which broke the never-choose-from-test rule. It was checked afterwards on val (`results/eval_after_val.csv`): Qwen 0.7506 / 0.8292 (balanced accuracy / AUC), DINO+CLIP 0.7483 / 0.8285, DINO 0.7387 / 0.8166. Qwen is first on val but the lead over DINO+CLIP is a tie (0.0023, 0.0007).
 - Limits: one rater and 50 items for the categories, 100 items for the human check. The two numbers are descriptive, not tested.
-- Recheck, blind (`results/error_analysis/recheck/scores.md`, `scripts/score_recheck.py`): 50 errors plus 26 correct controls shuffled, one rater, two frames per item, scene and place answers.
+- Recheck, blind (`results/error_analysis/recheck/scores.md`, `scripts/analysis/score_recheck.py`): 50 errors plus 26 correct controls shuffled, one rater, two frames per item, scene and place answers.
   The first by-eye pass overcounted close-ups and undercounted label doubt. Rater scene answer opposite to the label: errors 16/40 = 0.400 [0.263, 0.554], controls 2/23 = 0.087 [0.024, 0.268], p = 0.009. All of the gap is in missed-same errors (12/18 = 0.667, controls with label 1: 0/11), false-same errors 4/22 = 0.182 are at the control level 2/12 = 0.167.
   No place in view: errors 9/50 = 0.180, controls 4/26 = 0.154 (p = 1.000), so close-ups are not over-represented among errors (first pass said 23/50 = 0.46; 12 of those 23 became true_miss because the rater saw places in them).
   Derived categories agree with the first pass on 23/50, kappa 0.331. Recheck counts: true_miss 27, unrelated_in_scene 10, close_up 9, returning_place 2, label_doubt 2. Of the 27 true_miss, 20 are false same on frames the rater called different places (16 of them also a different scene, so the label holds), 7 are missed same.
@@ -346,19 +346,19 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
 - Applied: Qwen `_fb` (val AUC 0.8292) is the headline, DINO+CLIP `_fb` (0.8285) is a tie by this rule and is reported next to it. By the tie-break DINO+CLIP is the cheaper model, so say both in the write-up and do not claim Qwen is better.
 - All finalists stay in the test tables (`results/eval.md`), the headline is only a label. The task 10 error sample used Qwen `_fb`, chosen before this rule, and the model choice is the same under it.
 
-## Task 9: retrieval (2026-12-02, `results/retrieval.md`, `scripts/run_task9.sh`)
+## Task 9: retrieval (2026-12-02, `results/retrieval.md`, `scripts/pipelines/run_retrieval.sh`)
 
 - Setup written before any result: anchors = shots of scenes with 2 or more shots, at most 100 per movie (seed 0), pool = every other scene-labeled shot of the same test movie, relevant = the anchor's scene mates. Metrics AP/mAP and hit@1/5/10, bootstrap by movie.
   Anchors are drawn by shot, so long scenes dominate (0.83 of anchors are in scenes of 11+ shots). A scene-weighted draw would put more weight on short scenes and was not run.
 - Pool features: DINO, CLIP, Qwen for all 105,420 labeled test shots in `features_pool/` (new root, the old cache is untouched). A pool shot's feature equals the cached one (cosine 0.9999999 on a pilot movie).
-- Models: the four `_fb` families retrained with the frozen task 6 config and `--save-model` (weights in `results/task9/model_*.pt`, gitignored, regenerate with `scripts/run_task9.sh train`). Retrain is deterministic: the 5-seed test AUC and every logit equal the old preds
+- Models: the four `_fb` families retrained with the frozen task 6 config and `--save-model` (weights in `results/task9/model_*.pt`, gitignored, regenerate with `scripts/pipelines/run_retrieval.sh train`). Retrain is deterministic: the 5-seed test AUC and every logit equal the old preds
   (max |dlogit| 0.000). Scoring a known pair through the pool-feature path matches the saved score to 0.0000 for DINO, CLIP, DINO+CLIP and to 0.125 logits for Qwen (bf16 batch effect, see Lessons).
 - Results: see tasks.md and `results/retrieval.md`. DINO+CLIP `_fb` is best (mAP 0.338, hit@1 0.748), Qwen `_fb` is clearly lower (0.311, 0.690), the opposite of the pair task order. The learned models beat cosine on mAP (+0.037 to +0.057) but not on hit@1 (DINO +0.006, Qwen -0.005, inside 0).
   The temporal reference (rank by shot-index distance) reaches mAP 0.836, so appearance ranks scene mates far below what the order of the film gives.
 - Headline rule (2026-12-02, val AUC on pairs) is unchanged: it was set for the pair task. Retrieval is reported next to it, and the model was not picked by retrieval numbers.
 - Not run: zero-shot VLM (10.5M pairs in total, about 165k per movie, roughly 0.2 s per pair for both frame orders), histogram baseline (no pool histograms), place family (98 movies only).
 
-### Task 9 follow-up: retrieval failures (2026-12-02, `results/retrieval_failures/failures.md`, `scripts/retrieval_failures.py`)
+### Task 9 follow-up: retrieval failures (2026-12-02, `results/retrieval_failures/failures.md`, `scripts/evaluation/retrieval_failures.py`)
 
 - DINO+CLIP `_fb`, same 6,400 anchors. hit@1 fails on 1,612 anchors (0.252). In 85.2% of those the wrong top-1 is from a far scene, 14.8% from an adjacent scene. Top 10 composition: same scene 0.492 (chance 0.034), adjacent scene 0.044 (0.023), far scene 0.464 (0.943).
   So the model is strongly scene-aware and the failures are not mostly boundary confusions between neighbors. hit@1 failure rate falls from 0.858 (1 scene mate) to 0.193 (10+).
@@ -370,7 +370,7 @@ Centering ablation (`_fbc` minus `_fb`, `results/eval_centering.md`): balanced a
 
 - Scene-weighted draw (`retrieval.py --anchor-sampling scene`, `results/retrieval_scene.md`): pick scenes with 2+ shots uniformly (at most 100 per movie), then one shot each, 5,201 anchors. The default `shot` mode was re-run on 2 movies and gives the same anchors and metrics (max difference 0.0).
   DINO+CLIP `_fb` hit@1 0.539, mAP 0.282 (shot-weighted 0.748 and 0.338): short scenes are much harder, so the shot-weighted numbers overstate a typical scene. Model order and the MLP-vs-cosine pattern are unchanged. Both tables go in the write-up.
-- Near-identical floor (`results/retrieval_failures/dup_check.md`, `scripts/failures_dup_check.py`): share of the 1,612 hit@1 failures whose wrong top-1 has HSV histogram similarity with the anchor of at least 0.80 is 0.063, at least 0.90 is 0.016 (random far shot: 0.001 and 0.000). Color-identical frames explain a small part of the failures,
+- Near-identical floor (`results/retrieval_failures/dup_check.md`, `scripts/evaluation/failures_dup_check.py`): share of the 1,612 hit@1 failures whose wrong top-1 has HSV histogram similarity with the anchor of at least 0.80 is 0.063, at least 0.90 is 0.016 (random far shot: 0.001 and 0.000). Color-identical frames explain a small part of the failures,
   well below the 8 of 40 (0.20) I called label in doubt by eye, so most of those are same-moment frames that differ in color. The human second look on the 40 items settles it.
 - MovieNet character ids cover too few shots to check the recurring-element category: 10,671 of 105,420 pool shots (0.101) have an `nm…` id on `img_1`, and only 24 of 1,612 failures have one on both the anchor and the wrong top-1.
 
@@ -430,9 +430,9 @@ Left for the report: say that boundary AP and our pair accuracy are not comparab
 
 ## Audit 2026-12-02 (code, method, reports)
 
-Whole-repo audit. Checked and correct: splits (no movie crosses splits, other-movie pairs stay in their split), labels (no positive across scenes, no negative inside one), the fresh-pair sampler on the real pool (train only, labels match scenes, neighbor share 0.499), train-only standardization, val-only epoch and cutoff choice, the run settings in every `preds_*.json`, and the headline cells (recomputed independently with sklearn). `scripts/selfcheck.py` now repeats these checks (ALL CHECKS PASSED). Fixes and corrections:
+Whole-repo audit. Checked and correct: splits (no movie crosses splits, other-movie pairs stay in their split), labels (no positive across scenes, no negative inside one), the fresh-pair sampler on the real pool (train only, labels match scenes, neighbor share 0.499), train-only standardization, val-only epoch and cutoff choice, the run settings in every `preds_*.json`, and the headline cells (recomputed independently with sklearn). `scripts/evaluation/selfcheck.py` now repeats these checks (ALL CHECKS PASSED). Fixes and corrections:
 
-- CLIP blackout controls (task 8b) are not area-matched for CLIP, whose center crop sees only the middle 60% of the width (`scripts/clip_crop_area.py`, `results/clip_crop_area.csv`, 33,021 altered test shots). Black share inside CLIP's crop: person 0.683 vs person_shift 0.560, largest 0.577 vs largest_shift 0.433, keep 0.317 vs keep_shift 0.440 (full frame equal: 0.559, 0.433, 0.441). The task 8 random control is close inside the crop (0.676 vs 0.683). So CLIP's 8b keep advantage (+0.028) is explained by the crop and is not evidence about people. For person the crop hides MORE of CLIP's view, so CLIP's person tie and the DINO+CLIP person advantage are conservative, not reversed. DINO and Qwen see the full frame and are unaffected. Caveat added to `blackout_b.md` and `blackout.md`. A full-frame CLIP rerun (task 11) would settle it.
+- CLIP blackout controls (task 8b) are not area-matched for CLIP, whose center crop sees only the middle 60% of the width (`scripts/blackout/clip_crop_area.py`, `results/clip_crop_area.csv`, 33,021 altered test shots). Black share inside CLIP's crop: person 0.683 vs person_shift 0.560, largest 0.577 vs largest_shift 0.433, keep 0.317 vs keep_shift 0.440 (full frame equal: 0.559, 0.433, 0.441). The task 8 random control is close inside the crop (0.676 vs 0.683). So CLIP's 8b keep advantage (+0.028) is explained by the crop and is not evidence about people. For person the crop hides MORE of CLIP's view, so CLIP's person tie and the DINO+CLIP person advantage are conservative, not reversed. DINO and Qwen see the full frame and are unaffected. Caveat added to `blackout_b.md` and `blackout.md`. A full-frame CLIP rerun (task 11) would settle it.
 - Fallback trigger: task 6 read the trigger on TEST (DINO+CLIP AUC 0.811 vs VLM 0.816). On the 4,443 val pairs the VLM scored (`results/eval_before_val_vs_vlm.csv`, cutoffs fit on val, diagnostic), plain models minus VLM AUC: DINO+CLIP +0.008 [-0.002, +0.018], Qwen -0.001 [-0.012, +0.011], DINO -0.003 [-0.014, +0.009]. No plain model clearly beat the VLM on val either, so a val trigger gives the same decision. The headline-model rule (val AUC) was also written after the test numbers were known. Both disclosed in `eval.md` (paired differences).
 - Place vs DINO had unequal training data: place trains on 28,814 pairs of 60 movies, DINO on 97,958 of 190. DINO retrained on the same 60 movies (`features_placemovies/dino` = links to the 98 place movies, `preds_dino_pm_*`, `preds_dino_pm_fb_*`, identical 48,573 pairs): DINO minus place, test, plain -0.002 [-0.011, +0.010] balanced accuracy, AUC +0.001 [-0.009, +0.011]; `_fb` +0.012 [-0.001, +0.027], AUC +0.009 [-0.001, +0.021] (`results/eval_place_data_plain_test.csv`, `eval_place_data_fb_test.csv`). Full-data DINO `_fb` leads by +0.022 [+0.007, +0.035], so about half the gap is training data and the rest is inside the noise. Place does not lose to DINO at equal data. Readings updated in `eval_before.md`, `eval_after.md`, `eval.md`.
 - Color lure (`false_same_color.md`): AUC above 0.5 for every model and the DINO-highest order follow from score-color correlation (rho) and the definition of a false-same error; readings reworded, only the VLM row and the `hist right` shares are informative.
@@ -440,7 +440,7 @@ Whole-repo audit. Checked and correct: splits (no movie crosses splits, other-mo
 - Shot-scale terciles are pair-weighted (an anchor counts twice): 0.291, 0.490 against unique-shot 0.299, 0.496 (MovieNet boxes), 0.314, 0.523 against 0.323, 0.528 (detector). Kept as is, wording corrected.
 - Code: one `val_cutoff` and one `md` in `evaluate.py` (were copied in 8 and 5 scripts, outputs verified byte-identical after the merge), trainer defaults now the frozen setting, per-run `preds_*.json` and `results/task9/` (weights) added to `pack_preds.sh` as groups `runinfo` and `task9`.
 
-## Task 12: write-up inputs (2026-12-02, `scripts/make_figures.py`, `scripts/proposal_numbers.py`)
+## Task 12: write-up inputs (2026-12-02, `scripts/reporting/make_figures.py`, `scripts/reporting/proposal_numbers.py`)
 
 - Figures in `report/figures/` (all drawn from the generated CSVs, no model rerun): `fig_tier.png` (balanced accuracy by negative tier, CIs by movie bootstrap), `fig_slices.png` (recall by gap, scene length and color similarity, balanced accuracy by detector shot scale),
   `fig_blackout.png` (change in balanced accuracy, pretrained and retrained, each mode against its moved-mask control, `_fb` models, Qwen only for person), `fig_errors.png` (blind-recheck categories, errors against controls with Wilson CIs), `fig_examples.png` (copy of the task 2 grid).
@@ -449,13 +449,13 @@ Whole-repo audit. Checked and correct: splits (no movie crosses splits, other-mo
 - `results/proposal_numbers.md`: movie, scene and pair counts per split and tier, the final accuracy table (before and after fallbacks, paired differences against the VLM), retrieval point values, blackout drops, and the plan-change list. Generated, rerun the script after any result changes.
   Counts checked against the audit (318 movies 190/64/64, 164,678 main pairs, 183,305 shots, 27.5% vs 79.0% of test pairs with boxes on both shots).
 - Not done: the proposal doc was not read or edited (no link in the repo, and the Claude Docs connector needs the doc id). The user has to paste the numbers into it, or give the link and say which placeholders exist.
-- Final report `report/report.md` (2026-12-02, Obsidian markdown: YAML front matter, callout, mermaid, MathJax, `%%` comments hidden in reading view). About 4,100 words of body text plus 5 figures and 3 tables. `scripts/check_task12.py` passes; a planted number and a broken link were both caught.
+- Final report `report/report.md` (2026-12-02, Obsidian markdown: YAML front matter, callout, mermaid, MathJax, `%%` comments hidden in reading view). About 4,100 words of body text plus 5 figures and 3 tables. `scripts/reporting/check_task12.py` passes; a planted number and a broken link were both caught.
   Claims were checked against every cell they cover, and six were corrected before the final version (fallback gain range, color recall above 0.7 includes CLIP 0.903, near-identical gain is larger for the histogram, wide+close is only marginally lowest for Qwen and the VLM, pretrained blackout range 0.037 to 0.126, MLP vs cosine stated per family).
   Open for the user: author list, bibliographic details of [9], [11], [12].
 
-## Task 11: follow-ups (2026-12-02, `results/task11.md`, `scripts/run_task11.sh`, `scripts/task11_report.py`)
+## Task 11: follow-ups (2026-12-02, `results/task11.md`, `scripts/pipelines/run_followups.sh`, `scripts/reporting/task11_report.py`)
 
-- Story segments (`scripts/story_slices.py` -> `data/pair_slices_story.csv`, evaluate.py slices `story_same/diff`, `eval_slice_contrast.py --set story`): a shot gets a story id only if exactly
+- Story segments (`scripts/data/story_slices.py` -> `data/pair_slices_story.csv`, evaluate.py slices `story_same/diff`, `eval_slice_contrast.py --set story`): a shot gets a story id only if exactly
   one MovieNet story segment covers it (segments overlap and leave gaps). 292 of 318 movies, 9,298 of 16,634 test negatives known. Same-story neighbor negatives cost the learned models and the VLM
   0.051 to 0.072 balanced accuracy against different-story neighbors, cosine and histogram much less; holds inside shot-distance bins. Reading in `results/task11_readings.md`.
 - CLIP full frame (`extract_features.py --model clip_full`: processor with `do_center_crop=False`, size 224x224, as DINO): +0.018 to +0.027 balanced accuracy for CLIP alone, +0.002 to +0.005 combined
@@ -483,15 +483,15 @@ Whole-repo audit. Checked and correct: splits (no movie crosses splits, other-mo
   and all 5 seeds rerun with the new code. Earlier runs are unaffected (same statistics to float32 rounding).
 - Qwen on all train shots (rerun with chunked `set_scale`): test AUC +0.003 [+0.002, +0.004], balanced accuracy +0.001 [-0.002, +0.004]; val AUC 0.8292 to 0.8322; best epochs 73 to 100 against 32 to 58.
 
-## Task 13: further analysis (2026-12-03, `results/further_<id>.md` + `.csv`, scripts `scripts/further_*.py`, GPU steps `scripts/run_task13.sh`)
+## Task 13: further analysis (2026-12-03, `results/further_<id>.md` + `.csv`, scripts `scripts/further_*.py`, GPU steps `scripts/pipelines/run_further_analysis.sh`)
 
 All items were planned in advance in tasks.md (README section 6). Choices by val only, test numbers descriptive, 95% CIs from 1,000 test-movie
 resamples (`further_common.movie_resamples`), many contrasts read without multiple-comparison correction. Readings in `results/further_<id>_readings.md`,
-inserted into each markdown by its script. Shared helpers in `scripts/further_common.py` (model list, val cutoffs, paired compare).
+inserted into each markdown by its script. Shared helpers in `scripts/analysis/further_common.py` (model list, val cutoffs, paired compare).
 - A1 (`further_a1.md`): LR on cosine + histogram (C by val AUC, val AUC 0.771 to 0.779) stays well below the MLPs: `_fb` minus LR +0.035 DINO, +0.041
   DINO+CLIP, +0.046 Qwen balanced accuracy (CIs clear), against the 4-similarity LR still +0.039 / +0.044. CLIP `_fb` ties its LR (+0.002 [-0.006, +0.011]).
   The learned gain is not a reweighting of similarity and color. Histogram adds to DINO cosine +0.028; standardized histogram weight about equal to the cosine weight.
-- A2 (`further_a2.md`, `run_task13.sh a2`, trainer flag `--channels`): product-only val AUC slightly below both halves for every model (DINO `_fb` 0.8086 vs
+- A2 (`further_a2.md`, `run_further_analysis.sh a2`, trainer flag `--channels`): product-only val AUC slightly below both halves for every model (DINO `_fb` 0.8086 vs
   0.8166, Qwen `_fb` 0.8233 vs 0.8292), test -0.001 to -0.007 balanced accuracy; |difference|-only clearly weaker (val 0.7750 to 0.8007, test -0.021 to -0.028).
   The MLP mostly reads per-dimension agreement (the terms of the cosine) with learned weights; the default (both) stays.
 - A3 (`further_a3.md`): variance shares (unit-length features) movie / scene above chance / shot: DINO 0.073 / 0.170 / 0.579, CLIP 0.177 / 0.156 / 0.507,
@@ -508,7 +508,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   (VLM +0.191, DINO cosine +0.077). A shared named character raises it by +0.269 to +0.300 for CLIP and the VLM +0.303, DINO +0.122 to +0.139; positives with
   different named people are missed more (VLM -0.314, CLIP -0.253 to -0.292, DINO -0.132 to -0.151 missed-same rate shared minus different). Cast covers
   0.301 of boxes; 0.63 to 0.69 of pairs unknown. Place tags: 25 test movies; positives always share the tag (scene-level label), so that part is vacuous.
-- B4 (`further_b4.md`, `run_task13.sh gray b4`, `extract_features.py --gray` -> `features_gray/{dino,clip_full}`, 10 min each): grayscale costs every scorer.
+- B4 (`further_b4.md`, `run_further_analysis.sh gray b4`, `extract_features.py --gray` -> `features_gray/{dino,clip_full}`, 10 min each): grayscale costs every scorer.
   Retrained on gray: DINO `_fb` -0.025, CLIP full `_fb` -0.018 balanced accuracy; cosine -0.014 / -0.022; color-trained models on gray -0.030 / -0.038.
   Recall below color similarity 0.3 rises only through a looser gray cutoff (false-same +0.054 DINO cosine); AUC inside that bin falls for every model but CLIP
   full cosine (a tie; -0.045 DINO `_fb` retrained). Color is part of the signal; grayscale does not rescue color-different positives. Color reference `_fb_t13` reproduces
@@ -558,7 +558,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   `--models` for B3, D1, C2 (default outputs reproduce exactly), `EXTRA_SPECS` in further_common, eval_report `--header` and optional `--eval-vs-vlm`.
 - Speed: 8.66 pairs/s fully on the GPU (the offloaded start ran at 8.85, preprocessing bound), 9.8 GiB peak, 68 min for all pairs.
 
-## Task 14: three keyframes for the headline, and DINOv3 (2026-12-03, user request; rules written before any result, `scripts/run_task14.sh`)
+## Task 14: three keyframes for the headline, and DINOv3 (2026-12-03, user request; rules written before any result, `scripts/pipelines/run_dinov3_keyframes.sh`)
 
 - Why: the MLPs on three keyframes (task 11: Qwen `_fb` 0.762, DINO+CLIP `_fb` 0.758) cannot be set against the VLM, which only ever saw img_1. Three
   keyframes for the headline scorers only; blackout, D3, slices, human check and retrieval stay on img_1 (task 11: the gain is the same +0.011 to
@@ -581,7 +581,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   +0.0261 [+0.0207, +0.0313] / +0.0251; DINOv3+CLIP `_fb` 0.7668 / 0.8450, +0.0206 [+0.0157, +0.0254] / +0.0192. The gain holds on neighbor and far negatives
   for all three (`_fb` neighbor +0.0235, far +0.0286). A newer self-supervised encoder of the same size helps by about 0.02 to 0.03 everywhere.
 - User decision 2026-12-03 (after the val rule): full step 3, redo everything DINO v1 went through with DINOv3 in place of DINO v1 and DINOv3+CLIP in place
-  of DINO+CLIP, settings frozen (no new grid, no new fallback screening). Runner `scripts/run_task14b.sh` (new file, so `run_task14.sh` is never edited mid-run).
+  of DINO+CLIP, settings frozen (no new grid, no new fallback screening). Runner `scripts/pipelines/run_dinov3_rerun.sh` (new file, so `run_dinov3_keyframes.sh` is never edited mid-run).
 - Step 3 blackout (2026-12-04, `results/task14/v3/blackout_v3.md` + `.csv`, tag `t8v3`, 7 modes in one run, `blackout_report.py` LABEL got the DINOv3 names).
   Sanity: pretrained AUC change on the 1,049 untouched pairs 0.0000. Main 8b contrast, retrained, person minus person_shift AUC: DINOv3 plain +0.011 [+0.007, +0.016],
   `_fb` +0.008 [+0.004, +0.012], DINOv3+CLIP plain +0.012 [+0.007, +0.016], `_fb` +0.007 [+0.003, +0.012] (DINO v1: +0.025, +0.022, +0.021, +0.018). Same sign, CIs
@@ -592,7 +592,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   Same 6,400 anchors as task 9 (random, temporal, CLIP and Qwen rows identical to `results/retrieval.md`). mAP / hit@1: DINOv3+CLIP `_fb` 0.371 / 0.760 (DINO+CLIP 0.338 / 0.748),
   DINOv3 `_fb` 0.363 / 0.761 (DINO 0.319 / 0.740), cosine DINOv3 0.318 / 0.754 (DINO 0.275 / 0.734). Qwen `_fb` minus DINOv3+CLIP `_fb` mAP -0.060 [-0.067, -0.053].
   Paired v3 minus v1 per anchor not computed yet (reports phase).
-- Step 3 evals (2026-12-04, `scripts/run_task14b.sh evals` -> `results/task14/v3/eval/eval_*.csv`, 30 tables; the evaluate.py call reproduces `eval_after_test.csv` byte for byte on
+- Step 3 evals (2026-12-04, `scripts/pipelines/run_dinov3_rerun.sh evals` -> `results/task14/v3/eval/eval_*.csv`, 30 tables; the evaluate.py call reproduces `eval_after_test.csv` byte for byte on
   the DINO v1 files). Test, balanced accuracy against the VLM 2B (paired, CI by movie):
   plain DINOv3 +0.011 [+0.004, +0.017] (DINO v1 tie), DINOv3+CLIP +0.013 [+0.007, +0.020]; `_fb` DINOv3 0.7626, +0.024 [+0.017, +0.030] (DINO v1 -0.002, tie),
   DINOv3+CLIP 0.7668, +0.028 [+0.021, +0.034] (DINO+CLIP +0.007), Qwen +0.013 [+0.007, +0.019] (unchanged); `_fbc` DINOv3+CLIP 0.7693, +0.030 [+0.024, +0.037].
@@ -604,13 +604,13 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   Task 11 with DINOv3 (detector-box slices): three keyframes +0.008 (cosine) to +0.014 balanced accuracy, AUC +0.011 to +0.012 for every DINOv3 scorer (DINO v1 +0.008 to +0.014,
   same); 50% resolution no change, 25% AUC -0.003 (`_fb`, DINOv3+CLIP `_fb`); all train shots AUC +0.002 / +0.003, balanced accuracy +0.000 / +0.003 (same as v1);
   DINOv3+CLIP full frame minus crop: AUC +0.003 plain, +0.002 `_fb`, balanced accuracy inside the noise (the full-frame CLIP gain of task 11 mostly vanishes once DINOv3 is in the pair).
-- Step 3 task 13 (2026-12-04, `results/task14/v3/task13/further_*.md`, 13 tables). Method: `scripts/v3_shadow.py` builds a symlink root (`results/task14/v3/root`) in which every DINO v1
+- Step 3 task 13 (2026-12-04, `results/task14/v3/task13/further_*.md`, 13 tables). Method: `scripts/pipelines/v3_shadow.py` builds a symlink root (`results/task14/v3/root`) in which every DINO v1
   input is the DINOv3 file under the v1 name and every v1 DINO file that was not redone is absent; the further_* scripts run unchanged with `--root` on it. In these tables
   `dino` = DINOv3 and `dino_clip` = DINOv3+CLIP. Self-check in the builder: no link to a v1 DINO file, no link to a file a script writes (A1 `preds_lr_*`).
   First readings (cells from the generated tables): A1 DINOv3 `_fb` vs LR on cosine + histogram +0.047 [+0.040, +0.055], DINOv3+CLIP `_fb` +0.051 (v1 +0.035 to +0.046,
   same reading). C1 with the 4B (`further_c1_vlm4b.md`, ensemble preds in `results/task14/v3/ens/`): val AUC 4B + Qwen `_fb` + DINOv3+CLIP `_fb` 0.8551; test balanced accuracy 0.781,
   +0.014 [+0.010, +0.017] over DINOv3+CLIP `_fb` (now the val-best single model), +0.034 over the 4B (v1 ens3: 0.771). Remaining readings of A2 to D2 and the color lure: reports phase.
-- Step 3 D3 for DINOv3 (2026-12-04, `results/task14/further_d3_dinov3_fb_d3.md`, `run_task14.sh d3v3 d3v3_train`; all 8 region extractions pass check). Retrained, all test pairs,
+- Step 3 D3 for DINOv3 (2026-12-04, `results/task14/further_d3_dinov3_fb_d3.md`, `run_dinov3_keyframes.sh d3v3 d3v3_train`; all 8 region extractions pass check). Retrained, all test pairs,
   region minus moved mask (balanced accuracy / AUC): structure -0.010 [-0.015, -0.005] / -0.010 [-0.014, -0.007] (DINO v1 +0.003 / +0.005), person -0.004 [-0.009, +0.000] / -0.005
   [-0.009, -0.002] (v1 +0.008 / +0.010), nature -0.001 / -0.002, objects -0.003 / -0.001 (v1 about 0). **D3 reading changes for DINOv3**: removing structure (walls, floors,
   buildings) costs a retrained DINOv3 more than removing an equal area elsewhere, so structure holds more same-scene signal than an average region; the people advantage of
@@ -623,7 +623,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   region minus moved mask (balanced accuracy / AUC): structure -0.006 [-0.010, -0.001] / -0.009 [-0.012, -0.005], person -0.001 [-0.005, +0.003] / -0.002, nature -0.002 / -0.002,
   objects +0.001 / +0.000. Same as DINOv3 alone: structure above an average region, people no longer below it. D3 across families: DINO v1 and CLIP full show the people effect
   (+0.008, +0.017 balanced accuracy), DINOv3 and DINOv3+CLIP show a structure effect (-0.010, -0.006) and no people effect.
-- Retrieval DINOv3 minus DINO v1, paired per anchor (2026-12-04, `scripts/retrieval_compare.py` -> `results/task14/v3/retrieval_v3_vs_v1.md`; control row CLIP `_fb` minus itself = 0):
+- Retrieval DINOv3 minus DINO v1, paired per anchor (2026-12-04, `scripts/evaluation/retrieval_compare.py` -> `results/task14/v3/retrieval_v3_vs_v1.md`; control row CLIP `_fb` minus itself = 0):
   mAP cosine +0.043 [+0.038, +0.050], `_fb` +0.045 [+0.039, +0.050], DINOv3+CLIP `_fb` +0.033 [+0.029, +0.037]; hit@1 +0.020, +0.021, +0.012 (all CIs above 0).
 - User decisions 2026-12-04: (1) headline model = DINOv3+CLIP `_fb` (val AUC rule: 0.8463 vs Qwen `_fb` 0.8292 and DINOv3 `_fb` 0.8395; replaces the Qwen / DINO+CLIP tie);
   (2) poster hero chart = all scorers on three keyframes (after vlm2 and kf3eval), with the one-keyframe (img_1) result as bullet points. The report keeps img_1 as the
@@ -646,20 +646,20 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   annotators got right, agrees with the label on 1/12 where both contradict it. D2: people lower movie AUC more than the moved mask for CLIP, Qwen and DINOv3+CLIP (-0.010 to
   -0.026), not for DINOv3 alone. Color lure: DINOv3 scores track color less than DINO (rho 0.279 to 0.339 against 0.333 to 0.410); the histogram rejects 0.439 to 0.531 of each
   model's neighbor false-same errors.
-- Write-up done (2026-12-04). Tables: `results/task14/v3/task14.md` (`scripts/task14_report.py`, 16 sections with readings in `task14_readings.md`), `eval_{before,after}_v3.md`,
-  `eval_det_slices_v3.md`, story eval and learning curve (all regenerated by `run_task14b.sh reports`). Report `report/report.md` rewritten on DINOv3 (Table 2 img_1 with DINO v1
+- Write-up done (2026-12-04). Tables: `results/task14/v3/task14.md` (`scripts/reporting/task14_report.py`, 16 sections with readings in `task14_readings.md`), `eval_{before,after}_v3.md`,
+  `eval_det_slices_v3.md`, story eval and learning curve (all regenerated by `run_dinov3_rerun.sh reports`). Report `report/report.md` rewritten on DINOv3 (Table 2 img_1 with DINO v1
   reference rows, Table 3 three keyframes, Table 4 retrieval); figures `make_figures.py --dino dinov3`. Poster rebuilt landscape (three columns, hero = all scorers on three
   keyframes, img_1 results as bullets, blackout and failure figures on DINOv3, limitations moved into column 1, 529 words, page exactly 24.00 in tall) and speaker notes rewritten.
   Checks: `check_task12.py` passes on the report, the speaker notes and the visible poster text; 62 poster and notes claims matched cell by cell to their CSVs; `check_task13.py`
   passes after task 14 got its own `## 14.` heading in tasks.md (as a `###` inside task 13 its log-only numbers, e.g. per-seed val AUCs, failed the task 13 check).
   Open for the user: `proposal_numbers.py` and the proposal doc still carry DINO v1 numbers; verify reference [15] (DINOv3, arXiv:2508.10104) before submission.
 
-## Qwen3-VL-Embedding-8B pilot (2026-12-04, user request; `scripts/qwen8b_pilot.py`, table `results/qwen8b_pilot/compare.md`)
+## Qwen3-VL-Embedding-8B pilot (2026-12-04, user request; `scripts/features/qwen8b_pilot.py`, table `results/qwen8b_pilot/compare.md`)
 
 - Does not fit in bf16: weights 15.17 GiB (language-model linears 12.94, token embeddings 1.16, vision 1.07), card 15.92 GiB, desktop 0.89 GiB.
 - Published quantized uploads checked (Hugging Face, about 50 repos): compressed-tensors FP8, W8A16 and W8A8 expand to bf16 on the first forward in transformers
   on ROCm (the FP8 kernel path exists only for CUDA SM89+, XPU and MPS), so they save no VRAM here; 4-bit and NVFP4 lose more than needed; MLX, OpenVINO and
-  bitsandbytes are out. GGUF Q8_0 + f16 mmproj through llama.cpp is the only usable upload: `scripts/install_llamacpp.sh` (Vulkan backend, not HIP, which
+  bitsandbytes are out. GGUF Q8_0 + f16 mmproj through llama.cpp is the only usable upload: `scripts/features/install_llamacpp.sh` (Vulkan backend, not HIP, which
   would link the system ROCm suspected in the freeze), client `qwen8b_pilot.py gguf`. Run 2026-12-04, see the GGUF bullet below.
 - Own int8 version (W8A16): the 252 language-model linears in int8, symmetric absmax, one fp32 scale per group of input columns, round to nearest; forward
   dequantizes in fp32 and rounds once to bf16, activations stay bf16. Vision encoder and norms bf16 on the GPU; the token-embedding table stays in RAM (a row lookup,
@@ -681,7 +681,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   embedded chat UI (it downloads the newest UI bundle), so the script builds with `-DLLAMA_USE_PREBUILT_UI=OFF`; headers came from `pacman -S vulkan-headers spirv-headers`.
 - Verdict: own int8 group 32 is closer to bf16 and 2.2 times faster than GGUF Q8_0 here, and runs in the same transformers pipeline as the 2B; use it for a full run.
 
-## Qwen3-VL-Embedding-8B full run (2026-12-04, user's go; `scripts/run_qwen8b.sh`, tables `results/qwen8b/qwen8b.md`)
+## Qwen3-VL-Embedding-8B full run (2026-12-04, user's go; `scripts/pipelines/run_qwen8b.sh`, tables `results/qwen8b/qwen8b.md`)
 
 - Extraction: own int8 weights, group 32 (`extract_features.py --int8-group 32 --splits <split>`, batch 32, 0.7 cap), 4096-d raw last-token states in
   `features/qwen8b/` (normalized at use time like the 2B). Train 108,188 frames in 5,420 s, val 37,687 in 1,871 s, test 37,430 in 1,887 s, 20 img/s steady;
@@ -699,7 +699,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
   the old rule would give the tie to the simpler DINOv3+CLIP). Task 15 holds the follow-through: test evaluation with the 8B as reference, three keyframes for the 8B
   (task 14 item 4 scope "if it wins"), and the report, poster, notes and README rewritten on two headline models. Until then the report and poster still name one model.
 
-## Task 15: two headline models (2026-12-05; `scripts/run_qwen8b.sh refeval`, `scripts/run_task15.sh`, tables at the end of `results/qwen8b/qwen8b.md`)
+## Task 15: two headline models (2026-12-05; `scripts/pipelines/run_qwen8b.sh refeval`, `scripts/pipelines/run_qwen8b_keyframes.sh`, tables at the end of `results/qwen8b/qwen8b.md`)
 
 - 8B as reference (test, img_1, model minus 8B `_fb`, balanced accuracy / AUC): VLM 2B -0.023 [-0.029, -0.017] / -0.027 [-0.031, -0.022], VLM 4B -0.015 [-0.022, -0.009] /
   -0.011 [-0.015, -0.006], DINOv3+CLIP `_fb` +0.005 [-0.000, +0.010] / +0.003 [-0.001, +0.006] (tie; neighbor +0.006 [+0.001, +0.013]), DINOv3 `_fb` +0.001 [-0.005, +0.006].
@@ -731,7 +731,7 @@ inserted into each markdown by its script. Shared helpers in `scripts/further_co
 - Person-judged hit@1 of the model that made the sheet (DINO+CLIP v1 `_fb`, label hit@1 0.748): corrected 0.895 [0.846, 0.944], uncontrolled 0.893. The earlier uncontrolled
   estimate (about 0.87 from the task 9 review) holds up. The report quotes the shares and s only (no v1 hit@1), "our first retrieval run".
 
-## Task 16: the 8B through everything the 2B went through (2026-12-05 to 2026-12-06; `scripts/run_task16.sh`, `run_task16b.sh`, `run_task16c.sh`)
+## Task 16: the 8B through everything the 2B went through (2026-12-05 to 2026-12-06; `scripts/pipelines/run_qwen8b_analyses.sh`, `run_qwen8b_analyses_gpu.sh`, `run_qwen8b_reports.sh`)
 
 - Same frozen settings as the 2B runs, nothing tuned or chosen on test. Outputs in `results/qwen8b/` (`slices_8b.md`, `blackout_8b.md`, `eval_det_slices_8b.md`, `false_same_color_8b.md`, `human_check_8b.md`),
   `results/qwen8b/t16/` (centering, channels, learning curve, story, retrieval, all-train tables and readings) and `results/qwen8b/task13/` (A1, A3, A4, B1, B2, B3, C2, D1, D2). Task 13 reruns use symlink roots (`root13`, `rootd2`).

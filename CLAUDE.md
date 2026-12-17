@@ -76,7 +76,7 @@ Shot 0 is often black.
   UPDATED 2026-12-03, the user allows raising the 50% cap when a job needs it, as long as TOTAL VRAM (`rocm-smi --showmeminfo vram`, desktop
   included) stays well below 16 GB; check it during the pilot, and run no second GPU job next to a raised-cap one (Qwen3-VL-4B at 0.75: 13.0 GB total; Embedding-8B int8 at 0.7: 13.5 GB total).
   Earlier rule, still the default: the user's limit is 10 to 12 GB of the 16 GB (a full card crashed the GPU twice before this). `prepare()` in
-  `scripts/train_pair_mlp.py` caps PyTorch at 50% (`torch.cuda.set_per_process_memory_fraction(0.5)`, about 8 GiB). MLP training
+  `scripts/models/train_pair_mlp.py` caps PyTorch at 50% (`torch.cuda.set_per_process_memory_fraction(0.5)`, about 8 GiB). MLP training
   peaks at 2.2 GiB. Any NEW GPU script (task 8 blackout re-extraction, detector) must set the same cap and be tried on a few
   batches first. Fallbacks if the GPU hangs again: Google Colab (features about 2.8 GB: dino 540 MB, clip 361 MB, qwen 1.5 GB,
   place 399 MB, plus `data/pairs.csv` and the training scripts; check the MovieNet license before uploading derived features)
@@ -118,7 +118,7 @@ Shot 0 is often black.
 - Baselines: random, thresholded cosine similarity (DINO, CLIP, cutoff tuned on val), color histogram with the same
   rule, learned MLP on DINO, CLIP, concat.
 - Report: balanced accuracy and ROC-AUC, bootstrap CIs by resampling movies, 5 seeds (the proposal says 3, the user chose 5), paired differences on identical
-  pairs. Always give the breakdown, not just the overall number. `scripts/evaluate.py` scores each family as the mean logit of its
+  pairs. Always give the breakdown, not just the overall number. `scripts/evaluation/evaluate.py` scores each family as the mean logit of its
   5 seeds (labelled as a seed ensemble, seed sd is only 0.0003 to 0.0006 AUC), cutoff = max balanced accuracy on VAL pairs, applied
   to test. Never pick a model, cutoff, bin or fallback by test numbers. Val-split diagnostics (`--split val --boot 0`) are what
   guide choices. Readings under tables must quote the cells of the generated table (see Lessons).
@@ -133,7 +133,9 @@ Shot 0 is often black.
 ## Layout of what you create
 
 ```
-scripts/        code, see the index below
+scripts/        code in stage folders: data/ features/ models/ evaluation/ blackout/ analysis/ reporting/ pipelines/ (scripts/README.md);
+                modules import each other by bare name and every script puts all stage folders on sys.path, so keep file names unique
+docs/           detailed_results.md, the long-form write-up (the front page is README.md)
 data/           pairs.csv, pair_hist.csv (histogram sim + ni_ flags), pair_slices.csv (gap, scene length, box share, people), audit tables
 features/       dino/<imdb_id>.npy, clip/<imdb_id>.npy plus an index of shot ids (cache per movie, skip if present)
 results/        metrics tables, figures, NOTES.md (decisions, surprises, numbers worth quoting)
@@ -153,8 +155,8 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 - Long jobs (feature extraction): run in the background, log to a file, make them resumable.
 - Never commit raw data, frames or feature files. Use a `.gitignore` for `frames/`, `features/`, `OpenDataLab___*`.
 - Commit only when the user says so. `*.log` and `*.json` stay untracked. Prediction CSVs (`results/preds_*.csv`, `results/task8*/`, about 1.8 GB) are gitignored and live
-  as zstd tarballs in the private GitHub release `preds-archive`: after writing new or changed ones run `scripts/pack_preds.sh` (rebuilds and uploads only the groups whose
-  content changed, `status` shows which), on a fresh clone run `scripts/pack_preds.sh unpack`. New groups go in `GROUPS_` and `members()` in that script. Commit style `feat(scope): short message` (see `git log`), trailer line as in the last commits.
+  as zstd tarballs in the private GitHub release `preds-archive`: after writing new or changed ones run `scripts/pipelines/pack_preds.sh` (rebuilds and uploads only the groups whose
+  content changed, `status` shows which), on a fresh clone run `scripts/pipelines/pack_preds.sh unpack`. New groups go in `GROUPS_` and `members()` in that script. Commit style `feat(scope): short message` (see `git log`), trailer line as in the last commits.
 - The user steers by rejecting a tool call and writing a reason: treat that reason as the new instruction and answer it before
   doing anything else. They authorize larger plans in words ("do before and after, try every fallback and combination"), so
   the one-task-at-a-time rule is relaxed only when they say so. Otherwise do one task, tick it, stop, wait for verification.
@@ -163,11 +165,11 @@ that reads untrusted data with `python3 -I`. Fixed seeds everywhere.
 
 ## Status and plan (updated 2026-12-06, task 16 run and written into report, poster, notes, README; uncommitted)
 
-Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/selfcheck.py` passes). Report corrections: place ties DINO trained on the
+Audit 2026-12-02 (NOTES "Audit 2026-12-02", tasks H): code and headline numbers correct (`scripts/evaluation/selfcheck.py` passes). Report corrections: place ties DINO trained on the
 same 60 movies (`eval_place_data_*_test.csv`); the fallback trigger was read on test but val gives the same decision (`eval_before_val_vs_vlm.csv`, disclosed in `eval.md`);
 CLIP 8b blackout rows confounded by its center crop; color-lure AUCs follow rho. Committed (ddb7668).
 
-Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Tasks 0 to 14 (experiments) are committed (check `git log`); prediction archives are uploaded by `scripts/pack_preds.sh`. Commit only when the user says so.
+Done and ticked in `tasks.md`: tasks 0 to 5b, 3b, 6 (all steps incl. fallbacks and verdict d), 7a, 7b (incl. the detector-box slice rerun), 8 and 8b (area-matched controls, largest/keep modes, Qwen blackout, paired slice contrasts). Tasks 0 to 14 (experiments) are committed (check `git log`); prediction archives are uploaded by `scripts/pipelines/pack_preds.sh`. Commit only when the user says so.
 
 Test results, 64 test movies, 33,268 main pairs (balanced accuracy / ROC-AUC, 5-seed ensembles). Plain (before): DINO cosine 0.673 / 0.733, histogram 0.680 / 0.742,
 zero-shot Qwen3-VL-2B 0.739 / 0.816, MLP DINO 0.727 / 0.803, CLIP 0.685 / 0.758, DINO+CLIP 0.735 / 0.813, Qwen emb. 0.734 / 0.812, place 0.703 / 0.775 (98 movies).
@@ -201,7 +203,7 @@ Task 11 done 2026-12-03 (`results/task11.md`, committed b43ed74; NOTES "Task 11"
 same-story neighbor negatives cost learned models and VLM 0.051 to 0.072; learning curve +0.005 to +0.010 AUC per doubling of train movies, not flattened; three keyframes +0.008 to +0.014 balanced
 accuracy for every scorer incl. Qwen; resolution 50% no change, 25% -0.005; all train shots for fresh pairs AUC +0.002 to +0.003, balanced accuracy unchanged. Trainer `set_scale` now chunked (OOM fix).
 Open for the user: (1) Colab fallback (optional). G2 DONE 2026-12-05 (`results/retrieval_review/scores.md`: same on failures 0.575, hits 0.950, far 0.050; corrected s 0.583). F1 boundary AP DROPPED by the user 2026-12-05. Decided: the C1 ensemble is a reported row (2026-12-03).
-Task 13 done 2026-12-03 (`results/further_<id>.md`, NOTES "Task 13", `scripts/check_task13.py` passes). Findings (DINO v1):
+Task 13 done 2026-12-03 (`results/further_<id>.md`, NOTES "Task 13", `scripts/reporting/check_task13.py` passes). Findings (DINO v1):
 MLP is not a reweighting of cosine + color (A1, +0.035 to +0.046) and reads mostly the product channel (A2); no cross-movie scale problem (B1); only scene length
 predicts hard movies (B2); shared place tag and shared characters raise false-same inside color bins, CLIP and the VLM react most to cast (B3); people carry
 movie identity, the rest of the frame the scene (D2); background color alone is far below the models (D1); grayscale costs every scorer (B4); VLM and MLP
@@ -225,28 +227,31 @@ Task 15 DONE 2026-12-05 (NOTES "Task 15", tables at the end of `results/qwen8b/q
 [-0.000, +0.010] (tie). Three keyframes: 8B 0.775 / 0.855, +0.019 over the 4B, tie with DINOv3+CLIP (+0.004). User 2026-12-05: the reported ensemble uses the 8B (VLM 4B + Qwen 8B + DINOv3+CLIP):
 img_1 0.783 / 0.862, three keyframes 0.793 / 0.872. Report, poster, speaker notes, README on two headline models (slices, blackouts, retrieval, task 13 carried the 2B until task 16, which added the 8B beside it). Committed and pushed (c57eea7..);
 `qwen8b` archive group uploaded.
-Task 16 DONE 2026-12-06 (NOTES "Task 16", `results/qwen8b/t16/`, `results/qwen8b/task13/`, `run_task16.sh`, `run_task16b.sh`, `run_task16c.sh`): the 8B went through slices, centering, channels, learning curve, story, color lure, task 13 (A1 to B3, C2, D1, D2), person blackout with the moved-mask control, all train shots, human check and retrieval. Same patterns as the 2B; retrained blackout person minus shift AUC +0.009 [+0.004, +0.015] (`_fb`); retrieval mAP 0.351 / hit@1 0.731, below DINOv3+CLIP (-0.020 / -0.030). 8B blind recheck rated 2026-12-06 (`results/error_analysis_8b/recheck/scores.md`: scene answer contradicts the label on 23/42 errors against 2/24 controls; place answer matches the label 40/69) and written into report 5.4; nothing else open for task 16.
+Task 16 DONE 2026-12-06 (NOTES "Task 16", `results/qwen8b/t16/`, `results/qwen8b/task13/`, `run_qwen8b_analyses.sh`, `run_qwen8b_analyses_gpu.sh`, `run_qwen8b_reports.sh`): the 8B went through slices, centering, channels, learning curve, story, color lure, task 13 (A1 to B3, C2, D1, D2), person blackout with the moved-mask control, all train shots, human check and retrieval. Same patterns as the 2B; retrained blackout person minus shift AUC +0.009 [+0.004, +0.015] (`_fb`); retrieval mAP 0.351 / hit@1 0.731, below DINOv3+CLIP (-0.020 / -0.030). 8B blind recheck rated 2026-12-06 (`results/error_analysis_8b/recheck/scores.md`: scene answer contradicts the label on 23/42 errors against 2/24 controls; place answer matches the label 40/69) and written into report 5.4; nothing else open for task 16.
 Write-up 2026-12-06 (user): report and poster show the 2B and the 8B side by side where they fit (report Table 4, Figures 3 and 4; poster blackout chart and failure curves; human-check chart 8B only because the page was full). Figures: `make_figures.py` takes `--qwen8b-slices` and the 8B blackout csv, `make_poster_figures.py` reads the 8B files directly.
 2026-12-05 (user): report, poster and speaker notes carry no DINO v1 rows or comparisons; only the tuning disclosure (settings tuned on DINO, DINOv3 by pre-set rule) stays (NOTES "Write-up without DINO v1"). DINO v1 results stay in `results/`.
 
 ## Scripts index (all take paths as arguments, run with the movienet interpreter and `-I`)
 
+Reorganized 2026-12-17 (no logic changes): scripts moved into stage folders, `run_task*.sh` renamed (table in `scripts/README.md`), `report/` and `archives/` gitignored (local only),
+old README moved to `docs/detailed_results.md`. Index entries below give the file name only; the folder is in `scripts/README.md`. `results/` was left as the scripts write it (`results/README.md` is its index).
+
 - Data: `build_pairs.py` (pairs.csv), `check_pairs.py`, `audit.py`, `pair_hist.py` (histograms + near-identical sweep), `pair_grid.py`,
   `example_grid.py`, `build_slices.py` (per-pair gap, scene length, box share, people count), `extract_place_features.py`.
-- Features: `extract_features.py` (dino, clip, qwen), `check_features.py`, `run_task4.sh`.
-- Baselines: `baselines.py` (random, cosine, histogram), `vlm_baseline.py` (+ `run_task5b.sh`), `make_baseline_preds.py` (baselines as
+- Features: `extract_features.py` (dino, clip, qwen), `check_features.py`, `run_extract_features.sh`.
+- Baselines: `baselines.py` (random, cosine, histogram), `vlm_baseline.py` (+ `run_vlm_baseline.sh`), `make_baseline_preds.py` (baselines as
   `pair_id,score` files `results/preds_base_*.csv`).
 - Learned models: `train_pair_mlp.py` (trainer, flags `--noise --in-drop --fresh-pairs --center` for the fallbacks), `tune_pair_mlp.py`
   (step 1 grid), `tune_fallbacks.py` (fallback screening), `check_task6.py` (verifies preds against curves, summary table, overfitting figure).
 - Task 8: `detect_people.py` (Faster R-CNN to `data/boxes/*.npz`), `compare_boxes.py` (detector vs MovieNet), `blackout.py` (masker used by `extract_features.py --mask-boxes`),
-  `run_task8.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
-- Task 9 and 10: `build_retrieval_pool.py`, `run_task9.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
+  `run_person_blackout.sh` (masked extraction + pretrained/retrained MLPs), `eval_blackout.py` + `blackout_report.py` (drops, person minus random), `eval_det_slices.py` (7b slices with detector boxes).
+- Task 9 and 10: `build_retrieval_pool.py`, `run_retrieval.sh` (pool features, `_fb` retrain with weights, retrieval), `retrieval.py`, `retrieval_failures.py` (what outranks the scene mates, contact sheets), `failures_dup_check.py` (color near-duplicates among failures); `retrieval.py --anchor-sampling scene` = scene-weighted table; `score_human_check.py`, `error_sample.py`, `error_report.py`. `make_recheck_sheet.py`, `score_recheck.py` (blind recheck), `false_same_color.py` (color lure of the errors).
 - Task 12: `make_figures.py` (report figures to `report/figures/`), `proposal_numbers.py` (`results/proposal_numbers.md`, generated, rerun after result changes), `check_task12.py --root . --report report/report.md` (run after editing the report: every number must trace to a results file). The report is `report/report.md`.
-- Task 14 write-up: `run_task14b.sh reports` (story eval, det contrast, eval_report before/after, eval_det_slices `--models`, task14_report); `task14_report.py --root . --readings results/task14/v3/task14_readings.md --out results/task14/v3/task14.md`;
+- Task 14 write-up: `run_dinov3_rerun.sh reports` (story eval, det contrast, eval_report before/after, eval_det_slices `--models`, task14_report); `task14_report.py --root . --readings results/task14/v3/task14_readings.md --out results/task14/v3/task14.md`;
   `make_figures.py --eval-dir results/task14/v3/eval --blackout results/task14/v3/blackout_v3.csv --dino dinov3` (report figures on DINOv3); `eval_det_slices.py --models name=Label ...`.
-- Task 14: `run_task14.sh kf3x | vlm0 | vlm2 | kf3eval | dinov3` (three keyframes for the headline scorers, DINOv3 family). New flags: `pair_hist.py --keyframes`, `vlm_baseline.py --keyframe`, `make_baseline_preds.py --vlm f1 f2 f3` (averaged), `further_c1.py --suffix _kf3`; kf3 names in `EXTRA_SPECS`. D3 for more families: `run_task14.sh d3clip | d3clip_train | d3v3 | d3v3_train` (`further_d3.py --preds --label`). DINOv3 reruns: `run_task14b.sh main | bx | bt_fb | bt_plain | x | t | all | lc | d3v3clip_train | evals | t13 | kf3eval` (outputs `results/task14/v3/`); `v3_shadow.py` (symlink root where DINO v1 inputs are the DINOv3 files, so `further_*.py --root` rerun unchanged; there `dino` = DINOv3); `retrieval.py --dino dinov3 --models-dir A B`; `retrieval_compare.py` (paired difference of two retrieval runs on identical anchors). Mask check: `check_regions.py` -> `results/region_check.md` + by-eye sheet.
+- Task 14: `run_dinov3_keyframes.sh kf3x | vlm0 | vlm2 | kf3eval | dinov3` (three keyframes for the headline scorers, DINOv3 family). New flags: `pair_hist.py --keyframes`, `vlm_baseline.py --keyframe`, `make_baseline_preds.py --vlm f1 f2 f3` (averaged), `further_c1.py --suffix _kf3`; kf3 names in `EXTRA_SPECS`. D3 for more families: `run_dinov3_keyframes.sh d3clip | d3clip_train | d3v3 | d3v3_train` (`further_d3.py --preds --label`). DINOv3 reruns: `run_dinov3_rerun.sh main | bx | bt_fb | bt_plain | x | t | all | lc | d3v3clip_train | evals | t13 | kf3eval` (outputs `results/task14/v3/`); `v3_shadow.py` (symlink root where DINO v1 inputs are the DINOv3 files, so `further_*.py --root` rerun unchanged; there `dino` = DINOv3); `retrieval.py --dino dinov3 --models-dir A B`; `retrieval_compare.py` (paired difference of two retrieval runs on identical anchors). Mask check: `check_regions.py` -> `results/region_check.md` + by-eye sheet.
 - Poster: `make_poster_figures.py --root . --out poster/figures` (print-size figures from result CSVs), `build_poster.py --poster poster` (panels/*.md -> one-page PDF (landscape 36x24 from 2026-12-04) via headless chromium, prints block heights in inches and fails on overflow). Edit text in `poster/panels/`, notes in `poster/speaker_notes.md`.
-- Task 11: `run_task11.sh` (steps clip, clip_blackout, clip_eval, lcurve, kf, lowres, alltrain, alltrain_qwen; one GPU step per background call, each under 2 h), `story_slices.py`
+- Task 11: `run_followups.sh` (steps clip, clip_blackout, clip_eval, lcurve, kf, lowres, alltrain, alltrain_qwen; one GPU step per background call, each under 2 h), `story_slices.py`
   (story ids -> `data/pair_slices_story.csv`, evaluate.py adds `story_*` slices when the columns exist), `learning_curve.py`, `mean_keyframes.py`, `task11_report.py` (tables + `results/task11_readings.md`
   -> `results/task11.md`). New flags: `extract_features.py --model clip_full --keyframe --downscale`, `train_pair_mlp.py --train-frac --subset-seed --pool-shots`, `build_retrieval_pool.py --drop-dark`,
   `make_baseline_preds.py --cos-families`, `eval_slice_contrast.py --set story`.
@@ -254,16 +259,16 @@ Write-up 2026-12-06 (user): report and poster show the 2B and the 8B side by sid
   `further_a1.py` (LR on cosine + histogram), `further_a2.py` (channel ablation report), `further_a3.py` (variance shares), `further_a4.py` (d', AUC per family and tier),
   `further_b1.py` (pooled vs per-movie), `further_b2.py` (movie properties, `meta.v1.zip` read as JSON), `further_b3.py` (place tag and cast cues), `further_b4.py` (gray vs color),
   `further_c1.py` (VLM vs MLP errors, combiner), `further_c2.py` (annotator agreement), `further_d1_frames.py` (per-shot full/background/person histograms and V stats ->
-  `data/shot_stats/`, 21 s), `further_d1.py`, `further_d2.py` (movie identity under blackout); GPU steps `run_task13.sh a2|gray|b4`; `check_task13.py --root .` (every number
+  `data/shot_stats/`, 21 s), `further_d1.py`, `further_d2.py` (movie identity under blackout); GPU steps `run_further_analysis.sh a2|gray|b4`; `check_task13.py --root .` (every number
   in readings, NOTES and tasks.md task 13 sections is in a generated table). New flags: `train_pair_mlp.py --channels product|diff|both`, `extract_features.py --gray`.
 - Qwen3-VL-Embedding-8B pilot: `qwen8b_pilot.py ref|int8|gguf|compare` (exact bf16 reference with RAM offload, own W8A16 int8 with `--group-sizes`, llama.cpp client,
   table `results/qwen8b_pilot/compare.md`); `install_llamacpp.sh build|download|serve` (Vulkan llama.cpp b12457 in `~/opt/llama.cpp`, built without the chat UI, + Q8_0 GGUF in `~/models/`; GGUF lost to own int8 g32, NOTES).
 - Qwen3-VL-Embedding-8B run: `int8_qwen.py` (shared int8 module: `Int8Linear`, `RamEmbedding`, `build`), `extract_features.py --int8-group 32 --splits train|val|test`, `run_qwen8b.sh
   xtrain | xval | train | decide | xtest | score | testeval | report` (test steps refuse to run unless `results/qwen8b/decision.txt` says PASS), `train_pair_mlp.py --eval-splits train val`
   (test never scored) and `--score-saved` (rescore all pairs with the saved val-chosen weights). `run_qwen8b.sh refeval` (task 15: 8B `_fb` as reference, test and val).
-- Task 15: `run_task15.sh x0train|x0val|x0test|x2train|x2val|x2test | mean | train | eval | ens` (8B keyframes 0/2 to `features_kf{0,2}/qwen8b`, mean to `features_kf3/qwen8b`, `_fb`
+- Task 15: `run_qwen8b_keyframes.sh x0train|x0val|x0test|x2train|x2val|x2test | mean | train | eval | ens` (8B keyframes 0/2 to `features_kf{0,2}/qwen8b`, mean to `features_kf3/qwen8b`, `_fb`
   on three keyframes, kf3 table with the 8B, ensemble with the 8B via `further_c1.py` on the symlink root `results/qwen8b/root`); `make_figures.py --qwen8b <eval csv>` adds the 8B to Figure 2.
-- Task 16: `run_task16.sh center|a2|t13|t13b|slices|lcurve` (8B CPU and training steps), `run_task16b.sh` (extraction, retrieval, blackout and all-train training), `run_task16c.sh eval|d2|alltrain` (blackout report, D2, all-train eval; `READINGS=<file>` adds readings); 8B figures: `make_figures.py --qwen8b-slices MB DET --blackout ... results/qwen8b/blackout_8b.csv`.
+- Task 16: `run_qwen8b_analyses.sh center|a2|t13|t13b|slices|lcurve` (8B CPU and training steps), `run_qwen8b_analyses_gpu.sh` (extraction, retrieval, blackout and all-train training), `run_qwen8b_reports.sh eval|d2|alltrain` (blackout report, D2, all-train eval; `READINGS=<file>` adds readings); 8B figures: `make_figures.py --qwen8b-slices MB DET --blackout ... results/qwen8b/blackout_8b.csv`.
 - Checks: `selfcheck.py` (fresh-pair sampler rules, headline cells recomputed with sklearn, learning-curve subsets, with `--train-shots data/train_shots.csv` the all-train-shot pool; run after
   touching the trainer or evaluator), `clip_crop_area.py` (blackout area inside CLIP's crop).
 - Evaluation: `evaluate.py` (home of the shared `val_cutoff` rule and `md` table helper: import them, never copy) (`--split val|test`, `--models name=glob`, slices, bootstrap by movie, paired differences),
@@ -300,7 +305,7 @@ Write-up 2026-12-06 (user): report and poster show the 2B and the 8B side by sid
   building the frame, or pass `.to_numpy()`.
 - `check_task13.py` only proves a quoted number exists in some table, not that it is the right cell: ranges in readings still need a pass over every row they
   cover (the `_fbc` and place rows broke three task 13 ranges before review).
-- A shell loop that runs one Python process per pass (`run_task13.sh d3x`: 8 extractions) re-reads the Python file at every pass, so editing a script it calls (extract_features.py, blackout.py) changes the passes still to come: wait for the loop, or put new code in a new file.
+- A shell loop that runs one Python process per pass (`run_further_analysis.sh d3x`: 8 extractions) re-reads the Python file at every pass, so editing a script it calls (extract_features.py, blackout.py) changes the passes still to come: wait for the loop, or put new code in a new file.
 - Never edit a shell script while a background job runs it: bash reads the file by byte offset as it goes, so an insertion above the
   current position makes it resume mid-line. Appending at the end is safe; otherwise wait for the job (Python scripts are read once at start).
 

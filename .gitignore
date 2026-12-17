@@ -19,7 +19,7 @@ __pycache__/
 /results/human_check/key.csv
 /results/retrieval_review/key.csv
 
-# Generated prediction CSVs live in release tarballs (scripts/pack_preds.sh), not in git
+# Generated prediction CSVs live in release tarballs (scripts/pipelines/pack_preds.sh), not in git
 /results/preds_*.csv
 /results/task8/
 /results/task8b/
@@ -28,8 +28,9 @@ __pycache__/
 /results/task11/curves_*
 /results/task11/*/
 /results/task13/
-/archives/*.tar.zst
-/archives/.uploaded
+# Written report (LaTeX + markdown drafts) and the prediction tarballs stay local; the tarballs live in the private release `preds-archive`
+/report/
+/archives/
 
 # Logs
 *.log
@@ -40,7 +41,7 @@ __pycache__/
 /results/task14/**/preds_*
 /results/task14/**/curves_*
 /results/task14/**/model_*
-# symlink shadow root of scripts/v3_shadow.py (rebuilt in seconds, links only)
+# symlink shadow root of scripts/pipelines/v3_shadow.py (rebuilt in seconds, links only)
 /results/task14/v3/root/
 
 # Qwen3-VL-Embedding-8B pilot features (bulky); compare.md and the json stats stay tracked
@@ -51,7 +52,7 @@ results/qwen8b_pilot/*.npy
 /results/qwen8b/model_*
 /results/qwen8b/root/
 /results/qwen8b/ens/preds_*
-# task 16: 8B analysis runs (predictions, curves, weights go in the qwen8b tarball via pack_preds.sh; tables stay tracked) and the symlink root of run_task16.sh t13
+# task 16: 8B analysis runs (predictions, curves, weights go in the qwen8b tarball via pack_preds.sh; tables stay tracked) and the symlink root of run_qwen8b_analyses.sh t13
 /results/qwen8b/t16/preds_*
 /results/qwen8b/t16/curves_*
 /results/qwen8b/t16/model_*

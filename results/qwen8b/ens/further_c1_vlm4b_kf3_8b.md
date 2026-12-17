@@ -1,6 +1,6 @@
 # C1: do the VLM and the MLPs fail on the same pairs? (test, main pairs, 64 movies)
 
-**Task 15 note:** run on `results/qwen8b/root`, where `qwen_fb` is MLP Qwen3-VL-Embedding-8B `_fb` and `dino_clip_fb` / `dino_fb` are DINOv3+CLIP / DINOv3 `_fb` (`scripts/run_task15.sh ens`).
+**Task 15 note:** run on `results/qwen8b/root`, where `qwen_fb` is MLP Qwen3-VL-Embedding-8B `_fb` and `dino_clip_fb` / `dino_fb` are DINOv3+CLIP / DINOv3 `_fb` (`scripts/pipelines/run_qwen8b_keyframes.sh ens`).
 
 Planned in advance (tasks.md 13 C1). Right or wrong at each model's val cutoff. McNemar = exact binomial test on the discordant pairs (pairs are not independent inside a movie, so read p only as a rough guide; the movie-bootstrap CIs are the reliable part). Overlap = both wrong / at least one wrong. Combiners: logistic regression on standardized scores, fitted and cut on the 4,443 val pairs the VLM scored, applied to test; `diff` = combiner minus single model on identical pairs, 95% CI from 1,000 movie resamples.
 

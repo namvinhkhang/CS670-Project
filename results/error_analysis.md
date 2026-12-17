@@ -2,7 +2,7 @@
 
 > Read the section "Recheck, blind" first. The sections "Categories", "Counts", "Readings" and "Examples" are the first pass (one rater who knew the truth). The recheck contradicts its main reading (close-ups as the largest group, 0.46), so quote the recheck numbers, not the first-pass shares.
 
-50 wrong test predictions of the MLP on Qwen3-VL-Embedding features with the fallbacks (`qwen_fb`, 5-seed mean logit, val cutoff), drawn at random (seed 0, at most 3 per movie) from all errors on the 64 test movies, by `scripts/error_sample.py`. One rater (Claude) sorted them by looking at the two frames, with `results/error_analysis/sheet_*.jpg` open; labels in `results/error_analysis/categories.csv`. A category is a judgment, not a measurement, and the sample is small: a share of 0.10 is 5 items.
+50 wrong test predictions of the MLP on Qwen3-VL-Embedding features with the fallbacks (`qwen_fb`, 5-seed mean logit, val cutoff), drawn at random (seed 0, at most 3 per movie) from all errors on the 64 test movies, by `scripts/analysis/error_sample.py`. One rater (Claude) sorted them by looking at the two frames, with `results/error_analysis/sheet_*.jpg` open; labels in `results/error_analysis/categories.csv`. A category is a judgment, not a measurement, and the sample is small: a share of 0.10 is 5 items.
 
 ## Categories (first pass)
 
@@ -36,7 +36,7 @@
 
 ## Recheck, blind (second pass)
 
-The first pass above was one rater who knew the truth. A blind recheck (`results/error_analysis/recheck/scores.md`, `scripts/score_recheck.py`) showed the same 50 errors mixed with 26 correct controls, two frames per item, and asked scene (same, different, can't tell) and place (no place, same place, different places). Descriptive, one rater.
+The first pass above was one rater who knew the truth. A blind recheck (`results/error_analysis/recheck/scores.md`, `scripts/analysis/score_recheck.py`) showed the same 50 errors mixed with 26 correct controls, two frames per item, and asked scene (same, different, can't tell) and place (no place, same place, different places). Descriptive, one rater.
 
 | category | first pass | recheck | recheck share |
 |---|---|---|---|
@@ -54,7 +54,7 @@ The first pass above was one rater who knew the truth. A blind recheck (`results
 - Why the rater answered "different" on the 12 missed-same errors (own account): 5 guesses on frames with no usable evidence (blur, close-up, "cannot imagine a sequence"), 6 a visible change read as a scene change (indoor to outside, walls, clothing, characters), 1 toss-up. The 16/40 rate is therefore an upper bound on label doubt.
 - Place against scene: the scene answer follows the place answer on 46/54 = 0.852 items, the place answer matches the label on 47/63 = 0.746. The label disagrees with the place answer on 16 items (same scene in different places 11, different scene in the same place 5).
   The errors sit where place and scene come apart, and a person judging by place fails there too. Errors plus controls, so a mechanism, not a rate.
-- Color lure on all test errors (`results/false_same_color.md`, `scripts/false_same_color.py`): false-same errors have somewhat higher histogram similarity than correct negatives (AUC 0.645 [0.627, 0.665] neighbor, 0.606 [0.585, 0.629] far), and the histogram baseline gets 0.507 (neighbor) and 0.631 (far) of them right. Of the 20 sampled false-same errors the rater called different places, 6 are above the histogram cutoff (median color similarity 0.310). Color explains part of the false-same errors, not most. Across all 17 models the lure is weakest for CLIP and Qwen (neighbor 0.623 to 0.645) and strongest for DINO and DINO cosine (0.704 to 0.717); see `results/false_same_color.md`.
+- Color lure on all test errors (`results/false_same_color.md`, `scripts/evaluation/false_same_color.py`): false-same errors have somewhat higher histogram similarity than correct negatives (AUC 0.645 [0.627, 0.665] neighbor, 0.606 [0.585, 0.629] far), and the histogram baseline gets 0.507 (neighbor) and 0.631 (far) of them right. Of the 20 sampled false-same errors the rater called different places, 6 are above the histogram cutoff (median color similarity 0.310). Color explains part of the false-same errors, not most. Across all 17 models the lure is weakest for CLIP and Qwen (neighbor 0.623 to 0.645) and strongest for DINO and DINO cosine (0.704 to 0.717); see `results/false_same_color.md`.
 
 ## Examples (first pass categories and item numbers)
 

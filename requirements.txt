@@ -1,0 +1,17 @@
+# Versions the results were produced with (Python 3.12, conda env "movienet").
+# torch and torchvision are NOT installed from PyPI: they come from AMD's ROCm index (see README, "Setup"):
+#   pip install torch==2.11.0 torchvision==0.26.0 --index-url https://repo.amd.com/rocm/whl/gfx120X-all/
+# A CUDA or CPU build also runs the code, but the numbers were never checked on one.
+transformers==5.24.1
+qwen-vl-utils==0.0.14
+accelerate==1.16.0
+safetensors==0.8.0
+huggingface_hub==2.4.0
+numpy==2.4.6
+scipy==1.18.1
+pandas==3.1.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+pillow==12.2.0
+tqdm==4.70.1
+PyYAML==6.0.4
