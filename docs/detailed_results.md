@@ -212,7 +212,7 @@ scenes, color change and shared place or cast, like the others. Its tie with DIN
 | 10: human check (2 annotators, 100 pairs) | done | `results/human_check/scores.md` |
 | 10: error analysis, blind recheck, color lure | done | `results/error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
 | 11: follow-ups (CLIP full frame, story, learning curve, 3 keyframes, lower resolution, all train shots) | done (Colab fallback optional, not built) | `results/task11.md`, `learning_curve.csv` |
-| 12: final figures, numbers for the proposal, base report | done | `report/report.md`, `report/figures/`, `results/proposal_numbers.md` |
+| 12: final figures, numbers for the proposal, base report | done | figures in `poster/figures/` |
 | 13: further analysis (section 6) | done | `results/further_*.md` (readings inside each file) |
 | 14: three keyframes for every headline scorer, VLM 4B, DINOv3 rerun of everything, D3 for more families, write-up and poster | done | `results/task14/v3/task14.md`, `report/report.md`, `poster/` |
 | 14, item 4: Qwen3-VL-Embedding-8B, own int8 | done (val rule passed) | `results/qwen8b/qwen8b.md`, `results/qwen8b_pilot/compare.md` |
@@ -312,19 +312,19 @@ Not in git (ignored, see `.gitignore`): `report/` (written report), `archives/` 
 | Looking for | Open |
 |---|---|
 | Headline results with DINOv3, three keyframes, VLM 4B | `task14/v3/task14.md` (16 tables with readings), `task14/v3/eval/eval_before_v3.md`, `eval_after_v3.md`, `eval_det_slices_v3.md` |
-| Sliced results with DINO v1, a reading under every table | `eval.md` (built from `eval_before.md`, `eval_after.md`, `eval_before_after.md`, `eval_centering.md`) |
+| Sliced results with DINO v1, a reading under every table | `eval.md` (before and after the fallbacks, before-minus-after and centering in one file) |
 | Slices with detector boxes and paired contrasts | `eval_det_slices.md`, `slice_contrast.csv` |
 | Further analysis (section 6) | `further_a1.md` to `further_d3.md`, readings inside each file; DINOv3 reruns in `task14/v3/task13/`, D3 for more families in `task14/further_d3_*.md` and `task14/v3/d3/` |
-| Person blackout | `blackout.md` (task 8), `blackout_b.md` (area-matched, largest, keep), `blackout_q.md` (Qwen), each with a `*_readings.md`; DINOv3 in `task14/v3/blackout_v3.md` |
+| Person blackout | `blackout.md` (task 8), `blackout_b.md` (area-matched, largest, keep), `blackout_q.md` (Qwen); DINOv3 in `task14/v3/blackout_v3.md` |
 | Baselines and tuning | `baselines.csv`, `vlm_baseline.csv`, `tuning_dino.csv`, `tuning_fallbacks_dino*.csv`, `task6_*summary.csv` |
 | Data audit and example images | `data_audit.md`, `example_grid.png`, `pairs_grid_*.png` |
 | Human labeling sheets and scores | `human_check/sheet_a.html`, `sheet_b.html`, `human_check/scores.md` |
-| Retrieval | `retrieval.md`, `retrieval_scene.md`, `retrieval_failures/`; DINOv3 in `task14/v3/retrieval_v3.md`, `retrieval_v3_vs_v1.md` |
+| Retrieval | `retrieval.md`, `retrieval_scene.md`, `retrieval_failures/`; DINOv3 in `task14/v3/retrieval_v3.md` |
 | Error analysis | `error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
 | Task 11 follow-ups | `task11.md` (tables with readings), `learning_curve.csv`, `task11/eval_*.csv` |
 | Qwen3-VL-Embedding-8B | `qwen8b_pilot/compare.md` (int8 against bf16 and GGUF), `qwen8b/qwen8b.md` (full run: val rule and test tables, from `eval_val.csv`, `eval_test.csv`, `decision.txt`) |
 | The 8B through the 2B analyses (task 16) | `qwen8b/slices_8b.md` (readings inside), `qwen8b/t16/` (centering, channels, learning curve, story, retrieval tables), `qwen8b/task13/further_*.md`, `qwen8b/false_same_color_8b.md`, `qwen8b/human_check_8b.md`, `qwen8b/blackout_8b.md`, `qwen8b/eval_det_slices_8b.md`; rating sheet `error_analysis_8b/recheck/sheet_recheck.html` |
-| Report and its numbers | `../report/report.md`, `proposal_numbers.md` |
+| Report and its numbers | the poster in `../poster/` |
 | Raw per-pair predictions | not in git: `preds_*.csv`, `task8*/`, `task9/`, `task11/`, `task13/`, `task14/` preds and curves (restore with `scripts/pipelines/pack_preds.sh unpack`) |
 
 

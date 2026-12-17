@@ -62,3 +62,28 @@ results/qwen8b_pilot/*.npy
 /results/qwen8b/t16/model_*
 /results/qwen8b/root13/
 /results/qwen8b/rootd2/
+
+# Intermediate markdown kept locally only: readings inputs, partial copies of tables that eval.md / task14.md assemble,
+# per-model variants of an analysis, paired-difference stubs, and the generated numbers for the proposal doc
+*_readings.md
+/results/error_analysis/readings.md
+/results/eval_readings_*.md
+/results/eval_before.md
+/results/eval_after.md
+/results/eval_before_after.md
+/results/eval_centering.md
+/results/*_vlm4b.md
+/results/vlm4b_val.md
+/results/vlm4b_ensembles.md
+/results/human_check/scores_vlm4b.md
+/results/proposal_numbers.md
+/results/region_check.md
+/results/retrieval_failures/*.md
+/results/qwen8b/ens/*.md
+/results/qwen8b/t16/readings_*.md
+/results/qwen8b/t16/*_vs_2b.md
+/results/task14/further_*.md
+/results/task14/v3/d3/*.md
+/results/task14/v3/eval/readings_*.md
+/results/task14/v3/retrieval_v3_vs_v1.md
+/results/task14/v3/task13/further_c1_vlm4b*.md
