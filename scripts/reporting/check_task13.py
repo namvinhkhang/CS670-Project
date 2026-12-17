@@ -4,9 +4,11 @@
 Usage:
   /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/check_task13.py --root .
 
-1. Each `results/further_<id>_readings.md`: every number with 3 or 4 decimals appears in the tables of `further_<id>.md` (its own
-   readings section removed, so a reading cannot be its own source) or, for cross references, in another generated results markdown.
-2. The task 13 section of results/NOTES.md and of tasks.md: every such number appears in a generated results markdown.
+1. The readings of each `results/further_<id>.md` (the `## Readings` section inside it, or a sibling `further_<id>_readings.md` when one exists):
+   every number with 3 or 4 decimals appears in the tables of `further_<id>.md` (its own readings section removed, so a reading cannot be
+   its own source) or, for cross references, in another generated results markdown.
+2. The task 13 section of results/NOTES.md and of tasks.md (skipped when a file is absent; both are kept out of git): every such number
+   appears in a generated results markdown.
 Generated sources never include their readings sections, so the check is not circular. The eval_report.py outputs in INLINE
 (readings inline under each table) count with their table rows only, and their `<name>_readings.md` files are checked like task 13 readings.
 """
@@ -21,6 +23,15 @@ NUM = re.compile(r"(?<![\d.])\d\.\d{3,4}(?!\d)")
 def strip_readings(text: str) -> str:
     """Drop the `## Readings` section (up to the next level-2 heading)."""
     return re.sub(r"## Readings\n.*?(?=\n## |\Z)", "", text, flags=re.S)
+
+
+def readings_text(parent: Path) -> str:
+    """Readings of a table file: the sibling `<name>_readings.md` if there is one, else the `## Readings` section inside the file."""
+    sibling = parent.with_name(parent.stem + "_readings.md")
+    if sibling.exists():
+        return sibling.read_text()
+    m = re.search(r"## Readings\n(.*?)(?=\n## |\Z)", parent.read_text(), flags=re.S)
+    return m.group(1) if m else ""
 
 
 def section(text: str, start: str) -> str:
@@ -42,14 +53,20 @@ def main() -> None:
             sources[res / name] = "\n".join(ln for ln in sources[res / name].splitlines() if ln.startswith("|"))
     corpus = "\n".join(sources.values())
     failed = []
-    for r in sorted(res.glob("further_*_readings.md")) + [res / f"{n[:-3]}_readings.md" for n in INLINE if (res / f"{n[:-3]}_readings.md").exists()]:
-        own = sources[r.with_name(r.name.replace("_readings", ""))]
-        nums = set(NUM.findall(r.read_text()))
+    parents = [p for p in sorted(res.glob("further_*.md")) if not p.name.endswith("_readings.md")] + [res / n for n in INLINE if (res / n).exists()]
+    for r in parents:
+        text = readings_text(r)
+        if not text.strip():
+            continue  # tables without readings (the vlm4b follow-ups of B3, C1, C2, D1)
+        own = sources[r]
+        nums = set(NUM.findall(text))
         cross = sorted(n for n in nums if n not in own and n in corpus)
         missing = sorted(n for n in nums if n not in corpus)
-        print(f"{r.name}: {len(nums)} numbers, {len(cross)} from other files {cross if cross else ''}")
+        print(f"{r.name} readings: {len(nums)} numbers, {len(cross)} from other files {cross if cross else ''}")
         failed += [(r.name, n) for n in missing]
     for path, start in ((res / "NOTES.md", "## Task 13"), (a.root / "tasks.md", "## 13.")):
+        if not path.exists():
+            continue
         nums = set(NUM.findall(section(path.read_text(), start)))
         missing = sorted(n for n in nums if n not in corpus)
         print(f"{path.name} task 13 section: {len(nums)} numbers")

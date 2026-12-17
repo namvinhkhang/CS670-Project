@@ -26,7 +26,7 @@ The report and poster show the 2B and the 8B side by side (see [Task 16](#task-1
 gives the same picture as for the 2B: the rater's scene answer contradicts the label on 23/42 errors against 2/24 controls.
 
 **Read first:** [section 2](#2-current-progress) for results, [section 6](#6-further-analysis-why-it-works-and-where-it-fails) for why,
-`results/task14/v3/task14.md`, `results/qwen8b/slices_8b.md` and `results/eval.md` for the full tables, `results/NOTES.md` for decisions and surprises, `tasks.md` for the task-by-task log.
+`results/task14/v3/task14.md`, `results/qwen8b/slices_8b.md` and `results/eval.md` for the full tables.
 
 ## Contents
 
@@ -47,7 +47,7 @@ gives the same picture as for the 2B: the rater's scene answer contradicts the l
 - **Question:** can frozen image features tell whether two shots from one movie come from the same scene? Order and time gap
   do not matter.
 - **Label:** "same scene" means the same MovieNet scene segment (story continuity), not the same physical place. A segment can
-  span several places and one place can recur in several scenes. Decided 2026-11-29, see `results/NOTES.md`. This probably
+  span several places and one place can recur in several scenes. Decided 2026-11-29. This probably
   explains the hard neighbor-scene negatives and why the provided place features do not help.
 - **What counts as success:** a clear gain over untrained baselines (cosine similarity, color histogram) and over a zero-shot
   vision-language model, plus an explanation of where it fails (scene gap, scene length, color change, shot scale, people).
@@ -164,7 +164,7 @@ Slice numbers below come from the DINO v1 evaluation (`results/eval.md`); the DI
 
 In bf16 the 8B needs 15.2 GiB of weights, too much for a 16 GB card that also drives the desktop, so it runs on our own int8 weights (W8A16, one scale per 32 input
 columns). Pilot on 510 frames (`results/qwen8b_pilot/compare.md`): cosine 0.99872 to the exact bf16 model, inside the bf16 batch noise in the tails, at 19.5 img/s.
-The published GGUF Q8_0 through llama.cpp (Vulkan) was worse and slower (0.99553, 8.9 img/s). Rule written before any result (`tasks.md` task 14): the 8B counts
+The published GGUF Q8_0 through llama.cpp (Vulkan) was worse and slower (0.99553, 8.9 img/s). Rule written before any result (task 14): the 8B counts
 as better only if its `_fb` val AUC beats the 2B `_fb` by more than 0.005; test features are extracted only after that (`scripts/pipelines/run_qwen8b.sh`).
 It passed: 8B `_fb` val AUC 0.8440 against 0.8292 (+0.0148). On test (`results/qwen8b/qwen8b.md`) the 8B `_fb` is +0.011 [+0.006, +0.015] above the 2B `_fb`
 (AUC +0.015 [+0.011, +0.018]), clear on far negatives (+0.016 [+0.011, +0.021]) and borderline on neighbor negatives (+0.005 [-0.000, +0.011]). Without training
@@ -205,7 +205,7 @@ scenes, color change and shared place or cast, like the others. Its tie with DIN
 | 0 to 3b: setup, data audit, example grid, pairs, pilot | done | `results/data_audit.md`, `data/pairs.csv` |
 | 4: feature extraction (DINO, CLIP, Qwen, place) | done | `features/` (not in git), `scripts/features/extract_features.py` |
 | 5, 5b: untrained and zero-shot VLM baselines | done | `results/baselines.csv`, `results/vlm_baseline.csv` |
-| 6: learned models, tuning, fallbacks | done | `results/task6_*summary.csv`, `results/NOTES.md` |
+| 6: learned models, tuning, fallbacks | done | `results/task6_*summary.csv` |
 | 7a, 7b: evaluation, slices, before and after | done | `results/eval.md`, `results/eval_det_slices.md` |
 | 8, 8b: person blackout, area-matched controls, Qwen blackout | done | `results/blackout*.md` |
 | 9: retrieval version (recall@k, mAP), failure analysis | done | `results/retrieval.md`, `retrieval_scene.md`, `retrieval_failures/` |
@@ -213,7 +213,7 @@ scenes, color change and shared place or cast, like the others. Its tie with DIN
 | 10: error analysis, blind recheck, color lure | done | `results/error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
 | 11: follow-ups (CLIP full frame, story, learning curve, 3 keyframes, lower resolution, all train shots) | done (Colab fallback optional, not built) | `results/task11.md`, `learning_curve.csv` |
 | 12: final figures, numbers for the proposal, base report | done | `report/report.md`, `report/figures/`, `results/proposal_numbers.md` |
-| 13: further analysis (section 6) | done | `results/further_*.md` (readings in `further_*_readings.md`) |
+| 13: further analysis (section 6) | done | `results/further_*.md` (readings inside each file) |
 | 14: three keyframes for every headline scorer, VLM 4B, DINOv3 rerun of everything, D3 for more families, write-up and poster | done | `results/task14/v3/task14.md`, `report/report.md`, `poster/` |
 | 14, item 4: Qwen3-VL-Embedding-8B, own int8 | done (val rule passed) | `results/qwen8b/qwen8b.md`, `results/qwen8b_pilot/compare.md` |
 | 15: two headline models (8B-referenced evaluation, 8B on three keyframes, ensemble with the 8B, report and poster) | done | `results/qwen8b/qwen8b.md`, `scripts/pipelines/run_qwen8b_keyframes.sh`, `report/report.md`, `poster/` |
@@ -234,7 +234,7 @@ scenes, color change and shared place or cast, like the others. Its tie with DIN
 
 ## 3. What we did and why
 
-The order follows `tasks.md`. Each line says what was done and the reason. Details, timings and failed attempts are in `results/NOTES.md`.
+The order follows the task numbers. Each line says what was done and the reason.
 
 **Pairs and splits**
 - *Pairs from scene boundaries, balanced 1:1, capped per scene and per movie.* Long scenes would otherwise dominate (12.3M within-scene pairs uncapped), and balance makes chance exactly 50%.
@@ -266,7 +266,7 @@ The order follows `tasks.md`. Each line says what was done and the reason. Detai
 - *Do people carry the signal?* Remove people from every frame, re-extract, and compare a pretrained and a retrained model, each against a control that removes a region of the same area.
 - *First control was too weak* (5 points less area), so we added exact area-matched controls (the same mask moved), a largest-person-only mode, and a keep-only-people mode. That changed the conclusion for DINO-based models and Qwen.
 
-**Engineering choices forced by the hardware** (details in `results/NOTES.md`): the movienet interpreter only, a 50% GPU memory cap (raised to 0.7 for the 8B after a total-VRAM check),
+**Engineering choices forced by the hardware:** the movienet interpreter only, a 50% GPU memory cap (raised to 0.7 for the 8B after a total-VRAM check),
 Qwen's Conv3d patch embedding run as a linear layer, `MIOPEN_FIND_MODE=FAST` for the detector, own int8 weights for the 8B (published quantized checkpoints expand to bf16 on ROCm and save no memory).
 
 ---
@@ -275,7 +275,6 @@ Qwen's Conv3d patch embedding run as a linear layer, `MIOPEN_FIND_MODE=FAST` for
 
 ```
 README.md          front page: results, setup, how to reproduce
-tasks.md           the task list, ticked as done, with results under each item
 requirements.txt   Python packages (torch comes from AMD's ROCm index, see the README)
 docs/              this file
 scripts/           all code in stage folders: data/ features/ models/ evaluation/ blackout/ analysis/ reporting/ pipelines/ (scripts/README.md)
@@ -315,17 +314,16 @@ Not in git (ignored, see `.gitignore`): `report/` (written report), `archives/` 
 | Headline results with DINOv3, three keyframes, VLM 4B | `task14/v3/task14.md` (16 tables with readings), `task14/v3/eval/eval_before_v3.md`, `eval_after_v3.md`, `eval_det_slices_v3.md` |
 | Sliced results with DINO v1, a reading under every table | `eval.md` (built from `eval_before.md`, `eval_after.md`, `eval_before_after.md`, `eval_centering.md`) |
 | Slices with detector boxes and paired contrasts | `eval_det_slices.md`, `slice_contrast.csv` |
-| Further analysis (section 6) | `further_a1.md` to `further_d3.md`, readings in `further_*_readings.md`; DINOv3 reruns in `task14/v3/task13/`, D3 for more families in `task14/further_d3_*.md` and `task14/v3/d3/` |
-| Person blackout | `blackout.md` (task 8), `blackout_b.md` (area-matched, largest, keep), `blackout_q.md` (Qwen), each with `*_readings.md`; DINOv3 in `task14/v3/blackout_v3.md` |
+| Further analysis (section 6) | `further_a1.md` to `further_d3.md`, readings inside each file; DINOv3 reruns in `task14/v3/task13/`, D3 for more families in `task14/further_d3_*.md` and `task14/v3/d3/` |
+| Person blackout | `blackout.md` (task 8), `blackout_b.md` (area-matched, largest, keep), `blackout_q.md` (Qwen), each with a `*_readings.md`; DINOv3 in `task14/v3/blackout_v3.md` |
 | Baselines and tuning | `baselines.csv`, `vlm_baseline.csv`, `tuning_dino.csv`, `tuning_fallbacks_dino*.csv`, `task6_*summary.csv` |
-| Decisions, timings, surprises | `NOTES.md` |
 | Data audit and example images | `data_audit.md`, `example_grid.png`, `pairs_grid_*.png` |
 | Human labeling sheets and scores | `human_check/sheet_a.html`, `sheet_b.html`, `human_check/scores.md` |
 | Retrieval | `retrieval.md`, `retrieval_scene.md`, `retrieval_failures/`; DINOv3 in `task14/v3/retrieval_v3.md`, `retrieval_v3_vs_v1.md` |
 | Error analysis | `error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
 | Task 11 follow-ups | `task11.md` (tables with readings), `learning_curve.csv`, `task11/eval_*.csv` |
 | Qwen3-VL-Embedding-8B | `qwen8b_pilot/compare.md` (int8 against bf16 and GGUF), `qwen8b/qwen8b.md` (full run: val rule and test tables, from `eval_val.csv`, `eval_test.csv`, `decision.txt`) |
-| The 8B through the 2B analyses (task 16) | `qwen8b/slices_8b.md` (+ `slices_8b_readings.md`), `qwen8b/t16/` (centering, channels, learning curve, story, retrieval tables), `qwen8b/task13/further_*.md`, `qwen8b/false_same_color_8b.md`, `qwen8b/human_check_8b.md`, `qwen8b/blackout_8b.md`, `qwen8b/eval_det_slices_8b.md`; rating sheet `error_analysis_8b/recheck/sheet_recheck.html` |
+| The 8B through the 2B analyses (task 16) | `qwen8b/slices_8b.md` (readings inside), `qwen8b/t16/` (centering, channels, learning curve, story, retrieval tables), `qwen8b/task13/further_*.md`, `qwen8b/false_same_color_8b.md`, `qwen8b/human_check_8b.md`, `qwen8b/blackout_8b.md`, `qwen8b/eval_det_slices_8b.md`; rating sheet `error_analysis_8b/recheck/sheet_recheck.html` |
 | Report and its numbers | `../report/report.md`, `proposal_numbers.md` |
 | Raw per-pair predictions | not in git: `preds_*.csv`, `task8*/`, `task9/`, `task11/`, `task13/`, `task14/` preds and curves (restore with `scripts/pipelines/pack_preds.sh unpack`) |
 
@@ -348,8 +346,7 @@ Colab cannot run everything here. The keyframes alone are a 174 GB archive (`fra
 
 Task 13 asked *why*, after `results/eval.md` had shown *what* is hard. It ran on DINO v1 features (the headline family at the time) and was rerun on DINOv3
 in task 14 (`results/task14/v3/task13/`, in those tables `dino` means DINOv3). Test numbers are descriptive only, nothing was chosen on them, and many contrasts
-are read without correction. Each item below gives the DINO v1 result first, then what changed with DINOv3. Source: `results/further_<item>.md` and its
-`_readings.md`; the DINOv3 numbers are in `results/NOTES.md`, section "Task 14".
+are read without correction. Each item below gives the DINO v1 result first, then what changed with DINOv3. Source: `results/further_<item>.md`, readings included; the DINOv3 numbers are in `results/task14/v3/task13/`.
 
 ### In short
 

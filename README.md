@@ -108,7 +108,6 @@ The whole write-up, with every table and the reasoning behind each choice, is in
 .
 ├── README.md                this page
 ├── requirements.txt         pinned Python packages (torch comes from AMD's ROCm index)
-├── tasks.md                 the task list, ticked off, with results under each item
 ├── docs/                    long-form write-up of everything
 ├── scripts/                 all code, grouped by stage (see scripts/README.md)
 │   ├── data/                pairs, per-pair color similarity and slice facts, audits
@@ -168,7 +167,7 @@ $PY -I scripts/evaluation/evaluate.py --pairs data/pairs.csv --hist data/pair_hi
 
 The later experiments each have a driver in `scripts/pipelines/` (blackout, retrieval, follow-ups, DINOv3 rerun, the 8B), listed with what they run in `scripts/README.md`.
 
-**Checks that need no GPU.** `scripts/reporting/check_task13.py --root .` verifies that every number quoted in the further-analysis readings, `results/NOTES.md` and `tasks.md` appears in a generated table.
+**Checks that need no GPU.** `scripts/reporting/check_task13.py --root .` verifies that every number quoted in the further-analysis readings appears in a generated table.
 With the prediction archive restored (`scripts/pipelines/pack_preds.sh unpack`), `scripts/evaluation/selfcheck.py --pairs data/pairs.csv --features-root features --results results --train-shots data/train_shots.csv`
 recomputes the headline cells with scikit-learn and compares them with the tables.
 
@@ -179,8 +178,6 @@ recomputes the headline cells with scikit-learn and compares them with the table
 | Every table and decision, in prose | [`docs/detailed_results.md`](docs/detailed_results.md) |
 | An index of the result files | [`results/README.md`](results/README.md) |
 | What every script does | [`scripts/README.md`](scripts/README.md) |
-| Decisions, timings, surprises | [`results/NOTES.md`](results/NOTES.md) |
-| The task list with results under each item | [`tasks.md`](tasks.md) |
 | The poster and speaker notes | [`poster/`](poster/) |
 
 ## Vocabulary

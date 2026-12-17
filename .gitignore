@@ -1,6 +1,8 @@
 # Raw data: never commit (hundreds of GB, read-only)
 /list.v1.txt
 /CLAUDE.md
+/tasks.md
+/results/NOTES.md
 /frames/
 /annotation.v1/
 /place_feature/

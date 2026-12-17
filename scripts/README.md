@@ -38,7 +38,7 @@ file names are unique across folders. Keep it that way when you add one.
 | `pack_preds.sh` | same | pack and upload the prediction tarballs (`status`, `pack`, `unpack`) |
 | `v3_shadow.py` | same | symlink root that lets the older analysis scripts run on DINOv3 files unchanged |
 
-"Was" is the file name before the repository was reorganized. The old names were replaced by the new ones inside `tasks.md`, `results/NOTES.md`, `CLAUDE.md` and the long-form write-up, so a name there always matches a file here.
+"Was" is the file name before the repository was reorganized. The long-form write-up uses the new names throughout.
 
 Two small helpers sit next to their stage: `features/install_llamacpp.sh` (llama.cpp for the GGUF comparison of the 8B) and
 `features/qwen8b_pilot.py` (the int8 against bf16 pilot).

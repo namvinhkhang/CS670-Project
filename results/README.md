@@ -10,11 +10,11 @@ path, so the layout is kept as the pipeline wrote it. Use this page as the index
 |---|---|
 | What are the final numbers? | `task14/v3/task14.md` (one keyframe, three keyframes, VLM 4B, paired differences, 16 tables with readings) and `qwen8b/qwen8b.md` (the Qwen3-VL-Embedding-8B model) |
 | Where does it fail, and by how much? | `eval.md` (slices with a reading under every table, DINO v1 features), `eval_det_slices.md` (detector boxes), `task14/v3/eval/eval_det_slices_v3.md` (DINOv3) |
-| Why does it work or fail? | `further_a1.md` to `further_d3.md`, each with a `_readings.md` |
+| Why does it work or fail? | `further_a1.md` to `further_d3.md`, each with a `## Readings` section |
 | Do people carry the signal? | `blackout.md`, `blackout_b.md`, `blackout_q.md`, `task14/v3/blackout_v3.md`, `qwen8b/blackout_8b.md` |
 | Does it work as retrieval? | `retrieval.md`, `retrieval_scene.md`, `task14/v3/retrieval_v3.md`, `qwen8b/t16/retrieval_8b.md` |
 | What do humans say? | `human_check/scores.md`, `error_analysis.md`, `error_analysis/recheck/scores.md`, `retrieval_review/scores.md` |
-| What was decided and why? | `NOTES.md` (decisions, surprises, timings), `../tasks.md` (task list with results under each item) |
+| What was decided and why? | `../docs/detailed_results.md` (section 3, "What we did and why") |
 | What does the data look like? | `data_audit.md`, `example_grid.png`, `pairs_grid_*.png`, `blackout_examples.png` |
 
 ## Naming in the top level
@@ -22,7 +22,7 @@ path, so the layout is kept as the pipeline wrote it. Use this page as the index
 | Pattern | Produced by | Holds |
 |---|---|---|
 | `eval_before*`, `eval_after*`, `eval_fbc*`, `eval_ba_*`, `eval_cfb_*` | `scripts/evaluation/evaluate.py`, `eval_report.py`, `eval_compare.py` | test and val metrics before the fallbacks (`plain`), with them (`_fb`) and with per-movie centering (`_fbc`); `eval_ba_<family>` is the paired difference after minus before, `eval_cfb_<family>` centered minus `_fb` |
-| `further_<item>.{csv,md}`, `further_<item>_readings.md` | `scripts/analysis/further_*.py` | the further analysis, one file set per item (A1 to D3) |
+| `further_<item>.{csv,md}` | `scripts/analysis/further_*.py` | the further analysis, one file set per item (A1 to D3) |
 | `blackout*.{csv,md}`, `detector_vs_movienet.csv`, `clip_crop_area.csv` | `scripts/blackout/` | person-blackout ablation and its controls |
 | `retrieval*.{csv,md}`, `retrieval_failures/`, `retrieval_review/` | `scripts/evaluation/retrieval*.py` | whole-movie retrieval and the review of its failures |
 | `baselines.csv`, `vlm*.csv`, `vlm4b*.md` | `scripts/models/` | random, cosine, color histogram, zero-shot VLM 2B and 4B |
@@ -43,8 +43,13 @@ path, so the layout is kept as the pipeline wrote it. Use this page as the index
 | `human_check/`, `error_analysis/`, `error_analysis_8b/`, `retrieval_review/`, `retrieval_failures/` | labeling sheets, sampled errors, scores | yes (answer keys `key.csv` excluded) |
 | `region_check/`, `pilot/` | by-eye sheet for the region masks, the 10-movie pilot | yes |
 
-The `taskN` names are the numbers in `../tasks.md`: 6 tuning and fallbacks, 8 person blackout, 9 retrieval, 11 follow-ups, 13 further analysis,
+The `taskN` names are the project's task numbers: 6 tuning and fallbacks, 8 person blackout, 9 retrieval, 11 follow-ups, 13 further analysis,
 14 DINOv3 and three keyframes, 15 and 16 the Qwen 8B.
+
+## Readings
+
+The hand-written readings sit under each table inside its markdown file (`## Readings`), and `scripts/reporting/check_task13.py` checks every number in them against the tables.
+Some generators also accept `--readings <file>`; rerunning one without that file regenerates the table without its readings.
 
 ## Prediction files
 
