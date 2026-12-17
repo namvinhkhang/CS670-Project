@@ -266,7 +266,7 @@ The order follows `tasks.md`. Each line says what was done and the reason. Detai
 - *Do people carry the signal?* Remove people from every frame, re-extract, and compare a pretrained and a retrained model, each against a control that removes a region of the same area.
 - *First control was too weak* (5 points less area), so we added exact area-matched controls (the same mask moved), a largest-person-only mode, and a keep-only-people mode. That changed the conclusion for DINO-based models and Qwen.
 
-**Engineering choices forced by the hardware** (details in `CLAUDE.md` and `results/NOTES.md`): the movienet interpreter only, a 50% GPU memory cap (raised to 0.7 for the 8B after a total-VRAM check),
+**Engineering choices forced by the hardware** (details in `results/NOTES.md`): the movienet interpreter only, a 50% GPU memory cap (raised to 0.7 for the 8B after a total-VRAM check),
 Qwen's Conv3d patch embedding run as a linear layer, `MIOPEN_FIND_MODE=FAST` for the detector, own int8 weights for the 8B (published quantized checkpoints expand to bf16 on ROCm and save no memory).
 
 ---
@@ -275,9 +275,7 @@ Qwen's Conv3d patch embedding run as a linear layer, `MIOPEN_FIND_MODE=FAST` for
 
 ```
 README.md          front page: results, setup, how to reproduce
-CLAUDE.md          instructions for the Claude Code assistant used on this project (rules, lessons); background, not required reading
 tasks.md           the task list, ticked as done, with results under each item
-list.v1.txt        the 1,100 movie ids (bare imdb ids)
 requirements.txt   Python packages (torch comes from AMD's ROCm index, see the README)
 docs/              this file
 scripts/           all code in stage folders: data/ features/ models/ evaluation/ blackout/ analysis/ reporting/ pipelines/ (scripts/README.md)

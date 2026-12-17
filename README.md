@@ -1,7 +1,9 @@
 # Same-scene detection on MovieNet keyframes
 
 Given two shots from one movie, can a model tell whether they belong to the same scene? We freeze a vision encoder, feed the pair through a small MLP,
-and then spend most of the project asking where and why it breaks. CS670 course project, UMass Amherst.
+and then spend most of the project asking where and why it breaks. CS670 course project, UMass Amherst, by Khang Nguyen and James Rust.
+
+*Final submission. This repository is archived and read-only; it is a snapshot of the finished project.*
 
 <p align="center">
   <img src="poster/figures/p3_results.png" alt="Balanced accuracy of every scorer on three keyframes per shot" width="640">
@@ -107,8 +109,6 @@ The whole write-up, with every table and the reasoning behind each choice, is in
 ├── README.md                this page
 ├── requirements.txt         pinned Python packages (torch comes from AMD's ROCm index)
 ├── tasks.md                 the task list, ticked off, with results under each item
-├── CLAUDE.md                working notes for the AI assistant used on this project (rules, bugs hit)
-├── list.v1.txt              the 1,100 MovieNet ids
 ├── docs/                    long-form write-up of everything
 ├── scripts/                 all code, grouped by stage (see scripts/README.md)
 │   ├── data/                pairs, per-pair color similarity and slice facts, audits
