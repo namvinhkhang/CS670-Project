@@ -3,7 +3,7 @@
 and the models on the same 100 pairs.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/score_human_check.py --pairs data/pairs.csv \
+  $PY -I scripts/analysis/score_human_check.py --pairs data/pairs.csv \
       --human-dir results/human_check --models qwen_fb=results/preds_qwen_fb_?.csv dino_clip_fb=results/preds_dino_clip_fb_?.csv \
       results/preds_base_vlm.csv --out results/human_check/scores.md
 

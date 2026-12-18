@@ -2,7 +2,7 @@
 """How much of each blackout mask CLIP actually sees (audit of task 8 / 8b controls).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/blackout/clip_crop_area.py --pairs data/pairs.csv --frames frames \
+  $PY -I scripts/blackout/clip_crop_area.py --pairs data/pairs.csv --frames frames \
       --boxes data/boxes --out results/clip_crop_area.csv [--split test]
 
 The CLIP processor resizes the short side to 224 and center-crops 224 x 224, so of a w x h frame (w > h) it sees only the

@@ -2,7 +2,7 @@
 """Task 13 A3: how much of each frozen feature's variance is movie, scene and shot?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_a3.py --root . --out results/further_a3.md \
+  $PY -I scripts/analysis/further_a3.py --root . --out results/further_a3.md \
       [--families dino clip clip_full qwen place] [--readings results/further_a3_readings.md]
 
 All cached shots (183,305 in 318 movies; place 98 movies), the shot-to-scene map from pairs.csv. The total sum of squares around the grand

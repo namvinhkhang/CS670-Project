@@ -18,7 +18,7 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 STEPS=("$@")
 [ ${#STEPS[@]} -eq 0 ] && STEPS=(extract train qwen)
 has() { [[ " ${STEPS[*]} " == *" $1 "* ]]; }
-declare -A PATHS=([dino]=/home/jerry/models/dino-vitb16 [clip]=/home/jerry/models/clip-vit-base-patch16 [clip_full]=/home/jerry/models/clip-vit-base-patch16)
+declare -A PATHS=([dino]=$HOME/models/dino-vitb16 [clip]=$HOME/models/clip-vit-base-patch16 [clip_full]=$HOME/models/clip-vit-base-patch16)
 NEW=(person_shift largest largest_shift keep keep_shift)
 ALL=(person "${NEW[@]}")
 COMMON=(--pairs data/pairs.csv --hidden 256 --dropout 0.5 --lr 1e-4 --wd 0.1 --batch-size 256 --seeds 0 1 2 3 4)
@@ -71,7 +71,7 @@ if has qwen; then
   for mode in person person_shift; do
     echo "=== extract qwen $mode"
     "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model qwen \
-      --model-path /home/jerry/models/Qwen3-VL-Embedding-2B --out-dir "features_$mode/qwen" --batch-size 32 \
+      --model-path $HOME/models/Qwen3-VL-Embedding-2B --out-dir "features_$mode/qwen" --batch-size 32 \
       --mask-boxes data/boxes --mask-mode "$mode" --mask-score 0.5
   done
   FAMS="qwen"

@@ -2,7 +2,7 @@
 """Task 13 D2: movie look or place? Does a score tell other movies apart through the people or through the rest of the frame?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_d2.py --root . --out results/further_d2.md \
+  $PY -I scripts/analysis/further_d2.py --root . --out results/further_d2.md \
       [--readings results/further_d2_readings.md]
 
 Three frame conditions, all from task 8 / 8b / 8q: orig (no mask), person (detected people blacked out) and shift (the same mask moved

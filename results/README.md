@@ -15,7 +15,7 @@ path, so the layout is kept as the pipeline wrote it. Use this page as the index
 | Does it work as retrieval? | `retrieval.md`, `retrieval_scene.md`, `task14/v3/retrieval_v3.md`, `qwen8b/t16/retrieval_8b.md` |
 | What do humans say? | `human_check/scores.md`, `error_analysis.md`, `error_analysis/recheck/scores.md`, `retrieval_review/scores.md` |
 | What was decided and why? | `../docs/detailed_results.md` (section 3, "What we did and why") |
-| What does the data look like? | `data_audit.md`, `example_grid.png`, `pairs_grid_*.png`, `blackout_examples.png` |
+| What does the data look like? | `data_audit.md` (no frames are included, see below) |
 
 ## Naming in the top level
 
@@ -53,5 +53,7 @@ Some generators also accept `--readings <file>`; rerunning one without that file
 
 ## Prediction files
 
-Raw predictions, curves and weights (about 1.8 GB) are gitignored. They are stored as zstd tarballs in the private GitHub release `preds-archive`.
-`scripts/pipelines/pack_preds.sh status` shows which groups changed, `unpack` restores a fresh clone (needs the `gh` CLI with access to the repository).
+Raw predictions, curves and weights (about 1.8 GB) are gitignored. They are stored as zstd tarballs in the `preds-archive` release of this repository (public, so anyone can download them; they hold scores only, no frames).
+`scripts/pipelines/pack_preds.sh status` shows which groups changed, `unpack` restores a fresh clone (needs the `gh` CLI).
+
+No MovieNet frames are tracked in this repository: the keyframes, labeling sheets, contact sheets and example grids stay local because of the MovieNet license.

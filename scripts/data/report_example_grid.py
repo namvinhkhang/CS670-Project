@@ -3,7 +3,7 @@
 that fills the page width, with Times-like text at the body size (10 pt at 1:1, so it matches the report text).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/data/report_example_grid.py --ann annotation.v1/annotation --frames frames \
+  $PY -I scripts/data/report_example_grid.py --ann annotation.v1/annotation --frames frames \
       --out report/latex/figures/fig_examples_wide.png
 
 Same scenes as results/example_grid.png, but the returning-place row shows 2 + 2 shots (not 3 + 3) so every tile has the same size and

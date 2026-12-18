@@ -3,7 +3,7 @@
 plus one image per category with up to 3 example pairs.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/error_report.py --dir results/error_analysis --frames frames \
+  $PY -I scripts/analysis/error_report.py --dir results/error_analysis --frames frames \
       --out results/error_analysis.md [--readings results/error_analysis/readings.md]
 
 Inputs in --dir: sample.csv (error_sample.py) and categories.csv (item,category), filled by looking at the sheets.

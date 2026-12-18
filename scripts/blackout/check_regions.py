@@ -10,7 +10,7 @@
      is written for a by-eye check; the counts from looking go into the readings file.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/blackout/check_regions.py --root . --out results/region_check.md \
+  $PY -I scripts/blackout/check_regions.py --root . --out results/region_check.md \
       [--readings results/region_check_readings.md]
 """
 import argparse

@@ -70,7 +70,7 @@ an optional provided place feature.
 | Near-black middle keyframes | 3.77% (148 movies start on a black shot 0), dropped from pairs |
 | Surprises | 52 movies have a scene over 200 shots (max 783). Boxes exist on all 3 keyframes per shot. |
 
-Audit tables: `results/data_audit.md`, `data/audit_movies.csv`. Example frames: `results/example_grid.png`.
+Audit tables: `results/data_audit.md`, `data/audit_movies.csv`. Example frames are not in the repository (MovieNet license).
 
 ### Pairs (`data/pairs.csv`, 180,578 rows)
 
@@ -317,8 +317,8 @@ Not in git (ignored, see `.gitignore`): `report/` (written report), `archives/` 
 | Further analysis (section 6) | `further_a1.md` to `further_d3.md`, readings inside each file; DINOv3 reruns in `task14/v3/task13/`, D3 for more families in `task14/further_d3_*.md` and `task14/v3/d3/` |
 | Person blackout | `blackout.md` (task 8), `blackout_b.md` (area-matched, largest, keep), `blackout_q.md` (Qwen); DINOv3 in `task14/v3/blackout_v3.md` |
 | Baselines and tuning | `baselines.csv`, `vlm_baseline.csv`, `tuning_dino.csv`, `tuning_fallbacks_dino*.csv`, `task6_*summary.csv` |
-| Data audit and example images | `data_audit.md`, `example_grid.png`, `pairs_grid_*.png` |
-| Human labeling sheets and scores | `human_check/sheet_a.html`, `sheet_b.html`, `human_check/scores.md` |
+| Data audit | `data_audit.md` |
+| Human check scores and labels | `human_check/scores.md`, `human_check/labels_a.csv`, `labels_b.csv` |
 | Retrieval | `retrieval.md`, `retrieval_scene.md`, `retrieval_failures/`; DINOv3 in `task14/v3/retrieval_v3.md` |
 | Error analysis | `error_analysis.md`, `error_analysis/recheck/scores.md`, `false_same_color.md` |
 | Task 11 follow-ups | `task11.md` (tables with readings), `learning_curve.csv`, `task11/eval_*.csv` |
@@ -330,7 +330,7 @@ Not in git (ignored, see `.gitignore`): `report/` (written report), `archives/` 
 
 ### Prediction files
 
-The raw prediction CSVs (about 1.8 GB) are gitignored. They live as zstd tarballs in the private GitHub release `preds-archive`.
+The raw prediction CSVs (about 1.8 GB) are gitignored. They live as zstd tarballs in the `preds-archive` release of this repository, which is public (the scores are derived from MovieNet annotations; the frames themselves are not included).
 `scripts/pipelines/pack_preds.sh` rebuilds and uploads only the groups whose content changed (`status` shows which). On a fresh clone run
 `scripts/pipelines/pack_preds.sh unpack` (needs the `gh` CLI logged in with access to the repo).
 

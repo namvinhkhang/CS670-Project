@@ -2,7 +2,7 @@
 """Unit-style checks for the task 12 write-up inputs. Exits non-zero on the first failure.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/check_task12.py --root . --report report/report.md
+  $PY -I scripts/reporting/check_task12.py --root . --report report/report.md
 
 1. helpers: make_figures.cell finds exactly one row, proposal_numbers.tbl and ci format as intended.
 2. proposal_numbers.md is reproducible (regenerated to a temp file, byte-identical).

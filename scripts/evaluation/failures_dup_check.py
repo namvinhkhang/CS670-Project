@@ -2,7 +2,7 @@
 """Floor on label noise among retrieval failures, without a human: how many wrong top-1 shots are near-identical to the anchor by color?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/evaluation/failures_dup_check.py --failures results/retrieval_failures/failures.csv \
+  $PY -I scripts/evaluation/failures_dup_check.py --failures results/retrieval_failures/failures.csv \
       --pool data/retrieval_shots.csv --frames frames --out results/retrieval_failures/dup_check.md [--method mlp_dino_clip_fb --seed 0]
 
 For every hit@1 failure of retrieval_failures.py: HSV histogram intersection (same 8x4x4 bins and 64x36 resize as pair_hist.py) between the

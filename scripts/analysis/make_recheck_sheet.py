@@ -2,7 +2,7 @@
 """Blind recheck sheet for the task 10 error analysis: the 50 sampled errors of qwen_fb mixed with correct control pairs.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/make_recheck_sheet.py --pairs data/pairs.csv --frames frames \
+  $PY -I scripts/analysis/make_recheck_sheet.py --pairs data/pairs.csv --frames frames \
       --sample results/error_analysis/sample.csv --model "results/preds_qwen_fb_?.csv" --out-dir results/error_analysis/recheck
 
 Why: the first sheets (`sheet_*.jpg`) print the truth in the header and the categories were set by one rater who knew it. Here the rater sees only

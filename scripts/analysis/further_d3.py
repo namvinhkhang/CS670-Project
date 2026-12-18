@@ -2,7 +2,7 @@
 """Task 13 D3: which region type carries the same-scene signal? Black out people, structure, nature or objects (SegFormer ADE20K regions).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_d3.py --root . --out results/further_d3.md \
+  $PY -I scripts/analysis/further_d3.py --root . --out results/further_d3.md \
       [--readings results/further_d3_readings.md]
 
 Inputs from `scripts/pipelines/run_further_analysis.sh seg d3x d3`: region maps data/regions/<movie>.npz (segment_regions.py) and DINO `_fb` scores in

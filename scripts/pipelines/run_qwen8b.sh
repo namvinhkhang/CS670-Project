@@ -14,7 +14,7 @@
 #   report   val and test tables -> results/qwen8b/qwen8b.md (the cells NOTES and the README quote)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PY=/home/jerry/miniconda3/envs/movienet/bin/python
+PY=$HOME/miniconda3/envs/movienet/bin/python
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 OUT=results/qwen8b
 mkdir -p "$OUT"
@@ -25,7 +25,7 @@ MARGIN=0.005
 
 extract() {  # extract <split>: own int8 8B, 0.7 cap (pilot: 12.1 GiB card total)
   echo "=== extract $1: $(date)"
-  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model qwen --model-path /home/jerry/models/Qwen3-VL-Embedding-8B \
+  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model qwen --model-path $HOME/models/Qwen3-VL-Embedding-8B \
     --int8-group 32 --batch-size 32 --vram-frac 0.7 --out-dir features/qwen8b --splits "$1" 2>&1 | grep --line-buffered -v -i "warn\|Loading weights\|output = func"
 }
 passed() { grep -q '^PASS' "$OUT/decision.txt" 2>/dev/null || { echo "the val rule has not passed ($OUT/decision.txt): no test step"; exit 1; }; }

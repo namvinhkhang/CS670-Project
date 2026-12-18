@@ -10,11 +10,11 @@
 #   alltrain              link val/test caches, `_fb --pool-shots` (needs the raised cap, pilot with ALLTRAIN_SEEDS=0 first)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PY=/home/jerry/miniconda3/envs/movienet/bin/python
+PY=$HOME/miniconda3/envs/movienet/bin/python
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 OUT=results/qwen8b/t16
 mkdir -p "$OUT"
-MP=/home/jerry/models/Qwen3-VL-Embedding-8B
+MP=$HOME/models/Qwen3-VL-Embedding-8B
 X8=(--model qwen --model-path "$MP" --int8-group 32 --batch-size 32 --vram-frac 0.7)
 declare -A SETTING=([plain]="--epochs 20" [fb]="--epochs 100 --noise 0.5 --fresh-pairs")
 

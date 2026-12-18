@@ -31,10 +31,10 @@ train_on() {  # train_on <features root> <name> <setting> <extra trainer args> <
   # shellcheck disable=SC2086
   "$PY" -I scripts/models/train_pair_mlp.py "${COMMON[@]}" ${SETTING[$setting]} $extra --features-root "$root" --features "$@" --name "$name"
 }
-extract() {  # extract <model> <model dir under /home/jerry/models> <out dir> <extra extract_features args...>
+extract() {  # extract <model> <model dir under $HOME/models> <out dir> <extra extract_features args...>
   local model=$1 mdir=$2 out=$3; shift 3
   echo "=== extract $model -> $out ($*): $(date)"
-  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model "$model" --model-path "/home/jerry/models/$mdir" \
+  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model "$model" --model-path "$HOME/models/$mdir" \
     --out-dir "$out" "$@" 2>&1 | grep -v -i "warn\|Loading weights"
   "$PY" -I scripts/features/check_features.py --features-dir "$out" --pairs data/pairs.csv --all | tail -2
 }
@@ -69,7 +69,7 @@ d3_report() {  # d3_report <name> <label>
 vlm() {  # vlm <keyframe>: the 4B at the raised cap (13.0 GB total VRAM measured on 2026-12-03; no other GPU job beside it)
   echo "=== vlm4b keyframe $1: $(date)"
   "$PY" -I scripts/models/vlm_baseline.py score --pairs data/pairs.csv --subsample data/vlm_subsample.csv --frames frames \
-    --model /home/jerry/models/Qwen3-VL-4B-Instruct --vram-frac 0.75 --keyframe "$1" --scores "$OUT/vlm4b_scores_kf$1.csv" \
+    --model $HOME/models/Qwen3-VL-4B-Instruct --vram-frac 0.75 --keyframe "$1" --scores "$OUT/vlm4b_scores_kf$1.csv" \
     2>&1 | grep -v -i "warn\|Loading weights"
 }
 

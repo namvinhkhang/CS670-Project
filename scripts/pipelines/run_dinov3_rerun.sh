@@ -21,7 +21,7 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 STEPS=("$@")
 has() { [[ " ${STEPS[*]} " == *" $1 "* ]]; }
 V3=results/task14/v3
-MP=/home/jerry/models/dinov3-vitb16
+MP=$HOME/models/dinov3-vitb16
 declare -A SETTING=([plain]="--epochs 20" [fb]="--epochs 100 --noise 0.5 --fresh-pairs" [fbc]="--epochs 100 --noise 0.5 --fresh-pairs --center")
 
 train() {  # train <out dir> <features root> <name> <setting> <extra args, one string> <families...>  (skipped when the last seed exists)

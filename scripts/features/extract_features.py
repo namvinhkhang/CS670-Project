@@ -3,7 +3,7 @@
 
 Usage:
   HF_HUB_OFFLINE=1 python3 -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames \
-      --model dino --model-path /home/jerry/models/dino-vitb16 --out-dir features/dino [--limit 5] [--batch-size 128]
+      --model dino --model-path $HOME/models/dino-vitb16 --out-dir features/dino [--limit 5] [--batch-size 128]
 
 Models and what is saved (raw, NOT normalized: L2-normalize at use time, `f / np.linalg.norm(f, axis=1, keepdims=True)`):
   dino  ViT-B/16, CLS token of the last layer (768-d). The HF processor resizes the whole frame to 224x224 (no crop).

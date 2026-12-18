@@ -2,7 +2,7 @@
 """Self-check of the logic every reported number depends on. Exits non-zero on the first failure.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/evaluation/selfcheck.py --pairs data/pairs.csv --features-root features \
+  $PY -I scripts/evaluation/selfcheck.py --pairs data/pairs.csv --features-root features \
       --results results
 
 1. val_cutoff and bal_acc on a tiny hand-made case.

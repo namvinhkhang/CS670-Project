@@ -2,7 +2,7 @@
 """Task 13 A2: which input channel does the MLP use, the product f(a)*f(b) or the absolute difference |f(a)-f(b)|?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_a2.py --root . --out results/further_a2.md \
+  $PY -I scripts/analysis/further_a2.py --root . --out results/further_a2.md \
       [--readings results/further_a2_readings.md]
 
 Runs from `scripts/pipelines/run_further_analysis.sh a2` (train_pair_mlp.py --channels product|diff, frozen hyperparameters, 5 seeds, standardized as

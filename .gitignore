@@ -87,3 +87,11 @@ results/qwen8b_pilot/*.npy
 /results/task14/v3/eval/readings_*.md
 /results/task14/v3/retrieval_v3_vs_v1.md
 /results/task14/v3/task13/further_c1_vlm4b*.md
+
+# MovieNet keyframes and anything built from them: the license restricts redistribution, so labeling sheets,
+# contact sheets and example grids stay local (a few frames inside the poster figures are kept on purpose)
+*.jpg
+/results/example_grid.png
+/results/pairs_grid_*.png
+/results/blackout_examples.png
+/results/**/sheet*.html

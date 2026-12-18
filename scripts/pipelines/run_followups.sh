@@ -33,7 +33,7 @@ train() {
 if has clip; then
   echo "=== extract clip_full: $(date)"
   "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model clip_full \
-    --model-path /home/jerry/models/clip-vit-base-patch16 --out-dir features/clip_full 2>&1 | grep -v -i "warn\|Loading weights"
+    --model-path $HOME/models/clip-vit-base-patch16 --out-dir features/clip_full 2>&1 | grep -v -i "warn\|Loading weights"
   "$PY" -I scripts/features/check_features.py --features-dir features/clip_full --pairs data/pairs.csv --all | tail -3
   "$PY" -I scripts/models/make_baseline_preds.py --pairs data/pairs.csv --hist data/pair_hist.csv --features-root features \
     --cos-families clip clip_full --out-dir "$OUT"
@@ -98,7 +98,7 @@ extract_variant() {  # extract_variant <family> <out root> <extra extract_featur
   local fam=$1 root=$2; shift 2
   echo "=== extract $fam -> $root ($*): $(date)"
   "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model "$fam" \
-    --model-path "/home/jerry/models/$([ "$fam" = dino ] && echo dino-vitb16 || echo clip-vit-base-patch16)" --out-dir "$root/$fam" "$@" \
+    --model-path "$HOME/models/$([ "$fam" = dino ] && echo dino-vitb16 || echo clip-vit-base-patch16)" --out-dir "$root/$fam" "$@" \
     2>&1 | grep -v -i "warn\|Loading weights"
 }
 # eval_variant <tag> <ref spec> <name=spec>...: evaluate.py on test, paired differences against the ref (img_1, full resolution)
@@ -172,15 +172,15 @@ alltrain_fam() {  # alltrain_fam <family> <model path> <batch size>
 }
 POOL=(--pool-shots data/train_shots.csv)  # passed after the families: argparse ends the --features list at the next option
 if has alltrain; then
-  alltrain_fam dino /home/jerry/models/dino-vitb16 128
-  alltrain_fam clip /home/jerry/models/clip-vit-base-patch16 128
+  alltrain_fam dino $HOME/models/dino-vitb16 128
+  alltrain_fam clip $HOME/models/clip-vit-base-patch16 128
   train_on features_alltrain dino_fb_all fb dino "${POOL[@]}"
   train_on features_alltrain dino_clip_fb_all fb dino clip "${POOL[@]}"
   eval_variant alltrain_dino_fb "results/preds_dino_fb_?.csv" "all=$OUT/preds_dino_fb_all_?.csv"
   eval_variant alltrain_dino_clip_fb "results/preds_dino_clip_fb_?.csv" "all=$OUT/preds_dino_clip_fb_all_?.csv"
 fi
 if has alltrain_qwen; then
-  alltrain_fam qwen /home/jerry/models/Qwen3-VL-Embedding-2B 32
+  alltrain_fam qwen $HOME/models/Qwen3-VL-Embedding-2B 32
   train_on features_alltrain qwen_fb_all fb qwen "${POOL[@]}"
   eval_variant alltrain_qwen_fb "results/preds_qwen_fb_?.csv" "all=$OUT/preds_qwen_fb_all_?.csv"
 fi
@@ -189,7 +189,7 @@ fi
 # call each). kf_qwen: mean of the three Qwen keyframes (features_kf3/qwen), MLPs plain and _fb, paired test comparisons against img_1.
 qwen_keyframe() {  # qwen_keyframe <0|2>
   echo "=== extract qwen -> features_kf$1 (--keyframe $1): $(date)"
-  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model qwen --model-path /home/jerry/models/Qwen3-VL-Embedding-2B \
+  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model qwen --model-path $HOME/models/Qwen3-VL-Embedding-2B \
     --out-dir "features_kf$1/qwen" --batch-size 32 --keyframe "$1" 2>&1 | grep -v -i "warn\|Loading weights\|output = func"
 }
 if has kf_qwen0; then qwen_keyframe 0; fi

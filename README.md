@@ -123,7 +123,7 @@ The whole write-up, with every table and the reasoning behind each choice, is in
 └── poster/                  poster panels, print-size figures, speaker notes
 ```
 
-Not in git: the MovieNet frames and annotations (hundreds of GB, restricted), the cached features, the raw prediction CSVs (about 1.8 GB, kept as release tarballs), logs and the written report.
+Not in git: the MovieNet frames and annotations (hundreds of GB, restricted), the cached features, the raw prediction CSVs (about 1.8 GB, public tarballs in the `preds-archive` release), logs and the written report.
 
 ## Setup
 
@@ -136,7 +136,7 @@ pip install -r requirements.txt
 python -I -c "import torch; print(torch.__version__)"      # expect 2.11.0+rocm7.13.0
 ```
 
-Models are loaded from local folders with `HF_HUB_OFFLINE=1` (the shell drivers read `MODELS`, default `/home/jerry/models`): `facebook/dino-vitb16`, DINOv3 ViT-B/16,
+Models are loaded from local folders with `HF_HUB_OFFLINE=1` (the shell drivers read `MODELS`, default `$HOME/models`): `facebook/dino-vitb16`, DINOv3 ViT-B/16,
 `openai/clip-vit-base-patch16`, Qwen3-VL-2B and 4B-Instruct, Qwen3-VL-Embedding-2B and 8B, a torchvision Faster R-CNN and SegFormer-B2. Download them once from Hugging Face, then point `MODELS` at the folder.
 Always call the project interpreter by full path (`.../envs/movienet/bin/python -I ...`); a different system Python with its own ROCm froze the machine twice.
 
@@ -162,7 +162,7 @@ $PY -I scripts/models/train_pair_mlp.py --pairs data/pairs.csv --features-root f
 
 # 4. Evaluate against baselines on identical pairs, bootstrap over movies
 $PY -I scripts/evaluation/evaluate.py --pairs data/pairs.csv --hist data/pair_hist.csv --slices data/pair_slices.csv \
-    --models "dinov3_clip=results/preds_dinov3_clip_fb_?.csv" results/preds_base_hist.csv --split val --boot 100 --out /tmp/eval.csv
+    --models "dinov3_clip=results/preds_dinov3_clip_fb_?.csv" results/preds_base_hist.csv --split val --boot 100 --out results/eval_example.csv
 ```
 
 The later experiments each have a driver in `scripts/pipelines/` (blackout, retrieval, follow-ups, DINOv3 rerun, the 8B), listed with what they run in `scripts/README.md`.

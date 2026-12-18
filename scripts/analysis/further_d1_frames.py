@@ -3,7 +3,7 @@
 contrast and saturation. Inputs for further_d1.py (background against people color) and further_b2.py (black and white movies).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_d1_frames.py --pairs data/pairs.csv --frames frames \
+  $PY -I scripts/analysis/further_d1_frames.py --pairs data/pairs.csv --frames frames \
       --boxes data/boxes --out-dir data/shot_stats [--splits val test] [--workers 12]
 
 Shots: every shot of the main pairs of the given splits (img_1). One npz per movie, skipped if present (resumable). Frames are resized to

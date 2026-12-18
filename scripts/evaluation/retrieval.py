@@ -2,7 +2,7 @@
 """Task 9, retrieval version: for an anchor shot, rank every other labeled shot of its movie and check where its scene mates land.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/evaluation/retrieval.py --pool data/retrieval_shots.csv --pool-features features_pool \
+  $PY -I scripts/evaluation/retrieval.py --pool data/retrieval_shots.csv --pool-features features_pool \
       --models-dir results/task9 --out-csv results/retrieval.csv --out-md results/retrieval.md [--anchors-per-movie 100 --boot 1000 --seed 0]
 
 Setup (fixed before looking at any result): movies = the test movies of the pool file. Anchors = shots of scenes with at least 2 shots, at

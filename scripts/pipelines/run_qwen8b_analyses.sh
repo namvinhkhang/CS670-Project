@@ -9,7 +9,7 @@
 # Trainer jobs keep the default 50% cap (the 8B `_fb` runs fit it); steps that need more pass --vram-frac and are piloted first.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PY=/home/jerry/miniconda3/envs/movienet/bin/python
+PY=$HOME/miniconda3/envs/movienet/bin/python
 OUT=results/qwen8b/t16
 mkdir -p "$OUT"
 COMMON=(--pairs data/pairs.csv --features-root features --features qwen8b --seeds 0 1 2 3 4 --out-dir "$OUT")

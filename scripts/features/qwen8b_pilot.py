@@ -195,7 +195,7 @@ def main() -> None:
     ap.add_argument("mode", choices=["ref", "int8", "gguf", "compare"])
     ap.add_argument("--pairs", default="data/pairs.csv")
     ap.add_argument("--frames", default="frames")
-    ap.add_argument("--model-path", default="/home/jerry/models/Qwen3-VL-Embedding-8B")
+    ap.add_argument("--model-path", default=str(Path.home() / "models" / "Qwen3-VL-Embedding-8B"))
     ap.add_argument("--out-dir", default="results/qwen8b_pilot")
     ap.add_argument("--n-pairs", type=int, default=256)
     ap.add_argument("--seed", type=int, default=0)

@@ -2,7 +2,7 @@
 """Task 13 D3: semantic region maps for every shot keyframe (img_1 of the shots in pairs.csv), grouped into four region types.
 
 Usage (GPU, offline after the first download):
-  MIOPEN_FIND_MODE=FAST /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/blackout/segment_regions.py --pairs data/pairs.csv --frames frames \
+  MIOPEN_FIND_MODE=FAST $PY -I scripts/blackout/segment_regions.py --pairs data/pairs.csv --frames frames \
       --model nvidia/segformer-b2-finetuned-ade-512-512 --out-dir data/regions [--limit 2 --device cpu]
 
 SegFormer-B2 trained on ADE20K (150 classes) at a fixed 320x512 input (keeps the frame's aspect ratio of about 1.65; one input shape, so

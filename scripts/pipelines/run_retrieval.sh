@@ -22,7 +22,7 @@ if has pool; then
 fi
 
 if has extract; then
-  declare -A PATHS=([dino]=/home/jerry/models/dino-vitb16 [clip]=/home/jerry/models/clip-vit-base-patch16 [qwen]=/home/jerry/models/Qwen3-VL-Embedding-2B)
+  declare -A PATHS=([dino]=$HOME/models/dino-vitb16 [clip]=$HOME/models/clip-vit-base-patch16 [qwen]=$HOME/models/Qwen3-VL-Embedding-2B)
   declare -A BS=([dino]=128 [clip]=128 [qwen]=32)
   for fam in dino clip qwen; do
     echo "=== extract $fam: $(date)"

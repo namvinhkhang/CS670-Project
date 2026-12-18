@@ -2,7 +2,7 @@
 """Checks for the task 13 write-ups: every number quoted in prose must come from a generated table. Exits non-zero on failure.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/check_task13.py --root .
+  $PY -I scripts/reporting/check_task13.py --root .
 
 1. The readings of each `results/further_<id>.md` (the `## Readings` section inside it, or a sibling `further_<id>_readings.md` when one exists):
    every number with 3 or 4 decimals appears in the tables of `further_<id>.md` (its own readings section removed, so a reading cannot be

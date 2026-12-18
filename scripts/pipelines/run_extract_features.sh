@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 PY="${PY:-$HOME/miniconda3/envs/movienet/bin/python}"
-MODELS="${MODELS:-/home/jerry/models}"
+MODELS="${MODELS:-$HOME/models}"
 BATCH_QWEN="${BATCH_QWEN:-32}"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1  # models are local, never download
 mkdir -p features

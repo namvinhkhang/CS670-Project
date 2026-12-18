@@ -2,7 +2,7 @@
 """Task 13 B3: same place or same people but a different scene. Do shared place tags or shared characters make negatives look alike?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_b3.py --root . --out results/further_b3.md \
+  $PY -I scripts/analysis/further_b3.py --root . --out results/further_b3.md \
       [--readings results/further_b3_readings.md]
 
 Two pair cues from the MovieNet annotations (no frames read), on test main pairs:

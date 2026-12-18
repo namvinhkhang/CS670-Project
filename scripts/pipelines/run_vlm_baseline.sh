@@ -10,7 +10,7 @@ if [ -f data/vlm_subsample.csv ] && [ "$(wc -l < data/vlm_subsample.csv)" -le 25
   mv data/vlm_subsample.csv data/vlm_subsample_2k.csv; mv results/vlm_baseline.csv results/vlm_baseline_2k.csv
 fi
 {
-  "$PY" -I scripts/models/vlm_baseline.py score --pairs data/pairs.csv --frames frames --model /home/jerry/models/Qwen3-VL-2B-Instruct \
+  "$PY" -I scripts/models/vlm_baseline.py score --pairs data/pairs.csv --frames frames --model $HOME/models/Qwen3-VL-2B-Instruct \
       --subsample data/vlm_subsample.csv --scores results/vlm_scores.csv --n-test 0 --n-val 4000 2>&1 | grep -v -i "warn\|Loading weights"
   "$PY" -I scripts/models/vlm_baseline.py eval --pairs data/pairs.csv --hist data/pair_hist.csv --features-root features \
       --subsample data/vlm_subsample.csv --scores results/vlm_scores.csv --baselines results/baselines.csv --out results/vlm_baseline.csv

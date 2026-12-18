@@ -2,7 +2,7 @@
 """Task 13 C2 follow-up: model accuracy on the human-check items where the two annotators agree against where they differ.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_c2.py --root . --out results/further_c2.md
+  $PY -I scripts/analysis/further_c2.py --root . --out results/further_c2.md
 
 Items from task 10 (`results/human_check/`: key.csv, labels_a.csv, labels_b.csv; answers same / different / can't tell). Groups among the
 items both annotators answered same or different: `agree, both right`, `agree, both wrong` (both against the label), `disagree`.

@@ -2,7 +2,7 @@
 """Sample wrong test predictions of one model and render contact sheets for reading them by eye (task 10).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/error_sample.py --pairs data/pairs.csv --frames frames \
+  $PY -I scripts/analysis/error_sample.py --pairs data/pairs.csv --frames frames \
       --slices data/pair_slices_det.csv --model "results/preds_qwen_fb_?.csv" --out-dir results/error_analysis [--n 50 --per-movie 3 --seed 0]
 
 Model = mean logit over the seed files, cutoff = max balanced accuracy on VAL main pairs (the evaluate.py rule).

@@ -2,7 +2,7 @@
 """Task 13 G2: blind human review of retrieval top-1 shots, with controls.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/make_retrieval_review.py --failures results/retrieval_failures/failures.csv \
+  $PY -I scripts/analysis/make_retrieval_review.py --failures results/retrieval_failures/failures.csv \
       --pool data/retrieval_shots.csv --exclude results/retrieval_failures/sample_first.csv --frames frames --out-dir results/retrieval_review
 
 Why: the task 9 review showed only hit@1 failures, with the truth on the sheet, so its `same` share (19 of 40) has no reference: a lenient

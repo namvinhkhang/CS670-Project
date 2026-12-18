@@ -2,7 +2,7 @@
 """Assemble the poster panels (poster/panels/*.md) and figures into a 36x24 in landscape draft and print it with headless Chromium.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/build_poster.py --poster poster [--chromium /usr/bin/chromium]
+  $PY -I scripts/reporting/build_poster.py --poster poster [--chromium chromium]
 
 Writes poster/poster_draft.html, poster_draft.pdf (vector text, 300 dpi figures) and poster_preview.png (96 dpi) and prints the word count.
 The draft checks that the text and the figures fit one 36x24 page at the README font sizes: every figure is placed at its native print
@@ -91,7 +91,7 @@ def md_to_html(text: str, poster: Path, words: list[str]) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--poster", required=True, type=Path)
-    ap.add_argument("--chromium", default="/usr/bin/chromium")
+    ap.add_argument("--chromium", default="chromium")
     a = ap.parse_args()
     words: list[str] = []
     part = {}

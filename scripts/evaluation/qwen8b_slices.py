@@ -2,7 +2,7 @@
 """Task 16 item 1: slice tables for the 8B `_fb` from results/qwen8b/eval_test_ref8b.csv (evaluate.py output, no new computation).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/evaluation/qwen8b_slices.py --eval results/qwen8b/eval_test_ref8b.csv --out results/qwen8b/slices_8b.md
+  $PY -I scripts/evaluation/qwen8b_slices.py --eval results/qwen8b/eval_test_ref8b.csv --out results/qwen8b/slices_8b.md
 
 One table per slice group with the 8B `_fb`, DINOv3+CLIP `_fb` and the VLM 4B (value [95% CI, movies resampled]), then the paired differences
 (model minus 8B `_fb`, identical pairs). Slice cells use detector boxes (pair_slices_det.csv), 1,000 to 2,000 pairs per cell: differences inside

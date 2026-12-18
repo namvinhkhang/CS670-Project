@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # llama.cpp for the Qwen3-VL-Embedding-8B GGUF pilot (compare with the own int8 version in scripts/features/qwen8b_pilot.py).
 #
-# Vulkan backend, NOT HIP: a HIP build links the system ROCm under /opt/rocm, the stack suspected in the 2026-11-28 freeze
+# Vulkan backend, NOT HIP: a HIP build links the system-wide ROCm install, the stack suspected in the 2026-11-28 freeze
 # (see CLAUDE.md, Environment). Vulkan uses the Mesa RADV driver and never touches libhsa.
 #
 # Usage:
-#   scripts/features/install_llamacpp.sh build      # clone the pinned tag into ~/opt/llama.cpp and build llama-server (no sudo)
-#   scripts/features/install_llamacpp.sh download   # Q8_0 GGUF (7.5 GiB) + f16 vision projector (1.08 GiB) into ~/models/
+#   scripts/features/install_llamacpp.sh build      # clone the pinned tag into $LLAMA_DIR (default $HOME/opt/llama.cpp) and build llama-server (no sudo)
+#   scripts/features/install_llamacpp.sh download   # Q8_0 GGUF (7.5 GiB) + f16 vision projector (1.08 GiB) into $GGUF_DIR (default $HOME/models/Qwen3-VL-Embedding-8B-GGUF)
 #   scripts/features/install_llamacpp.sh serve      # start the embedding server on 127.0.0.1:8080 (foreground, Ctrl-C to stop)
 # Then, in a second terminal (only while no PyTorch GPU job runs):
-#   HF_HUB_OFFLINE=1 /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/features/qwen8b_pilot.py gguf
-#   /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/features/qwen8b_pilot.py compare
+#   HF_HUB_OFFLINE=1 $HOME/miniconda3/envs/movienet/bin/python -I scripts/features/qwen8b_pilot.py gguf
+#   $HOME/miniconda3/envs/movienet/bin/python -I scripts/features/qwen8b_pilot.py compare
 # Watch VRAM while it serves: watch -n 2 rocm-smi --showmeminfo vram   (expect about 10 to 11 GiB in total, stop if near 14)
 set -euo pipefail
 
@@ -20,7 +20,7 @@ GGUF_DIR=${GGUF_DIR:-$HOME/models/Qwen3-VL-Embedding-8B-GGUF}
 REPO=gorse-io/Qwen3-VL-Embedding-8B-GGUF
 MODEL=Qwen3-VL-Embedding-8B-Q8_0.gguf
 MMPROJ=mmproj-Qwen3-VL-Embedding-8B-F16.gguf
-HF=/home/jerry/miniconda3/envs/movienet/bin/hf
+HF=$HOME/miniconda3/envs/movienet/bin/hf
 
 build() {
   local missing=()

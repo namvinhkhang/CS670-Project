@@ -3,7 +3,7 @@
 
 Usage:
   python3 -I scripts/blackout/detect_people.py --pairs data/pairs.csv --frames frames \
-      --weights /home/jerry/models/fasterrcnn/fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth --out-dir data/boxes \
+      --weights $HOME/models/fasterrcnn/fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth --out-dir data/boxes \
       [--min-size 480 --batch-size 16 --score 0.3 --limit 5 --movies tt0047396 ...]
 
 Per movie `<out-dir>/<imdb_id>.npz`: `shots` int32 [n] (sorted shot ids, the same set extract_features.py uses), `offsets`

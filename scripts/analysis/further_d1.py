@@ -2,7 +2,7 @@
 """Task 13 D1: is the background signal just color? Background against people color, and costume and lighting cues on the errors.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_d1.py --root . --stats data/shot_stats --out results/further_d1.md \
+  $PY -I scripts/analysis/further_d1.py --root . --stats data/shot_stats --out results/further_d1.md \
       [--readings results/further_d1_readings.md]
 
 Pair cues from further_d1_frames.py (128x72 frames, 8x4x4 HSV bins, detector person boxes with score >= 0.5):

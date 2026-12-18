@@ -7,7 +7,7 @@
 #   pack     rebuild archives/<group>.tar.zst for every group whose files changed (content hash, not mtime)
 #   upload   push changed tarballs to release $TAG (created on first use), replacing the old asset
 #   unpack   download all assets of the release into archives/ and extract them (restores a fresh clone)
-# archives/ is gitignored (local only): MANIFEST.txt holds one content hash per group, the tarballs are mirrored in the private release.
+# archives/ is gitignored (local only): MANIFEST.txt holds one content hash per group, the tarballs are mirrored in the public `preds-archive` release.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=archives

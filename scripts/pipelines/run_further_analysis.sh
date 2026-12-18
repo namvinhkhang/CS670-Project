@@ -47,7 +47,7 @@ if has gray; then
   for fam in dino clip_full; do
     echo "=== extract $fam gray: $(date)"
     "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model "$fam" \
-      --model-path "/home/jerry/models/$([ "$fam" = dino ] && echo dino-vitb16 || echo clip-vit-base-patch16)" \
+      --model-path "$HOME/models/$([ "$fam" = dino ] && echo dino-vitb16 || echo clip-vit-base-patch16)" \
       --out-dir "features_gray/$fam" --gray 2>&1 | grep -v -i "warn\|Loading weights"
     "$PY" -I scripts/features/check_features.py --features-dir "features_gray/$fam" --pairs data/pairs.csv --all | tail -3
   done
@@ -65,7 +65,7 @@ fi
 D3_GROUPS=(person structure nature objects)
 if has seg; then
   echo "=== segment: $(date)"
-  MIOPEN_FIND_MODE=FAST "$PY" -I scripts/blackout/segment_regions.py --pairs data/pairs.csv --frames frames --model /home/jerry/models/segformer-b2-ade \
+  MIOPEN_FIND_MODE=FAST "$PY" -I scripts/blackout/segment_regions.py --pairs data/pairs.csv --frames frames --model $HOME/models/segformer-b2-ade \
     --out-dir data/regions 2>&1 | grep -v -i "warn\|Loading weights"
 fi
 
@@ -73,7 +73,7 @@ if has d3x; then
   for g in "${D3_GROUPS[@]}"; do
     for shift in "" _shift; do
       echo "=== extract dino seg_$g$shift: $(date)"
-      "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model dino --model-path /home/jerry/models/dino-vitb16 \
+      "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model dino --model-path $HOME/models/dino-vitb16 \
         --out-dir "features_seg_$g$shift/dino" --mask-regions data/regions --region "$g" ${shift:+--region-shift} 2>&1 | grep -v -i "warn\|Loading weights"
       "$PY" -I scripts/features/check_features.py --features-dir "features_seg_$g$shift/dino" --pairs data/pairs.csv --all | tail -2
     done

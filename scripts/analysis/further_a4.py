@@ -2,7 +2,7 @@
 """Task 13 A4: why is CLIP weaker than DINO without training? Separation of same-scene and different-scene cosine per family and tier.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_a4.py --root . --out results/further_a4.md \
+  $PY -I scripts/analysis/further_a4.py --root . --out results/further_a4.md \
       [--readings results/further_a4_readings.md]
 
 Test pairs. Per untrained score (cosine of DINO, CLIP with its center crop, CLIP on the full frame, Qwen embedding, place; histogram

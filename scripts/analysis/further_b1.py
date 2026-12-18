@@ -2,7 +2,7 @@
 """Task 13 B1: is part of the error a cross-movie scale problem (one cutoff and one score scale for all movies)?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_b1.py --root . --out results/further_b1.md \
+  $PY -I scripts/analysis/further_b1.py --root . --out results/further_b1.md \
       [--readings results/further_b1_readings.md]
 
 Per model, on test main pairs (64 movies):

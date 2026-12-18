@@ -2,7 +2,7 @@
 """Is the model's false-same error a color lure? Color histogram similarity of the model's errors against its correct calls (test, main pairs).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/evaluation/false_same_color.py --pairs data/pairs.csv --hist data/pair_hist.csv \
+  $PY -I scripts/evaluation/false_same_color.py --pairs data/pairs.csv --hist data/pair_hist.csv \
       --models "qwen_fb=results/preds_qwen_fb_?.csv" "vlm=results/preds_base_vlm.csv" ... --recheck-dir results/error_analysis/recheck --readings results/false_same_color_readings.md \
       --out results/false_same_color.md
 

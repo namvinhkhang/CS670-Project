@@ -18,7 +18,7 @@ STEPS=("$@")
 has() { [[ " ${STEPS[*]} " == *" $1 "* ]]; }
 OUT=results/task8
 mkdir -p "$OUT"
-declare -A PATHS=([dino]=/home/jerry/models/dino-vitb16 [clip]=/home/jerry/models/clip-vit-base-patch16)
+declare -A PATHS=([dino]=$HOME/models/dino-vitb16 [clip]=$HOME/models/clip-vit-base-patch16)
 
 if has extract; then
   for mode in person random; do

@@ -56,24 +56,6 @@ The first pass above was one rater who knew the truth. A blind recheck (`results
   The errors sit where place and scene come apart, and a person judging by place fails there too. Errors plus controls, so a mechanism, not a rate.
 - Color lure on all test errors (`results/false_same_color.md`, `scripts/evaluation/false_same_color.py`): false-same errors have somewhat higher histogram similarity than correct negatives (AUC 0.645 [0.627, 0.665] neighbor, 0.606 [0.585, 0.629] far), and the histogram baseline gets 0.507 (neighbor) and 0.631 (far) of them right. Of the 20 sampled false-same errors the rater called different places, 6 are above the histogram cutoff (median color similarity 0.310). Color explains part of the false-same errors, not most. Across all 17 models the lure is weakest for CLIP and Qwen (neighbor 0.623 to 0.645) and strongest for DINO and DINO cosine (0.704 to 0.717); see `results/false_same_color.md`.
 
-## Examples (first pass categories and item numbers)
+## Examples
 
-### close_up (items 36, 13, 37)
-
-![close_up](error_analysis/examples_close_up.jpg)
-
-### returning_place (items 10, 7, 9)
-
-![returning_place](error_analysis/examples_returning_place.jpg)
-
-### label_doubt (items 18, 1, 2)
-
-![label_doubt](error_analysis/examples_label_doubt.jpg)
-
-### unrelated_in_scene (items 31, 24, 20)
-
-![unrelated_in_scene](error_analysis/examples_unrelated_in_scene.jpg)
-
-### true_miss (items 3, 15, 39)
-
-![true_miss](error_analysis/examples_true_miss.jpg)
+The example frames (contact sheets of MovieNet keyframes) are not part of the repository.

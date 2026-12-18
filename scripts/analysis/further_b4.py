@@ -2,7 +2,7 @@
 """Task 13 B4: are the features color-bound? DINO and CLIP (full frame) on grayscale frames against color frames.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_b4.py --root . --out results/further_b4.md \
+  $PY -I scripts/analysis/further_b4.py --root . --out results/further_b4.md \
       [--readings results/further_b4_readings.md]
 
 Inputs from `scripts/pipelines/run_further_analysis.sh gray b4`: cosine on features_gray/<family>, the `_fb` MLP trained on color frames (results/task13

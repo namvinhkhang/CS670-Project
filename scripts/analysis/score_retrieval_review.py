@@ -2,7 +2,7 @@
 """Task 13 G2: score the blind retrieval review (make_retrieval_review.py) and correct the person-judged hit@1 with the controls.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/score_retrieval_review.py --key results/retrieval_review/key.csv \
+  $PY -I scripts/analysis/score_retrieval_review.py --key results/retrieval_review/key.csv \
       --labels results/retrieval_review/labels.csv --failures results/retrieval_failures/failures.csv --out results/retrieval_review/scores.md
 
 Per kind: share of `same` answers (unsure counts as not same; a second row drops unsure), Wilson 95% CIs.

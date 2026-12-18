@@ -2,7 +2,7 @@
 """Task 13 B2: which movies are hard? Per-movie accuracy of the headline models against movie properties.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_b2.py --root . --stats data/shot_stats --meta meta.v1.zip \
+  $PY -I scripts/analysis/further_b2.py --root . --stats data/shot_stats --meta meta.v1.zip \
       --out results/further_b2.md [--readings results/further_b2_readings.md]
 
 Per movie (test, and val as a replication on 64 other movies; nothing is chosen from either): balanced accuracy at the val cutoff and AUC

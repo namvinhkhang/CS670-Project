@@ -2,7 +2,7 @@
 """List every scene-labeled shot of the test movies (task 9 retrieval pool), one row per shot.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/data/build_retrieval_pool.py --pairs data/pairs.csv \
+  $PY -I scripts/data/build_retrieval_pool.py --pairs data/pairs.csv \
       --annotations annotation.v1/annotation --out data/retrieval_shots.csv [--split test]
 
 Movies = those of the chosen split in pairs.csv (the 64 scene-labeled test movies). A shot belongs to the scene whose half-open

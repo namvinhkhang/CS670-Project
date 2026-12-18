@@ -3,7 +3,7 @@
 
 Usage (GPU, offline):
   HF_HUB_OFFLINE=1 python3 -I scripts/models/vlm_baseline.py score --pairs data/pairs.csv --frames frames \
-      --model /home/jerry/models/Qwen3-VL-2B-Instruct --subsample data/vlm_subsample.csv --scores results/vlm_scores.csv
+      --model $HOME/models/Qwen3-VL-2B-Instruct --subsample data/vlm_subsample.csv --scores results/vlm_scores.csv
   python3 -I scripts/models/vlm_baseline.py eval --pairs data/pairs.csv --hist data/pair_hist.csv --features-root features \
       --subsample data/vlm_subsample.csv --scores results/vlm_scores.csv --baselines results/baselines.csv \
       --out results/vlm_baseline.csv

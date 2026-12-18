@@ -3,7 +3,7 @@
 wrong shots at the top, then renders contact sheets to read them by eye.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/evaluation/retrieval_failures.py --pool data/retrieval_shots.csv \
+  $PY -I scripts/evaluation/retrieval_failures.py --pool data/retrieval_shots.csv \
       --pool-features features_pool --models-dir results/task9 --anchors results/retrieval.csv --frames frames \
       --out-dir results/retrieval_failures [--method mlp_dino_clip_fb --n-first 40 --n-deep 16 --seed 0]
 

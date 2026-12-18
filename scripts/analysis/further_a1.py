@@ -2,7 +2,7 @@
 """Task 13 A1: does the MLP add anything beyond cosine similarity and color?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_a1.py --root . --out results/further_a1.md \
+  $PY -I scripts/analysis/further_a1.py --root . --out results/further_a1.md \
       [--readings results/further_a1_readings.md]
 
 Per pair the inputs are cosine similarities of frozen features (DINO, CLIP, Qwen embedding) and the HSV histogram similarity

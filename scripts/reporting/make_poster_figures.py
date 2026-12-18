@@ -2,7 +2,7 @@
 """Figures for the 36x24 in landscape poster, drawn at their print size so every font size is a true point size.
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/make_poster_figures.py --root . --out poster/figures
+  $PY -I scripts/reporting/make_poster_figures.py --root . --out poster/figures
 
 Every number comes from a CSV another script wrote (task14/v3/eval/, blackout_*.csv, task11/, human_check/), no model is run.
 Headline encoder is DINOv3 (task 14); the hero chart shows every scorer on three keyframes per shot.

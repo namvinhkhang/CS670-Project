@@ -13,14 +13,14 @@
 #            ensembles -> results/qwen8b/ens/, eval_ens8b_{img1,kf3}_test.csv (paired against the VLM 4B and the 2B ensemble)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PY=/home/jerry/miniconda3/envs/movienet/bin/python
+PY=$HOME/miniconda3/envs/movienet/bin/python
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 OUT=results/qwen8b T=results/task14 E=results/task14/v3/task11 V3=results/task14/v3
 grep -q '^PASS' "$OUT/decision.txt" || { echo "8B val rule has not passed: stop"; exit 1; }
 
 extract() {  # extract <keyframe> <split>: the same call as run_qwen8b.sh extract, on another keyframe
   echo "=== extract qwen8b keyframe $1, $2: $(date)"
-  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model qwen --model-path /home/jerry/models/Qwen3-VL-Embedding-8B \
+  "$PY" -I scripts/features/extract_features.py --pairs data/pairs.csv --frames frames --model qwen --model-path $HOME/models/Qwen3-VL-Embedding-8B \
     --int8-group 32 --batch-size 32 --vram-frac 0.7 --keyframe "$1" --out-dir "features_kf$1/qwen8b" --splits "$2" \
     2>&1 | grep --line-buffered -v -i "warn\|Loading weights\|output = func"
 }

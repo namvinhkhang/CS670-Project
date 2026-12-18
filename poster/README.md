@@ -16,8 +16,9 @@ Material for a 36 x 24 in landscape conference poster (CS 670, UMass Amherst). E
 Rebuild (movienet interpreter, from the project root):
 
 ```
-/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/make_poster_figures.py --root . --out poster/figures
-/home/jerry/miniconda3/envs/movienet/bin/python -I scripts/reporting/build_poster.py --poster poster
+PY=$HOME/miniconda3/envs/movienet/bin/python   # the project interpreter, see the main README
+$PY -I scripts/reporting/make_poster_figures.py --root . --out poster/figures
+$PY -I scripts/reporting/build_poster.py --poster poster
 ```
 
 `build_poster.py` prints the word count and the height of every block in inches, and fails if the page overflows.

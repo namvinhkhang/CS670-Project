@@ -4,7 +4,7 @@
 #   d2     task 13 D2 (movie identity under blackout) on a symlink root where the Qwen inputs are the 8B -> results/qwen8b/task13/further_d2.md
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PY=/home/jerry/miniconda3/envs/movienet/bin/python
+PY=$HOME/miniconda3/envs/movienet/bin/python
 OUT=results/qwen8b/t16
 for step in "$@"; do
   case $step in

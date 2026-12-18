@@ -2,7 +2,7 @@
 """Task 13 C1: do the zero-shot VLM and the learned MLPs fail on the same pairs, and does a combination help?
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/further_c1.py --root . --out results/further_c1.md \
+  $PY -I scripts/analysis/further_c1.py --root . --out results/further_c1.md \
       [--readings results/further_c1_readings.md] [--preds-dir results]
 
 Test main pairs (the VLM scored all 33,268). Each model is right or wrong at its own val cutoff. Per MLP against the VLM: the 2x2 table,

@@ -2,7 +2,7 @@
 """Score the blind recheck of the task 10 error analysis (sheet built by make_recheck_sheet.py).
 
 Usage:
-  /home/jerry/miniconda3/envs/movienet/bin/python -I scripts/analysis/score_recheck.py --dir results/error_analysis/recheck \
+  $PY -I scripts/analysis/score_recheck.py --dir results/error_analysis/recheck \
       --categories results/error_analysis/categories.csv --out results/error_analysis/recheck/scores.md
 
 Inputs in --dir: labels_recheck.csv (item, scene, place), key_recheck.csv (item, pair_id, kind error|control, orig_item, label, tier).
